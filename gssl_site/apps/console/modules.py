@@ -20,7 +20,8 @@ from .registry import Column, Filter, Inline, Module, registry
 from apps.content.models import (
     AboutPage, AboutStat, Album, AlbumImage, ApproachItem, Audience,
     CarouselSlide, CareerArea,
-    ContactDetails, Counter, District, FaqGroup, FaqItem, FaqPage, HomePage,
+    ContactDetails, Counter, District, Event, FaqGroup, FaqItem, FaqPage,
+    HomePage,
     JobOpening, NoticeBar, Page, PolicySection, PrivacyPage,
     Programme, ProgrammeAttribute, ProgrammeStep, Project, ProjectAttribute,
     ProjectImage, ProjectParagraph, Section, SiteSettings, SlideBadge,
@@ -605,6 +606,59 @@ registry.register(Module(
     order_field="sort_order",
     view_rank=roles.EDITOR,
     edit_rank=roles.EDITOR,
+))
+
+
+# --- Events -----------------------------------------------------------------
+
+def event_kind_choices():
+    """The types already in use, so the filter lists what is there."""
+    return [(kind, kind) for kind in
+            Event.objects.order_by("kind").values_list("kind", flat=True).distinct()]
+
+
+registry.register(Module(
+    slug="events",
+    pages=("events",),
+    model=Event,
+    label="Event",
+    label_plural="Events",
+    icon="calendar",
+    blurb="The consultations, feedback rounds and briefings. “Upcoming”, “Open for "
+          "feedback” and “Closed” are worked out from the dates, so no badge goes "
+          "stale.",
+
+    publish_field="published",
+    publish_text="Show on the site",
+    unpublish_text="Hide from the site",
+    publish_done="is shown on the site",
+    unpublish_done="is hidden from the site",
+    fieldsets=(
+        ("The notice", ("kind", "title", "notice_url", "published_on")),
+        ("When", ("starts_on", "start_time", "ends_on")),
+        ("Feedback window", ("feedback_starts_on", "feedback_ends_on")),
+        ("Where", ("location",)),
+        ("On the site", ("published",)),
+    ),
+    columns=(
+        Column("starts_on", "Date", kind="date"),
+        Column("title", "Event", link=True, truncate=70),
+        Column("kind", "Type", kind="badge"),
+        Column("status_label", "Status", kind="badge", sortable=False),
+        Column("location", "Where", kind="muted", truncate=36),
+        Column("published", "On the site", kind="bool", align="center"),
+    ),
+    search_fields=("title", "kind", "location", "notice_url"),
+    filters=(
+        Filter("published", "On the site", kind="bool"),
+        Filter("kind", "Type", choices=event_kind_choices),
+    ),
+    # Newest first, the order the page itself uses. There is no sort_order on
+    # an event: the dates are the order (see Event.Meta).
+    ordering=("-starts_on", "-published_on", "-pk"),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.PUBLISHER,
 ))
 
 

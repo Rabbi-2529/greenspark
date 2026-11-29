@@ -5,9 +5,10 @@ from django.views.generic import RedirectView
 
 from .pages import PAGES
 from .views import (
-    AboutView, AlbumDetailView, EnquireView, FaqView, GalleryView, HomeView,
-    ImprovedCookstoveView, PrivacyView, ProjectDetailView, ProjectsView,
-    StaticPageView, TeamView, WhyGsslView, robots_txt, sitemap_xml,
+    AboutView, AlbumDetailView, EnquireView, EventsView, FaqView, GalleryView,
+    HomeView, ImprovedCookstoveView, PrivacyView, ProjectDetailView,
+    ProjectsView, StaticPageView, TeamView, WhyGsslView, robots_txt,
+    sitemap_xml,
 )
 
 app_name = "website"
@@ -16,6 +17,7 @@ app_name = "website"
 VIEWS = {
     "about": AboutView,
     "enquire": EnquireView,
+    "events": EventsView,
     "faq": FaqView,
     "gallery": GalleryView,
     "home": HomeView,

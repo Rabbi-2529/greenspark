@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -751,6 +752,22 @@ class ConsoleTemplateTests(TestCase):
 # --- The registry itself ----------------------------------------------------
 
 class RegistryTests(TestCase):
+
+    def test_every_icon_a_module_asks_for_is_in_the_sprite(self):
+        """
+        A module names its icon as a string and the template renders
+        ``<use href="#cns-i-NAME">``. A name with no symbol behind it draws
+        nothing at all -- no error, no console message, just a hole in the
+        menu -- so the two lists are compared here instead of by eye.
+        """
+        sprite = (
+            Path(settings.BASE_DIR) / "templates" / "console" / "partials" / "icons.html"
+        ).read_text(encoding="utf-8")
+        drawable = set(re.findall(r'<symbol id="cns-i-([a-z-]+)"', sprite))
+        self.assertTrue(drawable)
+        asked = {module.icon for module in registry.all()}
+        asked |= set(registry.GROUP_ICONS.values())
+        self.assertEqual(sorted(asked - drawable), [])
 
     def test_every_module_can_build_its_own_urls(self):
         for module in registry.all():

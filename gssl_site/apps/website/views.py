@@ -23,9 +23,9 @@ from django.views.generic import TemplateView
 from apps.content.models import Page as PageRecord
 from apps.content.models import (
     AboutPage, AboutStat, Album, ApproachItem, Audience, CareerArea,
-    CarouselSlide, Counter, District, FaqGroup, FaqItem, FaqPage, HomePage,
-    JobOpening, PolicySection, PrivacyPage, Project, TeamGroup, TeamLeader,
-    TeamPage, VisionAttribute, WhyGsslPage, WhyItem,
+    CarouselSlide, Counter, District, Event, FaqGroup, FaqItem, FaqPage,
+    HomePage, JobOpening, PolicySection, PrivacyPage, Project, TeamGroup,
+    TeamLeader, TeamPage, VisionAttribute, WhyGsslPage, WhyItem,
 )
 from apps.content.models.faq import number_questions
 
@@ -128,6 +128,22 @@ class AboutView(StaticPageView):
         context["career_areas"] = CareerArea.objects.all()
         # Most of the time this is empty, and the band is written for that.
         context["openings"] = JobOpening.objects.filter(published=True)
+        return context
+
+
+class EventsView(StaticPageView):
+    """
+    The Events page.
+
+    Newest first, which is the order the dates give -- see Event.Meta. The
+    badge on each card and the key its filter chip matches are worked out from
+    the event's own dates rather than stored, and the page says how many cards
+    it is showing rather than carrying a number somebody has to keep in step.
+    """
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["events"] = Event.objects.published()
         return context
 
 
