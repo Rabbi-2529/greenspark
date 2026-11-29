@@ -223,13 +223,13 @@ class RoleTests(TestCase):
                 module = registry.get(slug)
                 self.assertIn(f"{module.label_plural} list", body)
                 self.assertIn(module.create_url(), body)
-                self.assertIn(f"Create {module.label.lower()}", body)
+                self.assertIn(f"Create {module.label}", body)
 
     def test_a_record_there_is_only_one_of_has_no_create(self):
         """A page's own wording is one row; "Create home page" is nonsense."""
         self.client.force_login(self.admin)
         body = self.client.get(reverse("console:dashboard")).content.decode()
-        self.assertNotIn("Create home page", body)
+        self.assertNotIn("Create Home page", body)
         self.assertNotIn("Home page list", body)
 
     def test_an_account_that_may_not_create_is_not_offered_it(self):
@@ -1043,8 +1043,8 @@ class PageScreenTests(TestCase):
 
     def test_it_links_to_what_is_editable_on_that_page(self):
         links = self.short_cuts()
-        for expected in ("Home page", "Approach points", "Impact figures", "Districts",
-                         "Home carousel"):
+        for expected in ("Home page", "Approach points", "Impact figures",
+                         "Map districts", "Home carousel"):
             with self.subTest(part=expected):
                 self.assertIn(expected, links)
 

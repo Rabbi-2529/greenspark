@@ -307,8 +307,11 @@ registry.register(Module(
     slug="districts",
     pages=("home", "programme_improved_cookstove"),
     model=District,
-    label="District",
-    label_plural="Districts",
+    # "District" alone would be two different things in one menu: this is the
+    # ten the home page's map lights up, and Region > Districts is where a
+    # household lives.
+    label="map district",
+    label_plural="Map districts",
     group="Home page",
     icon="page",
     blurb="The districts highlighted on the Bangladesh map.",
@@ -870,6 +873,45 @@ registry.register(Module(
 ))
 
 
+def faq_topic_choices():
+    return [(group.anchor, group.title) for group in FaqGroup.objects.all()]
+
+
+registry.register(Module(
+    slug="questions",
+    pages=("faq", "programme_improved_cookstove"),
+    model=FaqItem,
+    label="question",
+    # "FAQ list" and "Create question" is how Green Spark name these.
+    label_plural="FAQ",
+    group="FAQ",
+    icon="inbox",
+    blurb="Every question and answer, including the ones on a programme page. "
+          "Editing a topic shows only its own, in the order they appear.",
+    fields=("group", "programme", "question", "answer", "sort_order"),
+    columns=(
+        Column("question", "Question", link=True, truncate=60),
+        Column("where", "Shown on", kind="muted", sortable=False),
+        Column("answer_words", "Answer", kind="muted", sortable=False, truncate=60),
+        Column("sort_order", "Order", align="center"),
+    ),
+    search_fields=("question", "answer"),
+    filters=(
+        Filter("topic", "Topic", lookup="group__anchor", choices=faq_topic_choices),
+        Filter("on_programme", "Programme", lookup="programme__key",
+               choices=programme_choices),
+    ),
+    ordering=("group__sort_order", "sort_order"),
+    select_related=("group", "programme"),
+    order_field="sort_order",
+    per_page=50,
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+))
+
+
+# --- The privacy policy -----------------------------------------------------
+
 registry.register(Module(
     slug="faq-topics",
     pages=("faq", "programme_improved_cookstove"),
@@ -905,51 +947,13 @@ registry.register(Module(
 ))
 
 
-def faq_topic_choices():
-    return [(group.anchor, group.title) for group in FaqGroup.objects.all()]
-
-
-registry.register(Module(
-    slug="questions",
-    pages=("faq", "programme_improved_cookstove"),
-    model=FaqItem,
-    label="Question",
-    label_plural="All questions",
-    group="FAQ",
-    icon="inbox",
-    blurb="Every question and answer, including the ones on a programme page. "
-          "Editing a topic shows only its own, in the order they appear.",
-    fields=("group", "programme", "question", "answer", "sort_order"),
-    columns=(
-        Column("question", "Question", link=True, truncate=60),
-        Column("where", "Shown on", kind="muted", sortable=False),
-        Column("answer_words", "Answer", kind="muted", sortable=False, truncate=60),
-        Column("sort_order", "Order", align="center"),
-    ),
-    search_fields=("question", "answer"),
-    filters=(
-        Filter("topic", "Topic", lookup="group__anchor", choices=faq_topic_choices),
-        Filter("on_programme", "Programme", lookup="programme__key",
-               choices=programme_choices),
-    ),
-    ordering=("group__sort_order", "sort_order"),
-    select_related=("group", "programme"),
-    order_field="sort_order",
-    per_page=50,
-    view_rank=roles.EDITOR,
-    edit_rank=roles.EDITOR,
-))
-
-
-# --- The privacy policy -----------------------------------------------------
-
 registry.register(Module(
     slug="privacy-page",
     pages=("privacy",),
     model=PrivacyPage,
     label="Privacy policy",
     label_plural="Privacy policy",
-    group="Privacy",
+    group="Privacy policy",
     icon="page",
     blurb="The heading and the “last updated” date. Change the date whenever "
           "you change a section below.",
@@ -971,7 +975,7 @@ registry.register(Module(
     model=PolicySection,
     label="Policy section",
     label_plural="Policy sections",
-    group="Privacy",
+    group="Privacy policy",
     icon="layers",
     blurb="The thirteen sections of the privacy policy. The contents list at "
           "the top of the page is built from these, so renaming one renames "

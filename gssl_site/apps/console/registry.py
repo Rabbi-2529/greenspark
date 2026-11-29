@@ -376,13 +376,13 @@ class Registry:
     # first, in roughly the order they appear on the site, then the inbox, the
     # settings and the staff. Anything else is appended.
     GROUP_ORDER = (
-        # The website first, then the programme's own records -- the menus
-        # the panel Green Spark had before called Client, Survey, Product,
-        # Sales and Region -- then the inbox, the settings and the staff.
-        "Home page", "About us", "Projects", "Events", "Gallery", "News",
-        "FAQ", "Privacy",
+        # The programme's own records first -- Client, Survey, Product,
+        # Sales and Region, the order the panel Green Spark had before used
+        # -- then the website's content, then the inbox, the settings and
+        # the staff. Web, the page list, comes last of all, in the template.
         "Clients", "Survey", "Product", "Sales", "Region",
-        "Messages", "Settings", "People",
+        "Home page", "About us", "Projects", "Events", "Gallery", "News",
+        "FAQ", "Privacy policy", "Messages", "Settings", "People",
     )
 
     def __init__(self):
@@ -412,15 +412,15 @@ class Registry:
         "Projects": "layers",
         "Events": "calendar",
         "Gallery": "image",
-        "News": "page",
         "FAQ": "page",
-        "Privacy": "page",
+        "Privacy policy": "page",
+        "Messages": "inbox",
+        "News": "page",
         "Clients": "people",
         "Survey": "clipboard",
         "Product": "box",
         "Sales": "cart",
         "Region": "layers",
-        "Messages": "inbox",
         "Settings": "settings",
         "People": "people",
     }
@@ -489,7 +489,9 @@ class Registry:
             })
             if module.may_create(user):
                 out.append({
-                    "label": f"Create {module.label.lower()}",
+                    # The label's own capitals: lower() turns "FAQ topic"
+                    # into "faq topic". The old panel wrote "Create Survey".
+                    "label": f"Create {module.label}",
                     "url": module.create_url(), "icon": "plus",
                     "slug": module.slug, "is_current": here and creating,
                 })
