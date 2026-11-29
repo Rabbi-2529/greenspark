@@ -5,9 +5,9 @@ from django.views.generic import RedirectView
 
 from .pages import PAGES
 from .views import (
-    AboutView, EnquireView, FaqView, HomeView, ImprovedCookstoveView,
-    PrivacyView, ProjectDetailView, ProjectsView, StaticPageView, TeamView,
-    WhyGsslView, robots_txt, sitemap_xml,
+    AboutView, AlbumDetailView, EnquireView, FaqView, GalleryView, HomeView,
+    ImprovedCookstoveView, PrivacyView, ProjectDetailView, ProjectsView,
+    StaticPageView, TeamView, WhyGsslView, robots_txt, sitemap_xml,
 )
 
 app_name = "website"
@@ -17,6 +17,7 @@ VIEWS = {
     "about": AboutView,
     "enquire": EnquireView,
     "faq": FaqView,
+    "gallery": GalleryView,
     "home": HomeView,
     "privacy": PrivacyView,
     "programme_improved_cookstove": ImprovedCookstoveView,
@@ -33,6 +34,9 @@ urlpatterns = [
 ] + [
     # One page per project, driven by the Project table.
     path("projects/<slug:slug>/", ProjectDetailView.as_view(), name="project_detail"),
+    # One page per album, driven by the Album table. The route is in code like
+    # every other route; only which albums exist comes from the database.
+    path("gallery/<slug:slug>/", AlbumDetailView.as_view(), name="gallery_album"),
     # The three Gold Standard consultation notices lived at these paths on the
     # old site. The apex now points here and we do not have their text, so they
     # 404ed -- these are public compliance records and a dead link is the worst

@@ -18,7 +18,8 @@ from .models import AuditEntry
 from .registry import Column, Filter, Inline, Module, registry
 
 from apps.content.models import (
-    AboutPage, AboutStat, ApproachItem, Audience, CarouselSlide, CareerArea,
+    AboutPage, AboutStat, Album, AlbumImage, ApproachItem, Audience,
+    CarouselSlide, CareerArea,
     ContactDetails, Counter, District, FaqGroup, FaqItem, FaqPage, HomePage,
     JobOpening, NoticeBar, Page, PolicySection, PrivacyPage,
     Programme, ProgrammeAttribute, ProgrammeStep, Project, ProjectAttribute,
@@ -604,6 +605,54 @@ registry.register(Module(
     order_field="sort_order",
     view_rank=roles.EDITOR,
     edit_rank=roles.EDITOR,
+))
+
+
+# --- The gallery ------------------------------------------------------------
+
+registry.register(Module(
+    slug="albums",
+    pages=("gallery", "gallery_album"),
+    model=Album,
+    label="Album",
+    label_plural="Gallery albums",
+    icon="image",
+    blurb="The photo albums. The count on a card is the number of photographs in "
+          "the album, so it cannot go stale.",
+
+    publish_field="published",
+    publish_text="Show on the site",
+    unpublish_text="Hide from the site",
+    publish_done="is shown on the site",
+    unpublish_done="is hidden from the site",
+    inlines=(
+        Inline(
+            model=AlbumImage,
+            label_plural="Photographs",
+            fields=("photo", "widths", "alt", "caption", "width", "height", "sort_order"),
+            order_field="sort_order",
+            extra=1,
+        ),
+    ),
+    fields=(
+        "title", "slug", "lead", "meta_description", "year",
+        "cover_photo", "cover_widths", "published", "sort_order",
+    ),
+    columns=(
+        Column("title", "Album", link=True),
+        Column("photo_count", "Photos", kind="number", align="center", sortable=False),
+        Column("year", "Year", kind="muted"),
+        Column("slug", "Address", kind="muted"),
+        Column("published", "On the site", kind="bool", align="center"),
+        Column("sort_order", "Order", align="center"),
+    ),
+    search_fields=("title", "slug", "lead", "meta_description"),
+    filters=(Filter("published", "On the site", kind="bool"),),
+    ordering=("sort_order", "pk"),
+    order_field="sort_order",
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.PUBLISHER,
 ))
 
 

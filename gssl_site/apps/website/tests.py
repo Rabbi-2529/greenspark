@@ -20,7 +20,7 @@ from django.core.management.utils import get_random_secret_key
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from apps.content.models import Project
+from apps.content.models import Album, Project
 
 from . import parity
 from .models import Enquiry
@@ -37,9 +37,14 @@ def all_projects() -> list:
     return list(Project.objects.select_related("programme"))
 
 
+def all_albums() -> list:
+    return list(Album.objects.filter(published=True))
+
+
 def published_urls() -> list[str]:
     return ([reverse(f"website:{p.name}") for p in PUBLISHED]
-            + [reverse("website:project_detail", args=[pr.slug]) for pr in all_projects()])
+            + [reverse("website:project_detail", args=[pr.slug]) for pr in all_projects()]
+            + [reverse("website:gallery_album", args=[a.slug]) for a in all_albums()])
 
 
 class RenderedPages:
@@ -149,13 +154,24 @@ class SampleContentTests(RenderedPages, TestCase):
             with self.subTest(url=url):
                 self.assertNotIn('class="pagination"', self.body(url))
 
-    def test_gallery_album_count_matches_its_photos(self):
-        body = self.body(reverse("website:gallery_album"))
-        photos = body.count('data-lightbox="album"')
-        self.assertIn(f"{photos} photos", body)
+    def test_every_album_card_states_the_number_of_photos_it_has(self):
+        """
+        The count is counted, never stored. The card on the gallery page, the
+        badge on the album's own page and the rows in the album all have to
+        agree: a hand-kept count is a claim about how much work was done, and
+        the one number nobody remembers to change.
+        """
+        albums = all_albums()
+        self.assertTrue(albums)
         gallery = self.body(reverse("website:gallery"))
-        self.assertEqual(gallery.count('class="album-card"'), 1)
-        self.assertIn(f"{photos} photos", gallery)
+        self.assertEqual(gallery.count('<a data-glow class="album-card'), len(albums))
+        for album in albums:
+            with self.subTest(album=album.slug):
+                body = self.body(reverse("website:gallery_album", args=[album.slug]))
+                shown = body.count('data-lightbox="album"')
+                self.assertEqual(shown, album.images.count())
+                self.assertIn(f"{shown} photo", body)
+                self.assertIn(f"{shown} photo", gallery)
 
 
 class PublishingTests(RenderedPages, TestCase):
@@ -206,6 +222,8 @@ class PublishingTests(RenderedPages, TestCase):
                 self.assertEqual(loc in body, page.status == LIVE)
         for project in all_projects():
             self.assertIn(reverse("website:project_detail", args=[project.slug]), body)
+        for album in all_albums():
+            self.assertIn(reverse("website:gallery_album", args=[album.slug]), body)
 
     def test_robots_txt_points_at_the_sitemap(self):
         body = self.client.get("/robots.txt").content.decode()

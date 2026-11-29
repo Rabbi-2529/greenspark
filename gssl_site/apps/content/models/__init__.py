@@ -11,6 +11,7 @@ from .about import (
 )
 from .carousel import CarouselSlide, SlideBadge, SlideFact
 from .faq import FaqGroup, FaqItem, FaqPage
+from .gallery import Album, AlbumImage
 from .home import ApproachItem, Counter, District, HomePage
 from .pages import Page, Section, SectionVisibility
 from .privacy import PolicySection, PrivacyPage
@@ -23,6 +24,8 @@ from .why import WhyGsslPage, WhyItem
 __all__ = [
     "AboutPage",
     "AboutStat",
+    "Album",
+    "AlbumImage",
     "ApproachItem",
     "Audience",
     "CareerArea",

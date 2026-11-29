@@ -22,10 +22,10 @@ from django.views.generic import TemplateView
 
 from apps.content.models import Page as PageRecord
 from apps.content.models import (
-    AboutPage, AboutStat, ApproachItem, Audience, CareerArea, CarouselSlide,
-    Counter, District, FaqGroup, FaqItem, FaqPage, HomePage, JobOpening,
-    PolicySection, PrivacyPage, Project, TeamGroup, TeamLeader, TeamPage,
-    VisionAttribute, WhyGsslPage, WhyItem,
+    AboutPage, AboutStat, Album, ApproachItem, Audience, CareerArea,
+    CarouselSlide, Counter, District, FaqGroup, FaqItem, FaqPage, HomePage,
+    JobOpening, PolicySection, PrivacyPage, Project, TeamGroup, TeamLeader,
+    TeamPage, VisionAttribute, WhyGsslPage, WhyItem,
 )
 from apps.content.models.faq import number_questions
 
@@ -128,6 +128,21 @@ class AboutView(StaticPageView):
         context["career_areas"] = CareerArea.objects.all()
         # Most of the time this is empty, and the band is written for that.
         context["openings"] = JobOpening.objects.filter(published=True)
+        return context
+
+
+class GalleryView(StaticPageView):
+    """
+    The gallery page.
+
+    Only published albums are listed, and each card's photo count is the number
+    of photographs in the album rather than a number anyone has to keep in
+    step with it.
+    """
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["albums"] = Album.objects.filter(published=True)
         return context
 
 
@@ -326,6 +341,41 @@ class ProjectDetailView(TemplateView):
         return context
 
 
+# --- Gallery albums ---------------------------------------------------------
+
+class AlbumDetailView(TemplateView):
+    """
+    One page per album, from the database.
+
+    Every album page is this one template, so they share the ``gallery_album``
+    row in the site map: its status takes all of them down at once and its
+    section switches apply to all of them. The album's own ``published`` flag
+    is what hides a single album while it is being put together.
+    """
+
+    template_name = "pages/gallery_album.html"
+
+    def get_context_data(self, **kwargs):
+        record = PageRecord.by_name("gallery_album")
+        if record is not None and not record.is_published:
+            raise Http404("This page is not published.")
+        album = (
+            Album.objects.filter(slug=kwargs.get("slug"), published=True)
+            .prefetch_related("images")
+            .first()
+        )
+        if album is None:
+            raise Http404("No such album")
+        context = super().get_context_data(**kwargs)
+        context["album"] = album
+        context["images"] = album.visible_images
+        context["nav_active"] = "about"
+        context["page_name"] = "gallery_album"
+        context["noindex"] = not (record.in_sitemap if record else True)
+        context["sections"] = PageRecord.visibility_for("gallery_album")
+        return context
+
+
 # --- robots.txt and sitemap.xml ---------------------------------------------
 
 @require_GET
@@ -355,6 +405,10 @@ def sitemap_xml(request):
     urls += [
         reverse("website:project_detail", args=[slug])
         for slug in Project.objects.values_list("slug", flat=True)
+    ]
+    urls += [
+        reverse("website:gallery_album", args=[slug])
+        for slug in Album.objects.filter(published=True).values_list("slug", flat=True)
     ]
     body = render_to_string("sitemap.xml", {"urls": urls, "site_url": settings.SITE_URL})
     return HttpResponse(body, content_type="application/xml; charset=utf-8")

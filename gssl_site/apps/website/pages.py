@@ -5,10 +5,9 @@ Every page of the design build is one row here: the URL route, the template
 that renders it, which top-level nav item should show as current, and whether
 the page is on the live site.
 
-The site is deliberately static for now — each row is a plain template with no
-database behind it. When the admin panel lands, the rows that represent real
-content (programmes, projects, events, posts, albums) become model-backed
-detail views. Nothing else about the templates has to change.
+Rows that represent one thing out of many — a project, an album — are not here:
+they are a slug route in urls.py with a view that reads the row from the
+database. What is left here is the pages the site has one of.
 
 Status
 ------
@@ -67,8 +66,8 @@ PAGES: tuple[Page, ...] = (
     Page("projects", "projects/", "projects.html", nav="projects"),
     # project_detail is slug-driven; see urls.py and content.py.
     Page("gallery", "gallery/", "gallery.html", nav="about"),
-    Page("gallery_album", "gallery/green-ics-in-the-field/",
-         "gallery_album.html", nav="about"),
+    # gallery_album is slug-driven; see urls.py and models/gallery.py. Its row
+    # in the Page table carries the section switches every album page shares.
 
     # Why GSSL — hidden from the menus by GSSL; its content leads What We Do.
     Page("why_gssl", "why-gssl/", "why_gssl.html", nav="why-gssl", status=UNLISTED),

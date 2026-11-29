@@ -36,8 +36,12 @@ class SeedTests(TestCase):
         missing = [page.name for page in PAGES if page.name not in names]
         self.assertEqual(missing, [])
 
-    def test_the_slug_driven_project_page_has_a_row_too(self):
+    def test_the_slug_driven_pages_have_a_row_too(self):
+        """project_detail and gallery_album are one template for many rows:
+        they are not in the route map, but the sections and the status every
+        one of those pages shares are."""
         self.assertTrue(Page.objects.filter(name="project_detail").exists())
+        self.assertTrue(Page.objects.filter(name="gallery_album").exists())
 
     def test_every_seeded_section_landed(self):
         expected = sum(len(row["sections"]) for row in PAGES_SEED)
@@ -153,7 +157,7 @@ class HidingASectionTests(TestCase):
     def test_every_section_on_every_page_can_be_hidden_without_breaking_it(self):
         for row in PAGES_SEED:
             page = Page.objects.get(name=row["name"])
-            if page.status == OFFLINE or row["name"] == "project_detail":
+            if page.status == OFFLINE or row["name"] in {"project_detail", "gallery_album"}:
                 continue
             url = reverse(f"website:{row['name']}")
             for key, _label, _blurb in row["sections"]:

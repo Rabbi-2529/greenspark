@@ -41,7 +41,7 @@ MASKS = (
 
 def targets() -> list[tuple[str, str]]:
     """[(golden file stem, url)] for every page the harness covers."""
-    from apps.content.models import Project
+    from apps.content.models import Album, Project
 
     from .pages import PAGES
 
@@ -50,6 +50,11 @@ def targets() -> list[tuple[str, str]]:
         (f"project_{slug.replace('-', '_')}",
          reverse("website:project_detail", args=[slug]))
         for slug in Project.objects.values_list("slug", flat=True)
+    ]
+    rows += [
+        (f"album_{slug.replace('-', '_')}",
+         reverse("website:gallery_album", args=[slug]))
+        for slug in Album.objects.filter(published=True).values_list("slug", flat=True)
     ]
     return rows
 

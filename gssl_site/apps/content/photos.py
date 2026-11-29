@@ -1,0 +1,110 @@
+"""
+Where a photograph's files are, and what happens when one is missing.
+
+The site's photographs are static files with several renditions each:
+``img/photos/gallery-1-600.jpg`` and ``-1600.jpg``, plus a WebP of every size.
+The design build hand-wrote that markup; a content row only needs the base name
+and the widths that exist for it, and the rest is built from those two.
+
+Resolving the URLs here rather than with ``{% static %}`` in the template means
+one place decides what happens when the file is not there. Under production's
+hashed static files ``{% static %}`` **raises** for a name that is not in the
+manifest, so a photo name with a typo in it would take the page down rather
+than leave a gap -- the latent risk ``HomePage.video_name`` already carries,
+and one an editable gallery would hand to whoever mistypes first. Here a
+missing rendition is dropped from the markup instead.
+
+Nothing in this module writes. ``measure`` reads an image off disk, which is
+for the console to call when a row is saved, not for a page render.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from django.conf import settings
+from django.templatetags.static import static
+
+# Every photograph on the site lives here, under the static root.
+PHOTO_DIR = "img/photos"
+
+# The renditions the design build's photo pipeline produces. A width outside
+# this set is not refused -- it just has to exist on disk like any other.
+KNOWN_WIDTHS = (480, 573, 600, 960, 1200, 1600, 1920)
+
+
+def static_url(path: str) -> str:
+    """
+    The URL for a static file, or "" when there is no such file.
+
+    ManifestStaticFilesStorage raises ValueError for a name it has never
+    hashed, which is the production answer to a mistyped photo name. An empty
+    string is the signal to leave that rendition out of the markup.
+    """
+    try:
+        return static(path)
+    except ValueError:
+        return ""
+
+
+def rendition(name: str, width: int, ext: str = "jpg") -> str:
+    """The URL of one rendition, e.g. ``gallery-1`` at 600 as a jpg."""
+    if not name:
+        return ""
+    return static_url(f"{PHOTO_DIR}/{name}-{width}.{ext}")
+
+
+def srcset(name: str, widths, ext: str = "jpg") -> str:
+    """
+    A ``srcset`` value: every rendition that exists, smallest first.
+
+    A width whose file is missing is left out rather than named, so a broken
+    entry cannot send the browser after a 404.
+    """
+    parts = []
+    for width in widths:
+        url = rendition(name, width, ext)
+        if url:
+            parts.append(f"{url} {width}w")
+    return ", ".join(parts)
+
+
+def parse_widths(value: str) -> list[int]:
+    """``"600, 1600"`` -> ``[600, 1600]``, smallest first, duplicates dropped."""
+    widths = set()
+    for part in (value or "").split(","):
+        part = part.strip()
+        if part.isdigit() and int(part) > 0:
+            widths.add(int(part))
+    return sorted(widths)
+
+
+def source_path(name: str, width: int, ext: str = "jpg") -> Path | None:
+    """Where a rendition sits on disk, or None when it is not there."""
+    if not name or not settings.STATICFILES_DIRS:
+        return None
+    path = Path(settings.STATICFILES_DIRS[0]) / PHOTO_DIR / f"{name}-{width}.{ext}"
+    return path if path.is_file() else None
+
+
+def measure(name: str, width: int, ext: str = "jpg") -> tuple[int, int] | None:
+    """
+    The real pixel size of a rendition, or None when it cannot be read.
+
+    Used to fill in a photo's ``width`` and ``height`` when a row is saved, so
+    the numbers in the markup are the file's own rather than something typed
+    from memory. Those two attributes are what stops the gallery jumping about
+    as it loads, and a wrong pair is worse than none.
+    """
+    path = source_path(name, width, ext)
+    if path is None:
+        return None
+    try:
+        from PIL import Image
+
+        with Image.open(path) as image:
+            return int(image.width), int(image.height)
+    except Exception:
+        # Pillow missing, or a file that is not an image. Either way the row
+        # saves and the markup goes out without the two attributes.
+        return None
