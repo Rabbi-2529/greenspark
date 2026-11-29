@@ -8,7 +8,7 @@ This file is the operational state on top of them.
 ## The repository
 
     github.com/Rabbi-2529/greenspark        PUBLIC -- check before committing anything
-    branch: claude/loving-hopper-gc5fhq     the Django site; HEAD 2b87853
+    branch: claude/loving-hopper-gc5fhq     the Django site; HEAD 3d90e24
     branch: main                            the frozen static design build only
 
 `green-spark-website/` is that frozen build and is never edited. `gssl_site/`
@@ -71,6 +71,8 @@ after a journal vacuum; keep an eye on it.
     /srv/gssl/venv          the virtualenv
     /srv/gssl/data          db.sqlite3 -- the only thing not in git
     /srv/gssl/static        collectstatic output, served by nginx
+    /srv/gssl/media         photographs uploaded in the console, served at /media/
+    /srv/gssl/private       feedback attachments -- nginx must NOT serve these
     /etc/gssl/gssl.env      the environment file, root:gssl, mode 640
     /etc/systemd/system/gssl.service
     /etc/nginx/sites-available/gssl
@@ -100,7 +102,7 @@ added one.
 
 Run all four from `gssl_site/` with the venv's python. They are the contract:
 
-    python manage.py test                       # 422 tests
+    python manage.py test                       # 491 tests
     python manage.py snapshot_pages --check     # 26 pages, byte for byte
     python tools/check_static_refs.py           # 263 static references
     python manage.py makemigrations --check --dry-run
@@ -172,13 +174,15 @@ against the plan.
 | Phase | State |
 |---|---|
 | 0 Foundations | done |
-| 1 The console shell | built. Select2, DataTables, jQuery and CKEditor are vendored into `static/console/vendor/`; FullCalendar and SortableJS are not |
+| 1 The console shell | built. Select2, DataTables, jQuery and CKEditor are vendored into `static/console/vendor/`; FullCalendar and SortableJS are not. The menu lists every content list again — see below |
 | 2 Site map, hideable sections, settings | mostly built. `SiteSettings` / `ContactDetails` / `SocialLinks` / `NoticeBar` exist but only `show_topbar` is wired into a template; the rest of the chrome still reads literals. **`Page.title` and `Page.meta_description` are editable in the console and no template reads them** — see below |
 | 3 Programmes and Projects | built |
 | 4 Home page and impact data | done |
 | 5 About, Why GSSL, Team, FAQ, Careers, Privacy | **done** |
 | 6 Events and Gallery | **done**, bar the two event detail pages — see below |
-| 7–10 | not started — **Phase 7 (News & Insights) is where to pick up** |
+| 7 News & Insights | **done**. The section is still offline: no real post exists |
+| 8 Enquiries and feedback | **done**. The feedback page is still offline |
+| 9–10 | not started — **Phase 9 (editorial safety) is where to pick up** |
 
 ### Phase 4, precisely where it stops
 
@@ -338,6 +342,90 @@ Several standfirsts wired in Phase 5 carry that mismatch; `Album.lead`
 deliberately does not run the validator, so it does not add to it. The fix is
 Phase 9's: mark a field for the editor because the page renders it as markup,
 not because it validates as markup.
+
+### The console menu, and uploading a photograph
+
+Green Spark asked for the lists in the side menu — Gallery with Album and
+Image under it, the images listed with an upload button at the top and edit
+and delete on each row, and the same for Projects, Events and the FAQ, with
+Web left as just the page settings. The menu had gone the other way: anything
+belonging to a page was reachable only through that page.
+
+So the sidebar groups all 36 modules by the part of the website they belong to
+— Home page, About us, Projects, Events, Gallery, News, FAQ, Privacy, then
+Messages, Settings, People — and a page screen under Web is the page's
+address, browser title, search description, status and bands, with links to
+its content at the foot. A test walks the registry and fails if a module is
+missing from the sidebar; another checks every icon a module names against the
+console's sprite, because a name with no symbol behind it draws nothing at all
+and says nothing about it.
+
+Photographs are their own list now, with a thumbnail column, and **a
+photograph can be uploaded**: jpg, png or webp up to 10 MB, scaled down to
+1600 pixels on the way in, measured from the file that is kept. An album's
+cover can be uploaded too, and an album with no cover falls back to its first
+photograph, so a new album is usable as soon as it has one picture in it.
+What is still missing is renditions — an upload is one file at one size — and
+that is the plan's `MediaImage`.
+
+### Phase 7, precisely where it stops
+
+Built: `Post`, `PostCategory`, `PostSection`, two console modules, the two
+news templates and the home page's news band reading from them. **The section
+still answers 404**, because every post the design build carried was invented
+and none of it is seeded. It comes back when Green Spark publishes a real post
+and sets News and the article page live in the console.
+
+The four categories are seeded — they are the filter chips, not content — and
+a category with nothing published in it is not offered as a chip.
+
+Three bugs in those templates were fixed rather than carried over, because no
+visitor has ever seen them: the share buttons named `gssl.thingbd.com` (they
+are built from `SITE_URL` now), the reading time did not match the body (it is
+counted from the words), and `data-photo` was a leftover nothing reads.
+
+The article body is **headed sections**, like the privacy policy, so a heading
+cannot arrive inside the markup an editor types. The article page is
+slug-driven at `news-insights/<slug>/`, sharing the `news_article` row in the
+`Page` table as its switch. An illustration name that is not on disk is
+refused when the post is saved, because `{% static %}` raises for it in
+production and the share-card image goes through it.
+
+Those two pages are **not** in the golden harness — an offline page serves 404
+and there is nothing of it to keep identical. `apps/content/tests_news.py`
+holds the templates to the design build's markup instead.
+
+### Phase 8, precisely where it stops
+
+Built: a working feedback and grievance channel, and the handling both it and
+the contact form needed.
+
+- **The feedback form is real.** The design build's was a demo —
+  `action="#"`, an attribute that faked success, an invented reference number.
+  It now has the same honeypot and throttle as the contact form, is stored
+  before it is emailed, and carries a reference derived from the row's id,
+  shown once to the sender and kept out of the URL. **The page stays
+  OFFLINE**, because Green Spark asked for no feedback page; it is a switch in
+  the console when they want it.
+- **An attachment is not public.** A grievance may carry a photograph of a
+  person, so attachments go to `PRIVATE_ROOT` (outside `MEDIA_ROOT`, no nginx
+  location, and a test fails if the shipped config ever names it), the storage
+  class refuses to produce a URL at all, and the only way to one is a console
+  view that requires signed-in staff and writes to the activity log. The
+  release script creates the directory. **Back it up** — see the Backups
+  section of `deploy/RUNBOOK.md`.
+- **What came in is read, never rewritten.** No console form can change a
+  visitor's words. The status, the reply and internal notes are a separate
+  small form on the detail screen, over fields the module declares; a module
+  can be read-only and still take one.
+- **Both lists export to CSV**, with the search and filters that are on
+  screen, and the export is logged.
+- **Where mail goes is editable** under Settings › Email, with a value set in
+  the environment still winning.
+
+Not built, and Phase 9's: drafts and preview, scheduled publishing, revisions
+with a diff and restore, an audit trail beyond what is already logged, soft
+delete, and the read-only view an editor should get instead of a 403.
 
 ## Conventions worth knowing before you touch anything
 

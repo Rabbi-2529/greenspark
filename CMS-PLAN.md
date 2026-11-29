@@ -186,7 +186,7 @@ golden HTML unchanged, `check_static_refs.py` clean.
   photos so nothing is orphaned when templates switch over.
 - Extend `check_static_refs.py` to also prove every media reference resolves.
 
-### Phase 1 — The admin panel shell — **built, except the vendored widgets**
+### Phase 1 — The admin panel shell — **built, except FullCalendar and SortableJS**
 
 Done and tested (79 console tests; `apps/console/`, `templates/console/`,
 `static/console/`). The one piece still open is the vendored UI libraries,
@@ -222,6 +222,23 @@ The panel, with no content models behind it yet:
   entry on every write.
 - Dashboard: unread enquiries, unpublished drafts, counters past their "as of"
   date, recent changes.
+
+**The menu lists every list.** For a while it did not: a module that belonged
+to a page was reachable only by going in through that page, on the reasoning
+that listing it in both places was the same menu twice. Green Spark asked for
+the other arrangement in their own words — Gallery in the side menu with
+Album and Image under it, the images listed with an upload button at the top
+and edit and delete on each row, and the same for Projects, Events and the
+FAQ, with Web left as just the page settings. So the sidebar groups every
+module by the part of the website it belongs to (Home page, About us,
+Projects, Events, Gallery, News, FAQ, Privacy, then Messages, Settings,
+People), and a page screen under Web shows that page's address, title, search
+description, status and bands, with links to its content at the foot. A test
+walks the registry and fails if any module is missing from the sidebar.
+
+**Still to vendor**: FullCalendar (the events month view) and SortableJS.
+jQuery, Select2, DataTables and CKEditor are in `static/console/vendor/`.
+Nothing here downloads anything without asking first.
 
 ### Phase 2 — Site map, hideable sections and settings — **mostly built**
 
@@ -678,13 +695,21 @@ inventing one is a false compliance claim.
 - **The five albums beside the real one are not seeded.** Their titles, years
   and photo counts were invented and every card opened the same album. The note
   left in the template says where real ones go.
-- **Uploading a new photograph is still not possible.** These rows name files
-  that ship with the site, which is what keeps the HTML identical. An upload
-  needs its renditions generating — the plan's `MediaImage` — and the server
-  side of that is ready (`MEDIA_ROOT`, the nginx block, the 12 MB body limit,
-  Pillow). It is the next thing worth doing for the gallery, and a phase of its
-  own, because it is also what the project pages, the team page and the
-  programme pages need.
+- **A photograph can be uploaded** (added after the phase, with the console
+  menu below). A row is either a file that ships with the site — a base name
+  and its widths — or one upload. An upload is checked by extension and size
+  (jpg, jpeg, png, webp, 10 MB), scaled down to 1600 pixels on the way in so a
+  phone photo is not a 6 MB download, and measured from the file that is kept.
+  The markup carries a `srcset` only when there is more than one file to
+  choose between, so an upload is served as the one picture it is. An album's
+  cover can be uploaded too, and an album with no cover falls back to its
+  first photograph.
+
+  What is still missing is **renditions**: an upload is one file at one size,
+  where a photograph that ships with the site has four. That is the plan's
+  `MediaImage`, and it is what the project pages, the team page and the
+  programme pages need before their photographs can move out of the
+  templates.
 
 **The notice bar is deliberately still not wired.** `NoticeBar` exists with a
 window and an off switch, and the design build's README §6 says it should
@@ -729,24 +754,121 @@ validator, so it does not add to it. The fix belongs with Phase 9: mark a field
 for the editor because the page renders it as markup, not because it validates
 as markup.
 
-### Phase 7 — News & Insights
+### Phase 7 — News & Insights — **built, and the section stays shut**
 
-- Models: `Post`, `PostCategory`.
-- The whole section is OFFLINE today (every post is a design-build sample). It
-  returns only when a real post is published, and the `Page` status controls it.
-- Filter chips become category filters; `latest-posts` on the home page and
-  `related-posts` on the article page follow.
+`Post`, `PostCategory` and `PostSection`; the two news templates and the home
+page's news band read from them. **Not one invented post is seeded.** Every
+post the design build carried was made up — five cards and a feature on the
+listing, an article about rooftop solar MRV, three "keep reading" cards
+(README §11) — so the section still answers 404. It comes back when Green
+Spark publishes a real post and sets the two pages live in the console, which
+is a switch rather than a deploy.
 
-### Phase 8 — Enquiries and feedback
+The four categories **are** seeded, because they are not sample content: the
+filter chips are in the design build's markup and the key is what the filter
+matches on. A category with nothing published in it is not offered as a chip,
+so a fresh database shows none of them.
 
-- `Enquiry` moves out of `django.contrib.admin` into the panel: server-side
-  DataTables list, filters by subject/type/handled, detail view, mark handled,
-  internal notes, CSV export, and the delivery status the model already records.
-- `Feedback` model and the `/feedback` page back online with a working server
-  handler, the same honeypot and throttle the enquiry form uses, a reference
-  number, and a reply field.
-- Email recipients and the from-address become editable in the panel instead of
-  environment variables, with the environment still winning if set.
+**What the harness can and cannot say here.** `news.html` and
+`news_article.html` are OFFLINE, so they are not among the 26 pages it holds
+and there is nothing of theirs a visitor can see. `apps/content/tests_news.py`
+holds the templates to the design build's markup instead: a post with known
+values renders the card the design build drew, the chips are the categories
+in use, the empty state shows when nothing is published. That is the same idea
+one level down, and it is the right standard for a page that serves 404 —
+preserving the bytes of invented content nobody will ever see would be
+preserving three bugs:
+
+- **The share buttons named `gssl.thingbd.com`**, the domain the design build
+  was built on, in three hard-coded URLs. They are built from `SITE_URL` and
+  the post's own address now.
+- **The reading time did not match the body**: "6 min read" over about two
+  hundred words. It is counted from the words, 200 a minute, rounded up.
+- **`data-photo` on some cards and not others** was a leftover from the design
+  build's photo-slot idea. Nothing reads it; it is gone.
+
+**Decisions**
+
+- **The body is headed sections, not one rich-text field**, the way the
+  privacy policy is. The heading stays out of the markup an editor types, so
+  an article cannot arrive with an `<h1>` in the middle of it or a heading
+  level that skips one — and it needed no change to the ten tags a content
+  field may carry, which would have meant a heading button in the editor and
+  headings loose in every other field.
+- **The article page is slug-driven**, at `news-insights/<slug>/`, with the
+  `news_article` row in the `Page` table as the switch every article shares.
+- **One post card, in one partial.** The listing grid, the "keep reading" band
+  and the home page's news band drew the same card three times.
+- **An illustration that is not there is refused when the post is saved.**
+  `{% static %}` raises under production's hashed files for a name it has
+  never hashed, and the share-card image goes through it, so a typo in the
+  name would take the article down rather than leave a gap.
+- The home page's news band renders only when something is published, so
+  turning it on before there is any news shows nothing rather than an empty
+  row.
+
+Also fixed, because this phase was the first to need it: a console column
+naming the other side of a foreign key — "how many articles in this category"
+— raised, because the registry called the related manager it found rather
+than counting it.
+
+### Phase 8 — Enquiries and feedback — **built**
+
+The contact form has stored and emailed since Phase 0. This phase adds the
+feedback and grievance channel Gold Standard asks a project to keep open, and
+the handling both of them needed.
+
+**The feedback form is real.** The design build's was a demo: `action="#"`, an
+attribute that faked success, and an invented reference number (`GS-FB-1042`)
+in the thank-you message. It now has the same honeypot and the same throttle
+as the contact form, is stored before it is emailed, and carries a reference
+derived from the row's own id — shown once, to the sender, and kept out of the
+URL so a referrer cannot carry it anywhere. The page stays **OFFLINE**: Green
+Spark asked for no feedback page, and that decision is theirs to reverse in
+the console.
+
+**An attachment is not public, and three things keep it that way.** A
+grievance may carry a photograph of a person.
+
+1. Attachments are written to `PRIVATE_ROOT`, outside `MEDIA_ROOT`, and nginx
+   has no location for it. A test reads the shipped nginx config and fails if
+   it ever names that directory.
+2. `apps/website/storage.py` refuses to produce a URL at all. Django's
+   `FileSystemStorage` falls back to `MEDIA_URL` when `base_url` is None,
+   which would hand out the public address the class exists to avoid.
+3. The only way to one is a console view that requires a signed-in member of
+   staff and writes a line in the activity log.
+
+The notification email says a file was attached and where to open it, rather
+than carrying it to a mailbox nobody here controls. `deploy/release.sh`
+creates the directory; the runbook says to back it up and keep the backup
+away from any web server.
+
+**What came in is read, never rewritten.** No form in the console can change a
+visitor's words. What Green Spark writes is a separate small form on the
+detail screen, over the fields the module declares as staff fields —
+`status`, `reply` and an internal note for feedback; a note for an enquiry,
+which closes the gap where the field existed and nothing could edit it. A
+module can be read-only and still take one, the same way it can still have a
+publish switch.
+
+**Both lists export.** A CSV of what is on screen, with the search and the
+filters applied, because exporting the whole table when somebody has narrowed
+it to three rows is a surprise. It carries a BOM so Excel opens it as UTF-8,
+and it is logged: this and the attachment download are the two places where
+personal data leaves the console.
+
+**Where mail goes is editable.** Settings › Email holds the recipients and the
+from-address. A value set in the environment still wins — a server configured
+deliberately is not overridden from a web form — and that needed two new
+settings flags, because once `env()` has returned a default there is no way to
+tell it from a value somebody set.
+
+**Not done here, and why**: the `Feedback` model has `status`, but scheduled
+publishing, drafts, revisions and a trash are Phase 9's, and the feedback
+report Gold Standard asks for (an anonymised summary of what came in and how
+it was answered) is a document Green Spark writes, not a page this site
+renders. The CSV is what it is built from.
 
 ### Phase 9 — Editorial safety
 
@@ -806,8 +928,8 @@ as markup.
 | 4 | Home page and impact data | Large |
 | 5 | About, Why, Team, FAQ, Careers, Privacy | Medium — **built** |
 | 6 | Events and Gallery | Medium — **built**, bar the event detail pages |
-| 7 | News & Insights | Small |
-| 8 | Enquiries and feedback | Medium |
+| 7 | News & Insights | Small — **built**, section still offline |
+| 8 | Enquiries and feedback | Medium — **built** |
 | 9 | Drafts, revisions, roles | Medium |
 | 10 | Cut over, harden, document | Small |
 
