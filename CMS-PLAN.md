@@ -554,18 +554,180 @@ eventually have come apart.
    markup; it belongs in an accessibility pass with the golden files
    re-recorded deliberately.
 
-### Phase 6 — Events and Gallery
+### Phase 6 — Events and Gallery — **built, except the two event detail pages**
 
-- Models: `Event`, `EventAgendaItem`, `EventStep`, `Album`, `AlbumImage`.
-- Panel gets the FullCalendar month view for events, with the feedback window
-  shown as a band.
-- The notice bar becomes automatic: it renders only while an event's feedback
-  window is open, as the design build specifies.
-- The two event detail pages and the feedback page are OFFLINE today because
-  their content is invented. They come back the moment real events are entered —
-  status is now a field, not a code change.
-- Album photo counts stay honest; the existing test that compares the count to
-  the number of photos keeps passing.
+The Events page and both Gallery pages read from the database. 26 pages still
+match the golden HTML; one file was re-recorded, deliberately, and "the one
+re-recording" below says what changed in it and how that was checked.
+
+**Models built**: `Event`, `Album`, `AlbumImage`. Two console modules, taking
+the console to 34. Plus `apps/content/photos.py`, which is where a
+photograph's renditions are resolved.
+
+**Not built: `EventAgendaItem` and `EventStep`, and the event detail pages.**
+Every word on `event_detail.html` and `event_feedback_round.html` is invented —
+a local stakeholder consultation in Manikganj on 14 January 2027, a feedback
+round running to 9 January 2027, a partners' briefing in Dhaka, an agenda, a
+venue, an organiser (README §11 lists all six of the design build's events as
+sample data). Both pages stay UNLISTED, as they were.
+
+Three reasons, in order of weight:
+
+1. **Seeding a fabricated Gold Standard consultation notice is the one thing
+   this phase must not do.** A consultation notice is a compliance record. As
+   a console row it is two clicks from being published as fact by somebody who
+   does not know it was invented; today publishing it means a developer editing
+   `pages.py` and deploying. Making fiction easier to publish is the opposite
+   of what moving content into the database is for.
+2. **`EventAgendaItem` and `EventStep` would have no real rows.** A model for
+   rows that nothing renders is a worse thing to hand Green Spark than none —
+   the reason Phase 5 dropped `TeamMember` and Phase 4 dropped `HeroSlide`.
+3. **The badge on those two pages is already wrong, and wiring them would make
+   the harness clock-dependent.** Both say "Upcoming" because that was true
+   when the design build was written; the feedback round's window opened on
+   10 November 2026, so by its own dates it is open now. Deriving the badge
+   there would change those two golden files, and change them again on
+   10 January 2027 with nobody touching the code — a failure whoever is here
+   then would have to diagnose from nothing. The three real notices are all in
+   the past, so the Events page's HTML does not move with the clock and the
+   harness holds it exactly.
+
+**What it takes to bring an event's own page back**, when Green Spark has a
+real consultation to announce:
+
+- `Event` gains `slug`, `summary`, `body`, and the organiser, language and
+  time-zone lines the "Key details" panel lists; `EventAgendaItem` (time,
+  title, text) and `EventStep` (kind, title, text) arrive with it.
+- A slug route, `events/<slug>/`, and a detail view — the way albums are done
+  here and projects were done in Phase 3. The route stays in code.
+- The two templates are rewritten to read the row, and their golden files are
+  re-recorded once. That re-recording *is* the content change, and the diff in
+  it is the review.
+- The status badge is then clock-dependent on any page showing an upcoming
+  event, so the harness needs a mask for it next to the `data-now` one in
+  `apps/website/parity.py`: narrow, matching only the class and the label on an
+  element carrying `data-event-status`, so the dates it is derived from stay
+  visible to the comparison.
+
+**The three real consultation notices still have no text.** `Event` is now
+their natural home: each row carries the type, the full title, the dates, the
+feedback window, the venue, the published date and the address the notice lives
+at. What is missing is the notices themselves — the wording was on the old site
+(HANDOFF.md, "Broken right now", item 4). Entering it means: recover the text,
+add the fields and the route above, then replace each `RedirectView` in
+`apps/website/urls.py` with the real page at the same path and point that row's
+`notice_url` at it instead of the apex. Until then the three redirects stay and
+the cards link out to the paths where the notices belong. **Do not write
+replacements**: a consultation notice records a meeting that happened, and
+inventing one is a false compliance claim.
+
+**Decisions on the Events page**
+
+- **The status is derived, never stored.** `Event.status_key` is the rule in
+  `static/js/components/events.js` — the feedback window first, then upcoming,
+  then the day itself, then closed — because that file recomputes the badge in
+  the browser for a page served out of a cache, and its own comment asks Django
+  to do the same server-side. Two tests hold the two together: one reads the
+  four labels out of the JavaScript, one checks the filter chips against the
+  four states. "Happening today" draws in the `badge--upcoming` colour; there
+  is no `badge--today` in the stylesheet, and a test says so.
+- **No `sort_order`** — the one place this phase departs from the convention.
+  Every event has a date, so the date is the order, newest first, and a new
+  event lands in the right place without being dragged there. Two notices went
+  out for 25 June 2025, and the published date settles them.
+- **The card's filter key is the derived status**, and the "3 items shown" line
+  counts the cards. The empty state now shows when nothing is published,
+  instead of waiting for JavaScript to unhide it.
+- **A card with no notice address renders without a link**, the way a carousel
+  slide with no target does.
+- **One quirk reproduced, not fixed**: "Published 24 June 2025" sits inside
+  `<time datetime="2025-06-25">` — the event's start date, not the publication
+  date. It is wrong in the design build's markup on all three cards and it is
+  reproduced exactly, because correcting it changes the HTML. It belongs with
+  the `aria-labelledby` bug on About Us: an accessibility and metadata pass,
+  with the golden files re-recorded deliberately.
+
+**Decisions on the Gallery**
+
+- **The photo count is counted, twice over.** The card's badge, the album
+  page's badge and the grid all come from one list, and that list is the
+  photographs whose files resolve, so the badge and the grid cannot disagree.
+  The test that compares the stated count to the number of photos — which
+  predates this phase — now walks every published album.
+- **A photograph is a base name plus the widths that exist for it**, like
+  `Project.photo`. `gallery-6` has a 1200 as well as a 600 and a 1600;
+  `gallery-9` is one tall 573 and nothing else. The URLs are built in
+  `apps/content/photos.py`, not with `{% static %}` in the template, because
+  `{% static %}` *raises* under production's hashed static files for a name
+  that is not in the manifest: a mistyped photo name would take the page down.
+  A missing rendition is dropped from the markup instead.
+- **Width and height are measured off the file when the row is saved.** They
+  are what stops the grid jumping about as it loads, nobody knows a photo's
+  pixel size from memory, and a wrong pair is worse than none — so a file that
+  cannot be read leaves both empty and the markup goes out without them.
+- **Two heights in the design build are wrong**, found by measuring all nine
+  files: `gallery-3` is served as `height="671"` and the file is 649,
+  `gallery-8` as `680` and the file is 661. Both are seeded as the markup has
+  them, because correcting them changes the HTML. Clearing the two fields in
+  the console and saving measures the file instead — and that is a deliberate
+  markup change, to be re-recorded by whoever makes it.
+- **The album page is slug-driven**, at `gallery/<slug>/`, the address it
+  already had. The `gallery_album` row in the `Page` table stays on as the
+  switch every album page shares: offline takes all of them down, unlisted
+  marks them all noindex, and its two section switches apply to all of them.
+- **The five albums beside the real one are not seeded.** Their titles, years
+  and photo counts were invented and every card opened the same album. The note
+  left in the template says where real ones go.
+- **Uploading a new photograph is still not possible.** These rows name files
+  that ship with the site, which is what keeps the HTML identical. An upload
+  needs its renditions generating — the plan's `MediaImage` — and the server
+  side of that is ready (`MEDIA_ROOT`, the nginx block, the 12 MB body limit,
+  Pillow). It is the next thing worth doing for the gallery, and a phase of its
+  own, because it is also what the project pages, the team page and the
+  programme pages need.
+
+**The notice bar is deliberately still not wired.** `NoticeBar` exists with a
+window and an off switch, and the design build's README §6 says it should
+render only while an event's feedback window is open. It stays unwired for
+three reasons: Green Spark asked for the bar to be **removed** (README,
+"Removed: the notice bar above the header"); its only content — the text and
+the 10 Nov 2026 – 9 Jan 2027 window — is invented; and a bar that appears on
+its own when a window opens would change the HTML of **every** page with nobody
+touching the code, which the golden harness cannot tell from a regression. It
+belongs with Phase 8, where there is a real feedback round to announce, and it
+should be driven by the `Event` whose window is open rather than by text typed
+twice.
+
+**FullCalendar is not in the console.** The plan asks for a month view of
+events with the feedback window as a band. The vendored library has to be
+downloaded, and nothing here downloads anything without asking first; the list
+view sorts by date, filters by type and shows the derived status, which is what
+the screen is for. `static/console/vendor/` holds jQuery, Select2, DataTables
+and CKEditor; FullCalendar and SortableJS are still missing, which is Phase 1's
+open item.
+
+**The one re-recording.** `events.html`, three lines: four `&mdash;`, three
+`&ldquo;` and three `&rdquo;` in the three notice titles and one venue line are
+now the characters they denote. A database field holds text and Django escapes
+what it prints, so an entity typed into a field would come out as
+`&amp;mdash;`; the characters are the only honest storage. Nothing else moved,
+and that was checked rather than asserted: `html.unescape()` of the old golden
+file and of the new one are **equal**, and the file is exactly 60 characters
+shorter — ten entities, six characters each. `&amp;` and the `&ndash;` in a
+date range are untouched: the first is what escaping produces, the second is
+written in the template. Every other page was left alone. This is also why
+Phase 5 needed no such change: of all the templates, only `events.html`
+carried entities inside its content.
+
+**Found and left alone**: a field that runs the limited-HTML validator gets the
+rich-text editor in the console — that is how `data-richtext` is decided — and
+CKEditor writes `<p>…</p>`. A template that prints such a field as text, as
+`<p class="lead">{{ about.hero_lead }}</p>` does, would show the tags to
+visitors the first time an editor touches it. Several standfirsts wired in
+Phase 5 carry that mismatch. `Album.lead` deliberately does not run the
+validator, so it does not add to it. The fix belongs with Phase 9: mark a field
+for the editor because the page renders it as markup, not because it validates
+as markup.
 
 ### Phase 7 — News & Insights
 
@@ -643,7 +805,7 @@ eventually have come apart.
 | 3 | Programmes and Projects | Large |
 | 4 | Home page and impact data | Large |
 | 5 | About, Why, Team, FAQ, Careers, Privacy | Medium — **built** |
-| 6 | Events and Gallery | Medium |
+| 6 | Events and Gallery | Medium — **built**, bar the event detail pages |
 | 7 | News & Insights | Small |
 | 8 | Enquiries and feedback | Medium |
 | 9 | Drafts, revisions, roles | Medium |

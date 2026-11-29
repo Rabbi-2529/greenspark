@@ -1,4 +1,4 @@
-# Green Spark — where this stands, 28 November 2026
+# Green Spark — where this stands, 29 November 2026
 
 A pasteable brief for picking this up: what is live, how to deploy, what is
 broken, and what to do next. `CMS-PLAN.md` is the phase plan; `AI-HANDOFF.md`
@@ -8,7 +8,7 @@ This file is the operational state on top of them.
 ## The repository
 
     github.com/Rabbi-2529/greenspark        PUBLIC -- check before committing anything
-    branch: claude/loving-hopper-gc5fhq     the Django site; HEAD 07c58b6
+    branch: claude/loving-hopper-gc5fhq     the Django site; HEAD 2b87853
     branch: main                            the frozen static design build only
 
 `green-spark-website/` is that frozen build and is never edited. `gssl_site/`
@@ -100,7 +100,7 @@ added one.
 
 Run all four from `gssl_site/` with the venv's python. They are the contract:
 
-    python manage.py test                       # 360 tests
+    python manage.py test                       # 422 tests
     python manage.py snapshot_pages --check     # 26 pages, byte for byte
     python tools/check_static_refs.py           # 263 static references
     python manage.py makemigrations --check --dry-run
@@ -159,6 +159,11 @@ install waiting to happen:
    (still running, reachable by its own `*.ondigitalocean.app` hostname from
    the DigitalOcean panel). Do not write replacements.
 
+   Phase 6 gave all three a home: each is an `Event` row carrying its type,
+   full title, dates, feedback window, venue and published date, and the card
+   on the Events page links out to the path where its notice belongs. Only the
+   text is missing. `CMS-PLAN.md` §6 Phase 6 lists what entering it takes.
+
 ## Where the CMS phases stand
 
 Phases are in `CMS-PLAN.md`, which carries the detail and the decisions taken
@@ -167,12 +172,13 @@ against the plan.
 | Phase | State |
 |---|---|
 | 0 Foundations | done |
-| 1 The console shell | built, except the vendored widgets (Select2, DataTables, FullCalendar, SortableJS, a rich-text editor still need downloading into `static/console/vendor/`) |
+| 1 The console shell | built. Select2, DataTables, jQuery and CKEditor are vendored into `static/console/vendor/`; FullCalendar and SortableJS are not |
 | 2 Site map, hideable sections, settings | mostly built. `SiteSettings` / `ContactDetails` / `SocialLinks` / `NoticeBar` exist but only `show_topbar` is wired into a template; the rest of the chrome still reads literals. **`Page.title` and `Page.meta_description` are editable in the console and no template reads them** — see below |
 | 3 Programmes and Projects | built |
 | 4 Home page and impact data | done |
 | 5 About, Why GSSL, Team, FAQ, Careers, Privacy | **done** |
-| 6–10 | not started — **Phase 6 (Events and Gallery) is where to pick up** |
+| 6 Events and Gallery | **done**, bar the two event detail pages — see below |
+| 7–10 | not started — **Phase 7 (News & Insights) is where to pick up** |
 
 ### Phase 4, precisely where it stops
 
@@ -266,12 +272,84 @@ Not built:
   the settings records, and now for the privacy policy too. Two tests document
   it; Phase 9 owns the fix.
 
+### Phase 6, precisely where it stops
+
+Built: the Events page and both Gallery pages read from the database — `Event`,
+`Album`, `AlbumImage`, two console modules (34 now), and
+`apps/content/photos.py`, which resolves a photograph's renditions. All 26
+pages match the golden HTML; one file was re-recorded on purpose and the commit
+says exactly what moved in it.
+
+The three consultation notices on the Events page are `Event` rows now, seeded
+out of the page's own markup by `tools/generate_event_seed.py` rather than
+retyped. The status badge — "Upcoming", "Open for feedback", "Happening today",
+"Closed" — is worked out from each event's dates by the same rule
+`static/js/components/events.js` uses in the browser, and two tests hold the
+two in step, one of them by reading the labels out of the JavaScript. There is
+no `sort_order` on an event: the dates are the order.
+
+The gallery's photo count is counted, not stored, and it counts the
+photographs whose files actually resolve, so the badge and the grid cannot
+disagree. A photograph is a base name plus the widths that exist for it; the
+URLs are built in `apps/content/photos.py` rather than with `{% static %}`,
+because `{% static %}` raises under hashed static files for a name that is not
+in the manifest — the 500 this file has warned about since Phase 4. A mistyped
+photo name now leaves a gap instead.
+
+Not built, deliberately:
+
+- **The two event detail pages, and `EventAgendaItem` / `EventStep`.** Every
+  word on them is invented — a January 2027 Manikganj consultation, a feedback
+  round to 9 January 2027, an agenda, a venue, an organiser. Seeding a
+  fabricated Gold Standard consultation notice would put it two clicks from
+  being published as fact by somebody who does not know it was invented; today
+  it takes a developer editing `pages.py`. Both pages stay UNLISTED. The models
+  and the route those templates need are listed in `CMS-PLAN.md` §6 Phase 6,
+  along with what entering the three real notices would take.
+- **The notice bar.** Green Spark asked for it to be removed, its only content
+  is invented, and a bar that appears on its own when a feedback window opens
+  would change the HTML of every page with nobody touching the code. It belongs
+  with Phase 8, driven by the `Event` whose window is open.
+- **FullCalendar in the console.** The vendored library is not downloaded and
+  nothing here downloads anything without asking. The events list sorts by
+  date, filters by type and shows the derived status.
+- **Uploading a new photograph.** These rows name files that ship with the
+  site. An upload needs its renditions generating — the plan's `MediaImage` —
+  and the server side is ready (`MEDIA_ROOT`, the nginx block, the 12 MB body
+  limit, Pillow). It is the next thing worth doing for the gallery and it is
+  what the project, team and programme pages need too.
+
+Two bugs found by measuring rather than looking, both reproduced rather than
+fixed, because fixing either changes the HTML:
+
+- **`gallery-3` is served as `height="671"` and the file is 649; `gallery-8` as
+  `680` and the file is 661.** The grid shifts slightly as those two load.
+  Clearing the two fields in the console and saving measures the file instead.
+- **"Published 24 June 2025" sits inside `<time datetime="2025-06-25">`** on
+  all three event cards — the start date, not the publication date. Machine
+  metadata contradicting the words.
+
+One trap worth knowing before touching a console form: **a field that runs the
+limited-HTML validator gets the rich-text editor**, because that is how
+`data-richtext` is decided — and CKEditor writes `<p>…</p>`. A template that
+prints such a field as text, as `<p class="lead">{{ about.hero_lead }}</p>`
+does, will show the tags to visitors the first time an editor touches it.
+Several standfirsts wired in Phase 5 carry that mismatch; `Album.lead`
+deliberately does not run the validator, so it does not add to it. The fix is
+Phase 9's: mark a field for the editor because the page renders it as markup,
+not because it validates as markup.
+
 ## Conventions worth knowing before you touch anything
 
 - **Routes stay in code.** `apps/website/pages.py` is the route map; only
   content moved to the database. A URLconf is built once at startup, so
   DB-driven routes break a fresh install before `migrate` and need a restart
-  after every edit. This is a deliberate deviation from the plan.
+  after every edit. This is a deliberate deviation from the plan. A page that
+  is one of many — a project, an album — is a slug route in `urls.py`
+  instead, with its own view: the route is still code, and only which rows
+  exist comes from the database. Both keep a row in the `Page` table for the
+  sections and the status every one of those pages shares, and their golden
+  files are named `project_<slug>` and `album_<slug>`.
 - **An unknown section key means visible.** `SectionVisibility.__missing__`
   returns `True`. Wiping the table shows too much, which is recoverable;
   showing nothing is not. There is a test documenting the trade-off.
@@ -295,9 +373,13 @@ Not built:
   byte. That is how the curly apostrophe in “the community’s needs” and the
   `&amp;` inside a Gold Standard registry URL survived intact. Worth copying
   for any phase with more than a paragraph or two to move.
-- **Invented content is never LIVE.** The news pages, the two event detail
-  pages and the feedback page still carry the design build's sample content.
-  `event_detail` and `event_feedback_round` are UNLISTED: reachable for review,
-  linked from nothing, not indexed. A test asserts none of them is LIVE.
+- **Invented content is never LIVE, and never seeded.** The news pages, the two
+  event detail pages and the feedback page still carry the design build's
+  sample content. `event_detail` and `event_feedback_round` are UNLISTED:
+  reachable for review, linked from nothing, not indexed. A test asserts none
+  of them is LIVE. Phase 6 held the same line in the database: the design
+  build's six events and five of its six gallery albums were invented, and none
+  of them is seeded, so the console lists the three real notices and the one
+  real album and nothing made up.
 - **Pages have three states**, in `pages.py`: LIVE, UNLISTED (routed, noindex,
   out of the sitemap), OFFLINE (404, template kept).
