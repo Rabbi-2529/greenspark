@@ -125,7 +125,9 @@ class ConsoleAccessMixin:
         """
         context = {
             "console_nav": registry.nav(
-                self.request.user, getattr(self, "module", None)
+                self.request.user,
+                getattr(self, "module", None),
+                creating=bool(getattr(self, "is_create", False)),
             ),
             "console_pages": site_pages(),
             "current_page": self.current_page(),

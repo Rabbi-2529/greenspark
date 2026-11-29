@@ -223,6 +223,12 @@ The panel, with no content models behind it yet:
 - Dashboard: unread enquiries, unpublished drafts, counters past their "as of"
   date, recent changes.
 
+**Every list in the menu has a Create beside it**, the way that panel had
+"Survey List" and "Create Survey" side by side: adding one is the other half
+of what a menu is for, and going in through the list to reach the button is a
+step for nothing. A record there is only one of has neither -- its single
+entry opens its form.
+
 **The menu lists every list.** For a while it did not: a module that belonged
 to a page was reachable only by going in through that page, on the reasoning
 that listing it in both places was the same menu twice. Green Spark asked for
@@ -895,6 +901,60 @@ renders. The CSV is what it is built from.
 - Update `gssl_site/README.md`, `AI-HANDOFF.md` and the go-live checklist.
 - Performance pass: cache the site map and the heavy fragments, and confirm the
   page weight has not moved.
+
+---
+
+### The programme's own records — Client, Survey, Product, Sales
+
+Green Spark asked for the menus the old Next.js panel had, with their data.
+`apps/operations/` is the first half: nine models — Division, District,
+Upazila, Region, Client, Product (with photographs), Sale, Survey (with
+photographs and the signed form) — and eight console lists under the menus
+Clients, Survey, Product, Sales and Region.
+
+**It is a separate app on purpose.** Everything in `apps/content` is words on
+a page; these are records of work done, and nothing in them reaches the
+public site. The golden harness cannot be affected by anything here, and a
+fresh database ships with none of it.
+
+**The field names are the old panel's own**, read out of its source at
+`E:\greenspark\admin` rather than invented — `no_of_adult_household`,
+`type_of_green_ics_offered`, the four statuses, the three cooking devices.
+They read oddly and they stay: the records to be imported use them, and a
+rename is one more place an import can put a number in the wrong column.
+
+**The data is not here.** It is behind that panel's API, served by the Django
+app on the droplet (`ics.greensparksolutions.com`, `/home/am/code`):
+`/api/divisions/`, `/api/districts/`, `/api/upazilas/`, `/api/regions/`,
+`/api/clients/`, `/api/products/`, `/api/sales/` and `/survey/survey-data/`.
+`manage.py import_operations <directory>` loads what they answer, saved as
+files; its own help says what to fetch and what to call each file. It can be
+run twice (every row is matched on the id it had there), it names any field
+it has no column for rather than dropping it quietly, and it does not fetch
+photographs or signed forms — those are still on the old server, and copying
+them is a separate job with its own permissions.
+
+**The survey is the one honest gap.** The old list shows 28 columns and those
+are built. Its questionnaire asks far more, and its form components use a
+second set of names for them (`name_english` beside `name`, `house_id`,
+`level_of_education`) — two generations of one form in one codebase. Guessing
+the rest from component filenames would mean inventing a schema for
+somebody's compliance data, so the importer keeps whatever it does not
+recognise in the survey's `extra` until the API's own serializer is to hand.
+
+**Who may read them.** A household record carries a name, an NID, a phone
+number and the location of a home. Clients, surveys and sales sit above an
+editor's rank, nothing here can be deleted below an administrator, and a
+signed survey form is stored the way a grievance attachment is — outside
+`MEDIA_ROOT`, with no URL, handed over by the console and logged. The old
+panel's four field roles (admin, manager, field supervisor, field user) are
+**not** built; roles are Phase 9's.
+
+Two things from the old menu are deliberately not here: **Client Complain**,
+which belongs with the feedback channel Phase 8 built rather than beside it,
+and **User Management**, which is the roles question. The districts here are
+not the home page map's ten — two tables, two console slugs, and a test that
+says so.
 
 ---
 

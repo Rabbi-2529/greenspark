@@ -210,6 +210,34 @@ class RoleTests(TestCase):
             with self.subTest(group=group):
                 self.assertIn(f">{group}</span>", body)
 
+    def test_every_list_in_the_menu_has_a_create_beside_it(self):
+        """
+        The panel Green Spark had before put "Survey List" and "Create
+        Survey" side by side, and they asked for that back: adding one is the
+        other half of what a menu is for.
+        """
+        self.client.force_login(self.admin)
+        body = self.client.get(reverse("console:dashboard")).content.decode()
+        for slug in ("clients", "surveys", "products", "sales", "albums", "events"):
+            with self.subTest(slug=slug):
+                module = registry.get(slug)
+                self.assertIn(f"{module.label_plural} list", body)
+                self.assertIn(module.create_url(), body)
+                self.assertIn(f"Create {module.label.lower()}", body)
+
+    def test_a_record_there_is_only_one_of_has_no_create(self):
+        """A page's own wording is one row; "Create home page" is nonsense."""
+        self.client.force_login(self.admin)
+        body = self.client.get(reverse("console:dashboard")).content.decode()
+        self.assertNotIn("Create home page", body)
+        self.assertNotIn("Home page list", body)
+
+    def test_an_account_that_may_not_create_is_not_offered_it(self):
+        self.client.force_login(self.editor)
+        body = self.client.get(reverse("console:dashboard")).content.decode()
+        # An editor may not open clients at all, let alone add one.
+        self.assertNotIn("Create client", body)
+
     def test_the_web_menu_is_the_pages_and_their_settings(self):
         self.client.force_login(self.admin)
         body = self.client.get(reverse("console:page", args=["gallery"])).content.decode()

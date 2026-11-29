@@ -70,11 +70,11 @@
           <svg class="cns-icon cns-nav__chev" aria-hidden="true"><use href="#cns-i-down"></use></svg>
         </summary>
         <div class="cns-nav__sub">
-          {% for item in group.modules %}
-            <a class="cns-nav__item{% if module and module.slug == item.slug %} is-current{% endif %}"
-               href="{{ item.url }}"{% if module and module.slug == item.slug %} aria-current="page"{% endif %}>
+          {% for item in group.items %}
+            <a class="cns-nav__item{% if item.is_current %} is-current{% endif %}"
+               href="{{ item.url }}"{% if item.is_current %} aria-current="page"{% endif %}>
               <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-{{ item.icon }}"></use></svg>
-              {{ item.label_plural }}
+              {{ item.label }}
             </a>
           {% endfor %}
         </div>

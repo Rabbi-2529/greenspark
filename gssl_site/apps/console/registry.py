@@ -432,12 +432,18 @@ class Registry:
             if page_name in m.pages and m.may_view(user)
         ]
 
-    def nav(self, user, current=None) -> list[dict]:
+    def nav(self, user, current=None, creating: bool = False) -> list[dict]:
         """
-        The sidebar: groups in GROUP_ORDER, holding what this user may see.
+        The sidebar: groups in GROUP_ORDER, each holding what this user may do.
 
-        Each group carries its icon and whether it holds the page being looked
-        at, so the template can open that one and leave the rest closed.
+        Every list is two entries, the way the panel Green Spark had before
+        had them -- the list itself, and "Create X" -- because adding one is
+        the other half of what a menu is for and going via the list to reach
+        the button is a step for nothing. A record there is only one of has no
+        list and no create: it is the one entry that opens its form.
+
+        Each group carries its icon and whether it holds the screen being
+        looked at, so the template can open that one and leave the rest shut.
         """
         # Everything this user may open, grouped by the part of the website it
         # belongs to. Green Spark asked for the lists themselves in the menu --
@@ -450,18 +456,44 @@ class Registry:
         for module in visible:
             groups.setdefault(module.group, []).append(module)
 
+        current_slug = getattr(current, "slug", None)
         ordered = [name for name in self.GROUP_ORDER if name in groups]
         ordered += [name for name in groups if name not in self.GROUP_ORDER]
         return [
             {
                 "name": name,
+                "items": self.entries(groups[name], user, current_slug, creating),
                 "modules": groups[name],
                 "icon": self.GROUP_ICONS.get(name) or groups[name][0].icon,
-                "has_current": any(m.slug == getattr(current, "slug", None)
-                                   for m in groups[name]),
+                "has_current": any(m.slug == current_slug for m in groups[name]),
             }
             for name in ordered
         ]
+
+    @staticmethod
+    def entries(modules, user, current_slug, creating: bool) -> list[dict]:
+        """One group's links: each list, and the "create" beside it."""
+        out: list[dict] = []
+        for module in modules:
+            here = module.slug == current_slug
+            if module.singleton:
+                out.append({
+                    "label": module.label_plural, "url": module.url(),
+                    "icon": module.icon, "slug": module.slug, "is_current": here,
+                })
+                continue
+            out.append({
+                "label": f"{module.label_plural} list", "url": module.url(),
+                "icon": module.icon, "slug": module.slug,
+                "is_current": here and not creating,
+            })
+            if module.may_create(user):
+                out.append({
+                    "label": f"Create {module.label.lower()}",
+                    "url": module.create_url(), "icon": "plus",
+                    "slug": module.slug, "is_current": here and creating,
+                })
+        return out
 
 
 registry = Registry()

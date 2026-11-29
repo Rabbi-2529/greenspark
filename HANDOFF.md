@@ -427,6 +427,34 @@ Not built, and Phase 9's: drafts and preview, scheduled publishing, revisions
 with a diff and restore, an audit trail beyond what is already logged, soft
 delete, and the read-only view an editor should get instead of a 403.
 
+### The programme's own records, and the old panel
+
+Green Spark asked for the old panel's Client, Survey, Product and Sales menus
+in this console, with their data. `apps/operations/` holds the models and the
+console lists; **the data is not here**, and loading it is one command away
+from being done:
+
+1. Fetch each endpoint from the old API (`ics.greensparksolutions.com` — the
+   Django app at `/home/am/code` on the droplet, which the dead Next.js panel
+   at `admin.` talked to) and save the JSON: `divisions`, `districts`,
+   `upazilas`, `regions`, `clients`, `products`, `sales`, `surveys`.
+   `manage.py import_operations --help` lists the exact URLs and file names.
+2. `manage.py import_operations old/ --dry-run` — reads everything, writes
+   nothing, and reports any field it has no column for.
+3. `manage.py import_operations old/` — loads it. Run it again whenever; rows
+   are matched on the id they had in the old system.
+
+Photographs and signed forms are **not** fetched: they are files on the old
+server, and copying them is a separate job with its own permissions. The
+survey questionnaire asks more than its own list shows, so whatever the
+importer does not recognise is kept in that survey's `extra` rather than
+lost — the full schema has to come from the API's serializer.
+
+The models use the old panel's own field names on purpose. Clients, surveys
+and sales are above an editor's rank; nothing there deletes below an
+administrator; a signed survey form is stored like a grievance attachment,
+off the public web. The old panel's four field roles are not built.
+
 ## Conventions worth knowing before you touch anything
 
 - **Routes stay in code.** `apps/website/pages.py` is the route map; only
