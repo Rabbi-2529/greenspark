@@ -41,7 +41,7 @@ MASKS = (
 
 def targets() -> list[tuple[str, str]]:
     """[(golden file stem, url)] for every page the harness covers."""
-    from apps.content.models import Album, Project
+    from apps.content.models import Album, Post, Project
 
     from .pages import PAGES
 
@@ -56,7 +56,23 @@ def targets() -> list[tuple[str, str]]:
          reverse("website:gallery_album", args=[slug]))
         for slug in Album.objects.filter(published=True).values_list("slug", flat=True)
     ]
+    # Articles join the harness the day the section is published, not before:
+    # while News is offline every one of them answers 404.
+    if published_name("news_article"):
+        rows += [
+            (f"post_{slug.replace('-', '_')}",
+             reverse("website:news_article", args=[slug]))
+            for slug in Post.objects.published().values_list("slug", flat=True)
+        ]
     return rows
+
+
+def published_name(name: str) -> bool:
+    """Whether the Page row a slug-driven template shares is published."""
+    from apps.content.models import Page
+
+    row = Page.by_name(name)
+    return row.is_published if row else True
 
 
 def normalise(html: str) -> str:

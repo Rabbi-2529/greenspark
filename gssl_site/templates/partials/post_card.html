@@ -1,0 +1,7 @@
+{% comment %}
+  One post, as a card. The News page's grid, the "keep reading" band on an
+  article and the home page's news band all drew the same card in the design
+  build, so they share it here rather than keeping three copies that drift.
+
+  Takes: post.
+{% endcomment %}<article class="col-md-6 col-lg-4" data-filter-item="{{ post.filter_key }}"><a data-glow class="post-card" href="{% url 'website:news_article' post.slug %}" data-reveal><div class="post-card__media">{% if post.picture.src %}<picture>{% if post.picture.webp_srcset %}<source type="image/webp" srcset="{{ post.picture.webp_srcset }}" sizes="(min-width: 992px) 33vw, (min-width: 768px) 50vw, 100vw">{% endif %}<img src="{{ post.picture.src }}"{% if post.picture.srcset %} srcset="{{ post.picture.srcset }}" sizes="(min-width: 992px) 33vw, (min-width: 768px) 50vw, 100vw" width="960" height="720"{% endif %} alt="" loading="lazy" decoding="async"></picture>{% endif %}</div><div class="post-card__meta">{% if post.category_name %}<span class="post-card__cat">{{ post.category_name }}</span>{% endif %}<time datetime="{{ post.published_on|date:'Y-m-d' }}">{{ post.published_on|date:'j F Y' }}</time><span>{{ post.reading_minutes }} min read</span></div><h3 class="post-card__title glow-text">{{ post.title }}</h3><p class="post-card__text glow-body">{{ post.excerpt }}</p></a></article>

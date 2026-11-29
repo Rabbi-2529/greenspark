@@ -22,6 +22,7 @@ module runs during a page render except the URL builders.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import NamedTuple
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -81,11 +82,11 @@ def parse_widths(value: str) -> list[int]:
     return sorted(widths)
 
 
-def source_path(name: str, width: int, ext: str = "jpg") -> Path | None:
+def source_path(name: str, width: int, ext: str = "jpg", folder: str = PHOTO_DIR) -> Path | None:
     """Where a rendition sits on disk, or None when it is not there."""
     if not name or not settings.STATICFILES_DIRS:
         return None
-    path = Path(settings.STATICFILES_DIRS[0]) / PHOTO_DIR / f"{name}-{width}.{ext}"
+    path = Path(settings.STATICFILES_DIRS[0]) / folder / f"{name}-{width}.{ext}"
     return path if path.is_file() else None
 
 
@@ -110,6 +111,79 @@ def measure(name: str, width: int, ext: str = "jpg") -> tuple[int, int] | None:
         # Pillow missing, or a file that is not an image. Either way the row
         # saves and the markup goes out without the two attributes.
         return None
+
+
+# --- One photograph, as a template needs it ---------------------------------
+
+class Picture(NamedTuple):
+    """Everything a ``<picture>`` needs, with "" for anything there is none of."""
+
+    src: str           # what the <img> loads
+    srcset: str        # the jpgs, or "" when there is only one file
+    webp_srcset: str   # the webps, or "" when there are none
+    largest: str       # what a lightbox opens
+
+
+EMPTY = Picture("", "", "", "")
+
+
+def picture(name: str = "", widths: str = "", upload=None, prefer: int | None = None) -> Picture:
+    """
+    Resolve a photograph, whichever of the two kinds it is.
+
+    An **upload** is one file: it is its own src and its own largest, and it
+    carries no srcset, because offering the browser a choice of one tells it
+    nothing. A photograph that **ships with the site** has a rendition per
+    width, and ``prefer`` says which one the ``<img>`` should load -- the
+    smallest by default, which is what a grid wants, or a named width for a
+    card that is bigger than a thumbnail.
+    """
+    if upload:
+        return Picture(upload.url, "", "", upload.url)
+    sizes = parse_widths(widths)
+    if not name or not sizes:
+        return EMPTY
+    wanted = prefer if prefer in sizes else sizes[0]
+    return Picture(
+        rendition(name, wanted),
+        srcset(name, sizes),
+        srcset(name, sizes, "webp"),
+        rendition(name, sizes[-1]),
+    )
+
+
+# The renditions a full-width hero illustration is cut to. Every illustration
+# in the design build has all six; one that is missing simply drops out of the
+# markup rather than sending the browser after a 404.
+HERO_WIDTHS = (1280, 1920)
+
+
+class Hero(NamedTuple):
+    mobile_webp: str
+    mobile_jpg: str
+    webp_srcset: str
+    jpg_srcset: str
+    src: str
+
+
+def illustration(name: str) -> Hero:
+    """The six files behind a page hero, by the illustration's base name."""
+    if not name:
+        return Hero("", "", "", "", "")
+    base = "img/illustrations"
+    return Hero(
+        static_url(f"{base}/{name}-m.webp"),
+        static_url(f"{base}/{name}-m.jpg"),
+        ", ".join(
+            f"{static_url(f'{base}/{name}-{w}.webp')} {w}w" for w in HERO_WIDTHS
+            if static_url(f"{base}/{name}-{w}.webp")
+        ),
+        ", ".join(
+            f"{static_url(f'{base}/{name}-{w}.jpg')} {w}w" for w in HERO_WIDTHS
+            if static_url(f"{base}/{name}-{w}.jpg")
+        ),
+        static_url(f"{base}/{name}-1280.jpg"),
+    )
 
 
 # --- Uploaded photographs ---------------------------------------------------

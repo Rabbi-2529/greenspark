@@ -296,13 +296,18 @@ def resolve(obj, name: str):
     """
     Read ``name`` off ``obj``, following ``__`` across relations and calling
     anything callable. A missing or null link gives None rather than raising.
+
+    A related manager is left alone: it is callable, but calling it is not
+    what a column naming the other side of a foreign key means -- the manager
+    is what ``display_value`` counts. (Calling it raises, which is how this
+    was found.)
     """
     current = obj
     for part in name.split("__"):
         if current is None:
             return None
         current = getattr(current, part, None)
-        if callable(current):
+        if callable(current) and not isinstance(current, models.Manager):
             current = current()
     return current
 
@@ -348,8 +353,8 @@ class Registry:
     # first, in roughly the order they appear on the site, then the inbox, the
     # settings and the staff. Anything else is appended.
     GROUP_ORDER = (
-        "Home page", "About us", "Projects", "Events", "Gallery", "FAQ",
-        "Privacy", "Messages", "Settings", "People",
+        "Home page", "About us", "Projects", "Events", "Gallery", "News",
+        "FAQ", "Privacy", "Messages", "Settings", "People",
     )
 
     def __init__(self):
@@ -379,6 +384,7 @@ class Registry:
         "Projects": "layers",
         "Events": "calendar",
         "Gallery": "image",
+        "News": "page",
         "FAQ": "page",
         "Privacy": "page",
         "Messages": "inbox",

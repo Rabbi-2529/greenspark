@@ -796,6 +796,19 @@ class RegistryTests(TestCase):
         asked |= set(registry.GROUP_ICONS.values())
         self.assertEqual(sorted(asked - drawable), [])
 
+    def test_a_column_naming_the_other_side_of_a_link_counts_it(self):
+        """
+        A related manager is callable, and calling it raises. The column means
+        "how many", which is what display_value does with a manager -- so
+        resolve has to hand it one rather than call it.
+        """
+        from apps.content.models import PostCategory
+
+        module = registry.get("post-categories")
+        column = next(c for c in module.columns if c.name == "posts")
+        cell = module.cell(PostCategory.objects.get(key="news"), column)
+        self.assertEqual(cell.text, "0")
+
     def test_every_module_can_build_its_own_urls(self):
         for module in registry.all():
             with self.subTest(module=module.slug):

@@ -24,8 +24,9 @@ from apps.content.models import Page as PageRecord
 from apps.content.models import (
     AboutPage, AboutStat, Album, ApproachItem, Audience, CareerArea,
     CarouselSlide, Counter, District, Event, FaqGroup, FaqItem, FaqPage,
-    HomePage, JobOpening, PolicySection, PrivacyPage, Project, TeamGroup,
-    TeamLeader, TeamPage, VisionAttribute, WhyGsslPage, WhyItem,
+    HomePage, JobOpening, PolicySection, Post, PostCategory, PrivacyPage,
+    Project, TeamGroup, TeamLeader, TeamPage, VisionAttribute, WhyGsslPage,
+    WhyItem,
 )
 from apps.content.models.faq import number_questions
 
@@ -105,6 +106,9 @@ class HomeView(ImpactBandMixin, StaticPageView):
         context["approach_highlights"] = ApproachItem.objects.filter(
             kind=ApproachItem.HIGHLIGHT
         )
+        # The band is hidden until Green Spark publish something; with nothing
+        # published it stays empty rather than showing an empty row.
+        context["latest_posts"] = Post.objects.live()[:3]
         context["approach_attributes"] = ApproachItem.objects.filter(
             kind=ApproachItem.ATTRIBUTE
         )
@@ -144,6 +148,28 @@ class EventsView(StaticPageView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["events"] = Event.objects.published()
+        return context
+
+
+class NewsView(StaticPageView):
+    """
+    News & Insights.
+
+    The section is offline until the first real post is published -- every
+    post the design build carried was invented -- so most of the time this
+    view answers 404 before it gets here. The chips are the categories
+    something is actually published in, so an empty category is not offered
+    as a filter that finds nothing.
+    """
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        posts = list(Post.objects.live())
+        context["posts"] = posts
+        context["featured_post"] = next((p for p in posts if p.featured), None)
+        context["categories"] = PostCategory.objects.filter(
+            posts__published=True
+        ).distinct()
         return context
 
 
@@ -357,6 +383,44 @@ class ProjectDetailView(TemplateView):
         return context
 
 
+# --- News & Insights --------------------------------------------------------
+
+class PostDetailView(TemplateView):
+    """
+    One article, from the database.
+
+    Every article is this one template, so they share the ``news_article`` row
+    in the site map: while the section is offline that row answers for all of
+    them, and a post's own ``published`` flag hides one while it is written.
+    """
+
+    template_name = "pages/news_article.html"
+
+    def get_context_data(self, **kwargs):
+        record = PageRecord.by_name("news_article")
+        if record is not None and not record.is_published:
+            raise Http404("This page is not published.")
+        post = (
+            Post.objects.live()
+            .filter(slug=kwargs.get("slug"))
+            .prefetch_related("sections")
+            .first()
+        )
+        if post is None:
+            raise Http404("No such post")
+        context = super().get_context_data(**kwargs)
+        context["post"] = post
+        context["related"] = post.related()
+        # The share buttons build their own links from this, so they follow
+        # the site rather than naming the domain it was built on.
+        context["share_url"] = f"{settings.SITE_URL}{post.get_absolute_url()}"
+        context["nav_active"] = "news"
+        context["page_name"] = "news_article"
+        context["noindex"] = not (record.in_sitemap if record else True)
+        context["sections"] = PageRecord.visibility_for("news_article")
+        return context
+
+
 # --- Gallery albums ---------------------------------------------------------
 
 class AlbumDetailView(TemplateView):
@@ -422,10 +486,18 @@ def sitemap_xml(request):
         reverse("website:project_detail", args=[slug])
         for slug in Project.objects.values_list("slug", flat=True)
     ]
-    urls += [
-        reverse("website:gallery_album", args=[slug])
-        for slug in Album.objects.filter(published=True).values_list("slug", flat=True)
-    ]
+    # A slug-driven page is in the sitemap only while the row it shares is
+    # live: with News offline, no article belongs in there.
+    if records.get("gallery_album") is None or records["gallery_album"].in_sitemap:
+        urls += [
+            reverse("website:gallery_album", args=[slug])
+            for slug in Album.objects.filter(published=True).values_list("slug", flat=True)
+        ]
+    if records.get("news_article") is not None and records["news_article"].in_sitemap:
+        urls += [
+            reverse("website:news_article", args=[slug])
+            for slug in Post.objects.published().values_list("slug", flat=True)
+        ]
     body = render_to_string("sitemap.xml", {"urls": urls, "site_url": settings.SITE_URL})
     return HttpResponse(body, content_type="application/xml; charset=utf-8")
 

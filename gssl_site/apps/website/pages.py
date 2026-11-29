@@ -75,8 +75,8 @@ PAGES: tuple[Page, ...] = (
     # News & Insights — GSSL asked for this section to be removed. Every post
     # in it is a design-build sample.
     Page("news", "news-insights/", "news.html", nav="news", status=OFFLINE),
-    Page("news_article", "news-insights/how-mrv-works-for-rooftop-solar/",
-         "news_article.html", nav="news", status=OFFLINE),
+    # news_article is slug-driven; see urls.py and models/news.py. Its row in
+    # the Page table is the switch every article page shares.
 
     # Events. The listing carries the three real consultation notices. The two
     # detail templates still hold the design build's invented events (a 2027

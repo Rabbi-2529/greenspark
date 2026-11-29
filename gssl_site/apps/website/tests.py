@@ -20,7 +20,7 @@ from django.core.management.utils import get_random_secret_key
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from apps.content.models import Album, Project
+from apps.content.models import Album, Post, Project
 
 from . import parity
 from .models import Enquiry
@@ -41,10 +41,18 @@ def all_albums() -> list:
     return list(Album.objects.filter(published=True))
 
 
+def all_posts() -> list:
+    """Published articles, and only while the section itself is published."""
+    if not parity.published_name("news_article"):
+        return []
+    return list(Post.objects.published())
+
+
 def published_urls() -> list[str]:
     return ([reverse(f"website:{p.name}") for p in PUBLISHED]
             + [reverse("website:project_detail", args=[pr.slug]) for pr in all_projects()]
-            + [reverse("website:gallery_album", args=[a.slug]) for a in all_albums()])
+            + [reverse("website:gallery_album", args=[a.slug]) for a in all_albums()]
+            + [reverse("website:news_article", args=[po.slug]) for po in all_posts()])
 
 
 class RenderedPages:
@@ -188,9 +196,17 @@ class PublishingTests(RenderedPages, TestCase):
         review while no menu links to it and nothing indexes it -- but LIVE
         would put invented posts and consultation notices on the site as fact.
         """
+        from apps.content.models import Page as PageRecord
+
+        in_code = {page.name: page for page in PAGES}
         for name in ("news", "news_article", "event_detail", "event_feedback_round", "feedback"):
             with self.subTest(page=name):
-                self.assertNotEqual(next(p for p in PAGES if p.name == name).status, LIVE)
+                if name in in_code:
+                    self.assertNotEqual(in_code[name].status, LIVE)
+                else:
+                    # Slug-driven: the route is in urls.py and the status that
+                    # answers for every page on that template is the row.
+                    self.assertNotEqual(PageRecord.objects.get(name=name).status, LIVE)
 
     def test_no_published_page_links_to_a_missing_page(self):
         """Every in-site link on every published page answers 200."""

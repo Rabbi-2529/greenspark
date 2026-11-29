@@ -22,7 +22,8 @@ from apps.content.models import (
     CarouselSlide, CareerArea,
     ContactDetails, Counter, District, Event, FaqGroup, FaqItem, FaqPage,
     HomePage,
-    JobOpening, NoticeBar, Page, PolicySection, PrivacyPage,
+    JobOpening, NoticeBar, Page, PolicySection, Post, PostCategory,
+    PostSection, PrivacyPage,
     Programme, ProgrammeAttribute, ProgrammeStep, Project, ProjectAttribute,
     ProjectImage, ProjectParagraph, Section, SiteSettings, SlideBadge,
     SlideFact, SocialLinks, TeamGroup, TeamLeader, TeamPage,
@@ -747,6 +748,91 @@ registry.register(Module(
     view_rank=roles.EDITOR,
     edit_rank=roles.EDITOR,
     delete_rank=roles.PUBLISHER,
+))
+
+
+# --- News & Insights --------------------------------------------------------
+
+def post_category_choices():
+    return [(key, name) for key, name in
+            PostCategory.objects.order_by("sort_order").values_list("key", "name")]
+
+
+registry.register(Module(
+    slug="posts",
+    group="News",
+    pages=("news", "news_article", "home"),
+    model=Post,
+    label="Article",
+    label_plural="News & insights",
+    icon="page",
+    blurb="Articles for News & Insights. The section itself answers “page not "
+          "found” until the first one is published — see Pages.",
+
+    publish_field="published",
+    publish_text="Publish",
+    unpublish_text="Unpublish",
+    publish_done="is on the site",
+    unpublish_done="is off the site",
+    inlines=(
+        Inline(
+            model=PostSection,
+            label_plural="The article, section by section",
+            fields=("heading", "body", "sort_order"),
+            order_field="sort_order",
+            extra=1,
+        ),
+    ),
+    fieldsets=(
+        ("The article", ("title", "slug", "category", "excerpt", "author", "published_on")),
+        ("Pictures", ("upload", "photo", "photo_widths", "hero_illustration")),
+        ("On the site", ("featured", "published")),
+    ),
+    columns=(
+        Column("published_on", "Date", kind="date"),
+        Column("title", "Article", link=True, truncate=60),
+        Column("category", "Category", kind="badge"),
+        Column("reading_minutes", "Minutes", kind="number", align="center", sortable=False),
+        Column("featured", "Featured", kind="bool", align="center"),
+        Column("published", "On the site", kind="bool", align="center"),
+    ),
+    search_fields=("title", "slug", "excerpt", "author", "sections__body"),
+    filters=(
+        Filter("published", "On the site", kind="bool"),
+        Filter("featured", "Featured", kind="bool"),
+        Filter("category", "Category", lookup="category__key", choices=post_category_choices),
+    ),
+    ordering=("-published_on", "-pk"),
+    select_related=("category",),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.PUBLISHER,
+))
+
+
+registry.register(Module(
+    slug="post-categories",
+    group="News",
+    pages=("news",),
+    model=PostCategory,
+    label="Category",
+    label_plural="Categories",
+    icon="layers",
+    blurb="The filter chips on the News page. A category with nothing published "
+          "in it is not offered as a filter.",
+
+    fields=("name", "key", "sort_order"),
+    columns=(
+        Column("name", "Category", link=True),
+        Column("key", "Filter chip", kind="muted"),
+        Column("posts", "Articles", kind="number", align="center", sortable=False),
+        Column("sort_order", "Order", align="center"),
+    ),
+    search_fields=("name", "key"),
+    ordering=("sort_order", "pk"),
+    order_field="sort_order",
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
 ))
 
 

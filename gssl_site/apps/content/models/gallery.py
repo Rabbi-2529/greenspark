@@ -143,38 +143,30 @@ class Album(models.Model):
         return images[0] if images else None
 
     @property
-    def cover_src(self) -> str:
+    def cover(self) -> photos.Picture:
         """
-        The file the card's ``<img>`` points at: the upload, or the 960
-        rendition of the named photo -- which is what the design build used --
-        or the album's first photograph.
+        The card's picture: the upload, or the named photo at 960 -- which is
+        the rendition the design build used -- or the album's first
+        photograph, so a new album is not a card with a hole in it.
         """
-        if self.cover_upload:
-            return self.cover_upload.url
-        widths = self.cover_width_list
-        if self.cover_photo and widths:
-            width = 960 if 960 in widths else widths[-1]
-            return photos.rendition(self.cover_photo, width)
+        if self.cover_upload or self.cover_photo:
+            return photos.picture(
+                self.cover_photo, self.cover_widths, self.cover_upload, prefer=960,
+            )
         first = self.first_photo
-        return first.src if first else ""
+        return first.picture if first else photos.EMPTY
+
+    @property
+    def cover_src(self) -> str:
+        return self.cover.src
 
     @property
     def cover_srcset(self) -> str:
-        if self.cover_upload:
-            return ""
-        if self.cover_photo:
-            return photos.srcset(self.cover_photo, self.cover_width_list)
-        first = self.first_photo
-        return first.srcset if first else ""
+        return self.cover.srcset
 
     @property
     def cover_webp_srcset(self) -> str:
-        if self.cover_upload:
-            return ""
-        if self.cover_photo:
-            return photos.srcset(self.cover_photo, self.cover_width_list, "webp")
-        first = self.first_photo
-        return first.webp_srcset if first else ""
+        return self.cover.webp_srcset
 
 
 class AlbumImage(models.Model):
@@ -269,36 +261,26 @@ class AlbumImage(models.Model):
         return photos.parse_widths(self.widths)
 
     @property
+    def picture(self) -> photos.Picture:
+        """The grid loads the smallest rendition; the lightbox opens the
+        largest. An upload is one file and is both."""
+        return photos.picture(self.photo, self.widths, self.upload)
+
+    @property
     def src(self) -> str:
-        """The smallest rendition: what the grid loads."""
-        if self.upload:
-            return self.upload.url
-        widths = self.width_list
-        return photos.rendition(self.photo, widths[0]) if widths else ""
+        return self.picture.src
 
     @property
     def largest(self) -> str:
-        """The biggest rendition: what the lightbox opens."""
-        if self.upload:
-            return self.upload.url
-        widths = self.width_list
-        return photos.rendition(self.photo, widths[-1]) if widths else ""
+        return self.picture.largest
 
     @property
     def srcset(self) -> str:
-        """
-        Empty for an upload: there is one file, and a ``srcset`` naming it once
-        tells the browser nothing it does not already know.
-        """
-        if self.upload:
-            return ""
-        return photos.srcset(self.photo, self.width_list)
+        return self.picture.srcset
 
     @property
     def webp_srcset(self) -> str:
-        if self.upload:
-            return ""
-        return photos.srcset(self.photo, self.width_list, "webp")
+        return self.picture.webp_srcset
 
     @property
     def lightbox_caption(self) -> str:

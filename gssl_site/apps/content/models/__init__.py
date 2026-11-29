@@ -14,6 +14,7 @@ from .events import Event
 from .faq import FaqGroup, FaqItem, FaqPage
 from .gallery import Album, AlbumImage
 from .home import ApproachItem, Counter, District, HomePage
+from .news import Post, PostCategory, PostSection
 from .pages import Page, Section, SectionVisibility
 from .privacy import PolicySection, PrivacyPage
 from .programmes import Programme, ProgrammeAttribute, ProgrammeStep
@@ -45,6 +46,9 @@ __all__ = [
     "NoticeBar",
     "Page",
     "PolicySection",
+    "Post",
+    "PostCategory",
+    "PostSection",
     "PrivacyPage",
     "Programme",
     "ProgrammeAttribute",
