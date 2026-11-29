@@ -7,6 +7,12 @@
   <span class="cns-badge">{{ cell.text }}</span>
 {% elif cell.kind == 'email' %}
   {% if cell.value %}<a class="cns-link" href="mailto:{{ cell.text }}">{{ cell.text }}</a>{% else %}<span class="cns-muted">—</span>{% endif %}
+{% elif cell.kind == 'thumb' %}
+  {% if cell.value %}
+    <img class="cns-thumb" src="{{ cell.text }}" alt="" width="72" height="54" loading="lazy" decoding="async">
+  {% else %}
+    <span class="cns-muted">—</span>
+  {% endif %}
 {% elif cell.kind == 'muted' %}
   <span class="cns-muted">{{ cell.text }}</span>
 {% elif cell.kind == 'number' %}

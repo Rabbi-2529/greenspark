@@ -29,18 +29,13 @@ TOUCH_EVERY = 60
 
 def current_page_name(view) -> str:
     """
-    Which page of the website the sidebar should light up.
+    Which page of the website the Web menu should light up.
 
-    The page screen says so itself. On a module screen there is no sidebar
-    entry of its own any more -- the module list was the half of the menu that
-    repeated itself -- so the page it belongs to is lit instead, and the
-    screen you are on still shows where you are.
+    Only the page screen itself. Every module has its own entry in the menu
+    again, and that is what lights on a module screen -- lighting a page as
+    well would show two places as current when you are in one of them.
     """
-    name = getattr(view, "kwargs", {}).get("name")
-    if name:
-        return name
-    module = getattr(view, "module", None)
-    return module.pages[0] if module is not None and module.pages else ""
+    return getattr(view, "kwargs", {}).get("name") or ""
 
 
 def site_pages():

@@ -25,11 +25,14 @@ that prints the field as text -- which is what ``<p class="lead">`` wants --
 would then show the tags to visitors. Several standfirsts wired in Phase 5
 carry that mismatch; this one does not add to it. See HANDOFF.md.
 
-What is *not* here: uploading a new photograph. These rows name files that ship
-with the site, which is what keeps the rendered HTML identical to the design
-build's. An upload needs the renditions generating -- the plan's ``MediaImage``
--- and the server plumbing for it landed with the media settings; the model is
-a phase of its own. See CMS-PLAN.md §6 Phase 6.
+A photograph can also be **uploaded**, which is the other half of this: the
+nine the design build ships are static files with renditions, and anything
+Green Spark adds from now on is one file in ``MEDIA_ROOT``. An upload has no
+renditions -- generating a set is the plan's ``MediaImage`` and is still to
+come -- so it is scaled down to ``UPLOAD_IMAGE_MAX_EDGE`` on the way in and
+served at that one size. Which of the two a row uses is decided per row: an
+upload wins, then a static name, and the markup carries a ``srcset`` only when
+there is more than one file to offer.
 """
 
 from django.core.exceptions import ValidationError
@@ -38,13 +41,19 @@ from django.db import models
 from .. import photos
 
 
+WIDTHS_WANTED = (
+    "Name the widths of this photo that exist, separated by commas — for "
+    "example “600, 1600”."
+)
+PHOTO_WANTED = (
+    "Upload a photograph, or name one that ships with the site."
+)
+
+
 def validate_widths(value: str) -> None:
     """A comma-separated list of pixel widths, and nothing else."""
-    if not photos.parse_widths(value):
-        raise ValidationError(
-            "Name the widths that exist for this photo, separated by commas — "
-            "for example “600, 1600”."
-        )
+    if value and not photos.parse_widths(value):
+        raise ValidationError(WIDTHS_WANTED)
 
 
 class Album(models.Model):
@@ -72,15 +81,21 @@ class Album(models.Model):
                   "empty for an album that is added to over time.",
     )
 
+    cover_upload = models.ImageField(
+        "cover photograph", upload_to="gallery/covers/%Y/%m", blank=True,
+        validators=[photos.validate_upload],
+        help_text="The picture on the album's card. Leave it empty and the card uses "
+                  "the album's first photograph.",
+    )
     cover_photo = models.CharField(
-        "cover photo", max_length=80,
-        help_text="The photo's base name under img/photos, without the size or the "
-                  "extension — e.g. “ics-phase-2”.",
+        "cover photo that ships with the site", max_length=80, blank=True,
+        help_text="Instead of an upload: the photo's base name under img/photos, "
+                  "without the size or the extension — e.g. “ics-phase-2”.",
     )
     cover_widths = models.CharField(
-        "cover photo widths", max_length=60, default="480,960,1600",
-        help_text="The sizes of the cover photo that exist, separated by commas. "
-                  "The card uses the 960 one.",
+        "cover photo widths", max_length=60, blank=True, default="480,960,1600",
+        help_text="Only for a photo that ships with the site: the sizes of it that "
+                  "exist, separated by commas. The card uses the 960 one.",
         validators=[validate_widths],
     )
 
@@ -122,39 +137,66 @@ class Album(models.Model):
         return photos.parse_widths(self.cover_widths)
 
     @property
+    def first_photo(self) -> "AlbumImage | None":
+        """What the card falls back to when no cover has been chosen."""
+        images = self.visible_images
+        return images[0] if images else None
+
+    @property
     def cover_src(self) -> str:
         """
-        The file the card's ``<img>`` points at: the 960 rendition, which is
-        what the design build used, or the largest one there is.
+        The file the card's ``<img>`` points at: the upload, or the 960
+        rendition of the named photo -- which is what the design build used --
+        or the album's first photograph.
         """
+        if self.cover_upload:
+            return self.cover_upload.url
         widths = self.cover_width_list
-        if not widths:
-            return ""
-        width = 960 if 960 in widths else widths[-1]
-        return photos.rendition(self.cover_photo, width)
+        if self.cover_photo and widths:
+            width = 960 if 960 in widths else widths[-1]
+            return photos.rendition(self.cover_photo, width)
+        first = self.first_photo
+        return first.src if first else ""
 
     @property
     def cover_srcset(self) -> str:
-        return photos.srcset(self.cover_photo, self.cover_width_list)
+        if self.cover_upload:
+            return ""
+        if self.cover_photo:
+            return photos.srcset(self.cover_photo, self.cover_width_list)
+        first = self.first_photo
+        return first.srcset if first else ""
 
     @property
     def cover_webp_srcset(self) -> str:
-        return photos.srcset(self.cover_photo, self.cover_width_list, "webp")
+        if self.cover_upload:
+            return ""
+        if self.cover_photo:
+            return photos.srcset(self.cover_photo, self.cover_width_list, "webp")
+        first = self.first_photo
+        return first.webp_srcset if first else ""
 
 
 class AlbumImage(models.Model):
     """One photograph in an album."""
 
     album = models.ForeignKey(Album, on_delete=models.CASCADE, related_name="images")
+    upload = models.ImageField(
+        "photograph", upload_to="gallery/%Y/%m", blank=True,
+        validators=[photos.validate_upload],
+        help_text="jpg, png or webp, up to 10 MB. Anything larger than 1600 pixels "
+                  "is scaled down when it is saved, so the page stays quick.",
+    )
     photo = models.CharField(
-        max_length=80,
-        help_text="The photo's base name under img/photos, without the size or the "
-                  "extension — e.g. “gallery-1”.",
+        "photo that ships with the site", max_length=80, blank=True,
+        help_text="Instead of an upload: the photo's base name under img/photos, "
+                  "without the size or the extension — e.g. “gallery-1”.",
     )
     widths = models.CharField(
-        max_length=60, default="600,1600",
-        help_text="The sizes of this photo that exist, separated by commas. The grid "
-                  "shows the smallest and the lightbox opens the largest.",
+        max_length=60, blank=True, default="600,1600",
+        help_text="Only for a photo that ships with the site: the sizes of it that "
+                  "exist, separated by commas. The grid shows the smallest and the "
+                  "lightbox opens the largest.",
         validators=[validate_widths],
     )
     alt = models.CharField(
@@ -182,6 +224,13 @@ class AlbumImage(models.Model):
     def __str__(self) -> str:
         return self.alt or self.photo
 
+    def clean(self):
+        """One of the two ways of naming a photograph, not neither."""
+        if not self.upload and not self.photo:
+            raise ValidationError({"upload": PHOTO_WANTED})
+        if not self.upload and not photos.parse_widths(self.widths):
+            raise ValidationError({"widths": WIDTHS_WANTED})
+
     def save(self, *args, **kwargs):
         """
         Measure the file rather than ask an editor for its pixel size.
@@ -190,13 +239,28 @@ class AlbumImage(models.Model):
         loads, and nobody knows a photo's size off the top of their head. If
         the file cannot be read they stay empty and the markup goes out without
         them.
+
+        An upload is measured after it is written, because that is when there
+        is a file to measure, and scaled down first if it is bigger than the
+        gallery has any use for.
         """
-        if not (self.width and self.height):
+        if not self.upload and not (self.width and self.height):
             widths = photos.parse_widths(self.widths)
             measured = photos.measure(self.photo, widths[0]) if widths else None
             if measured:
                 self.width, self.height = measured
         super().save(*args, **kwargs)
+
+        if not self.upload:
+            return
+        try:
+            path = self.upload.path
+        except (NotImplementedError, ValueError):
+            return
+        size = photos.shrink(path)
+        if size and (self.width, self.height) != size:
+            self.width, self.height = size
+            super().save(update_fields=["width", "height"])
 
     # --- the renditions, as the grid needs them ---
 
@@ -207,21 +271,33 @@ class AlbumImage(models.Model):
     @property
     def src(self) -> str:
         """The smallest rendition: what the grid loads."""
+        if self.upload:
+            return self.upload.url
         widths = self.width_list
         return photos.rendition(self.photo, widths[0]) if widths else ""
 
     @property
     def largest(self) -> str:
         """The biggest rendition: what the lightbox opens."""
+        if self.upload:
+            return self.upload.url
         widths = self.width_list
         return photos.rendition(self.photo, widths[-1]) if widths else ""
 
     @property
     def srcset(self) -> str:
+        """
+        Empty for an upload: there is one file, and a ``srcset`` naming it once
+        tells the browser nothing it does not already know.
+        """
+        if self.upload:
+            return ""
         return photos.srcset(self.photo, self.width_list)
 
     @property
     def webp_srcset(self) -> str:
+        if self.upload:
+            return ""
         return photos.srcset(self.photo, self.width_list, "webp")
 
     @property

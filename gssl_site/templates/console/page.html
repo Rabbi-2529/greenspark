@@ -6,33 +6,29 @@
   <p class="cns-eyebrow">Web</p>
   <h1 class="cns-h1">{{ page.label }}</h1>
   <p class="cns-lede">
-    Everything on this page. {{ page.title }}
+    What this page is called for search engines, whether it is published, and
+    which of its bands are shown.
   </p>
 
   <div class="cns-pagehead">
     <span class="cns-badge cns-badge--{{ page.status }}">{{ page.get_status_display|default:page.status }}</span>
-    {% if page_url %}<a class="cns-btn cns-btn--quiet cns-btn--sm" href="{{ page_url }}">Page settings</a>{% endif %}
+    {% if page_url %}<a class="cns-btn cns-btn--quiet cns-btn--sm" href="{{ page_url }}">Edit these settings</a>{% endif %}
   </div>
 
-  <h2 class="cns-h2">What you can edit here</h2>
-  {% if parts %}
-    <div class="cns-tiles">
-      {% for part in parts %}
-        <a class="cns-tile" href="{{ part.url }}">
-          <svg class="cns-icon cns-tile__icon" aria-hidden="true"><use href="#cns-i-{{ part.module.icon }}"></use></svg>
-          <span class="cns-tile__name">{{ part.module.label_plural }}</span>
-          <span class="cns-tile__count">
-            {% if part.single %}One record{% else %}{{ part.count }} row{{ part.count|pluralize }}{% endif %}
-          </span>
-          <span class="cns-tile__blurb">{{ part.module.blurb }}</span>
-        </a>
-      {% endfor %}
+  <dl class="cns-facts">
+    <div class="cns-facts__row">
+      <dt class="cns-facts__key">Address</dt>
+      <dd class="cns-facts__value">{% if page_path %}<code>{{ page_path }}</code>{% else %}<span class="cns-muted">One of several pages on this template</span>{% endif %}</dd>
     </div>
-  {% else %}
-    <p class="cns-empty">
-      Nothing on this page is editable yet — its words are still in the template.
-    </p>
-  {% endif %}
+    <div class="cns-facts__row">
+      <dt class="cns-facts__key">Browser title</dt>
+      <dd class="cns-facts__value">{{ page.title|default:"—" }}</dd>
+    </div>
+    <div class="cns-facts__row">
+      <dt class="cns-facts__key">Search description</dt>
+      <dd class="cns-facts__value">{{ page.meta_description|default:"—" }}</dd>
+    </div>
+  </dl>
 
   <h2 class="cns-h2">Bands on this page</h2>
   <p class="cns-lede">
@@ -51,5 +47,18 @@
   </ul>
   {% if sections_url %}
     <p><a class="cns-btn cns-btn--quiet cns-btn--sm" href="{{ sections_url }}">Show or hide bands</a></p>
+  {% endif %}
+
+  {% if parts %}
+    <h2 class="cns-h2">The content on this page</h2>
+    <p class="cns-lede">
+      Each of these is a list of its own in the menu; the links are here as a
+      short cut.
+    </p>
+    <p class="cns-pagehead">
+      {% for part in parts %}
+        <a class="cns-btn cns-btn--quiet cns-btn--sm" href="{{ part.url }}">{{ part.module.label_plural }}</a>
+      {% endfor %}
+    </p>
   {% endif %}
 {% endblock %}

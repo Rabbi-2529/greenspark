@@ -14,9 +14,15 @@ Three things here are worth a test rather than an eye:
   years and photo counts were made up and every card opened the same album.
 """
 
+import io
+import shutil
+import tempfile
 from unittest import mock
 
-from django.test import TestCase
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.content.models import Album, AlbumImage, Page
@@ -242,3 +248,94 @@ class MeasureTests(TestCase):
         self.assertNotIn('width=""', body)
         self.assertNotIn('height=""', body)
         self.assertIn('alt="No size."', body)
+
+
+class UploadTests(TestCase):
+    """
+    A photograph Green Spark add themselves.
+
+    The nine the design build ships are static files with a set of renditions
+    each; an upload is one file in MEDIA_ROOT with none, so the markup has to
+    drop the srcset rather than offer the browser a choice of one.
+    """
+
+    def setUp(self):
+        self.album = Album.objects.get(slug="green-ics-in-the-field")
+        self.media = tempfile.mkdtemp(prefix="gssl-media-")
+        self.addCleanup(shutil.rmtree, self.media, True)
+
+    def upload(self, width=800, height=600, name="field.jpg", fmt="JPEG"):
+        from PIL import Image
+
+        buffer = io.BytesIO()
+        Image.new("RGB", (width, height), (40, 120, 80)).save(buffer, format=fmt)
+        return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/jpeg")
+
+    def add(self, **kwargs):
+        return AlbumImage.objects.create(
+            album=self.album, alt="An uploaded photograph.",
+            upload=self.upload(**kwargs),
+        )
+
+    def test_an_upload_is_measured_and_served_from_media(self):
+        with override_settings(MEDIA_ROOT=self.media):
+            image = self.add()
+        self.assertEqual((image.width, image.height), (800, 600))
+        self.assertTrue(image.src.startswith(settings.MEDIA_URL))
+        self.assertEqual(image.src, image.largest)
+        self.assertEqual(image.srcset, "")
+        self.assertEqual(image.webp_srcset, "")
+
+    def test_a_photograph_bigger_than_the_gallery_needs_is_scaled_down(self):
+        with override_settings(MEDIA_ROOT=self.media, UPLOAD_IMAGE_MAX_EDGE=1600):
+            image = self.add(width=4000, height=3000)
+        self.assertEqual((image.width, image.height), (1600, 1200))
+
+    def test_the_page_carries_it_with_no_srcset_to_choose_from(self):
+        with override_settings(MEDIA_ROOT=self.media):
+            self.album.images.all().delete()
+            image = self.add()
+            body = self.client.get(
+                reverse("website:gallery_album", args=[self.album.slug])
+            ).content.decode()
+        self.assertIn(f'src="{image.src}"', body)
+        self.assertNotIn("srcset", body.split('class="gallery-grid"')[1].split("</div>")[0])
+        self.assertIn('width="800" height="600"', body)
+
+    def test_the_card_falls_back_to_the_albums_first_photograph(self):
+        """A new album has no cover until someone chooses one, and a card with
+        an empty tile looks broken."""
+        with override_settings(MEDIA_ROOT=self.media):
+            album = Album.objects.create(
+                title="A new album", slug="a-new-album", published=True, sort_order=99,
+            )
+            AlbumImage.objects.create(
+                album=album, alt="The first one.", upload=self.upload(),
+            )
+            self.assertEqual(album.cover_src, album.first_photo.src)
+            body = self.client.get(reverse("website:gallery")).content.decode()
+        self.assertIn("A new album", body)
+        self.assertIn(album.cover_src, body)
+
+    def test_a_file_that_is_not_a_photograph_is_refused_by_name(self):
+        bad = SimpleUploadedFile("logo.svg", b"<svg xmlns='x'></svg>", content_type="image/svg+xml")
+        with self.assertRaises(ValidationError) as caught:
+            photos.validate_upload(bad)
+        self.assertIn("jpg", str(caught.exception))
+
+    def test_a_file_over_the_limit_is_refused_by_size(self):
+        big = SimpleUploadedFile("huge.jpg", b"x" * 32, content_type="image/jpeg")
+        big.size = settings.UPLOAD_IMAGE_MAX_BYTES + 1
+        with self.assertRaises(ValidationError) as caught:
+            photos.validate_upload(big)
+        self.assertIn("limit", str(caught.exception))
+
+    def test_a_row_has_to_name_a_photograph_one_way_or_the_other(self):
+        row = AlbumImage(album=self.album, alt="Neither.", photo="", widths="")
+        with self.assertRaises(ValidationError):
+            row.clean()
+
+    def test_a_static_photo_still_needs_its_widths(self):
+        row = AlbumImage(album=self.album, alt="No widths.", photo="gallery-1", widths="")
+        with self.assertRaises(ValidationError):
+            row.clean()

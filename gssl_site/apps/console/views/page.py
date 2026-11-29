@@ -45,6 +45,7 @@ class PageDetailView(ConsoleAccessMixin, TemplateView):
         )
         context["hidden_count"] = sum(1 for s in context["sections"] if not s.visible)
         context["parts"] = self.parts(user, page)
+        context["page_path"] = self.path_of(page)
 
         pages_module = registry.get("pages")
         context["page_url"] = (
@@ -60,20 +61,29 @@ class PageDetailView(ConsoleAccessMixin, TemplateView):
         )
         return context
 
+    def path_of(self, page: Page) -> str:
+        """
+        The address this page answers at, or "" for a template that serves
+        many pages (a project, an album): there is no one address then.
+        """
+        from apps.website.pages import PAGES_BY_NAME
+
+        row = PAGES_BY_NAME.get(page.name)
+        return f"/{row.route}" if row else ""
+
     def parts(self, user, page: Page) -> list[dict]:
-        """The content on this page, one entry per module, with its size."""
-        out: list[dict] = []
-        for module in registry.for_page(user, page.name):
-            count = module.model._default_manager.count()
-            out.append({
-                "module": module,
-                "count": count,
-                "url": module.url(),
-                # A singleton is one record, so send people straight into it
-                # rather than to a list with a single row on it.
-                "single": module.singleton,
-            })
-        return out
+        """
+        The content that appears on this page, as short cuts.
+
+        Every one of these is a list of its own in the menu now -- Green Spark
+        asked for the lists there rather than behind a page -- so this screen
+        is the page's own settings and its bands, with these as links at the
+        foot of it rather than the tiles that used to be the whole screen.
+        """
+        return [
+            {"module": module, "url": module.url()}
+            for module in registry.for_page(user, page.name)
+        ]
 
     def breadcrumbs(self):
         return [("Web", ""), (self.get_page().label, "")]

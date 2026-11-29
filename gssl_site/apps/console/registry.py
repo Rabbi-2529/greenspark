@@ -344,8 +344,13 @@ def display_value(obj, name: str, value) -> str:
 class Registry:
     """Every registered module, in registration order."""
 
-    # The order groups appear in the sidebar. Anything else is appended.
-    GROUP_ORDER = ("Content", "Programmes", "Projects", "Editorial", "Messages", "Settings")
+    # The order groups appear in the sidebar: the website's own sections
+    # first, in roughly the order they appear on the site, then the inbox, the
+    # settings and the staff. Anything else is appended.
+    GROUP_ORDER = (
+        "Home page", "About us", "Projects", "Events", "Gallery", "FAQ",
+        "Privacy", "Messages", "Settings", "People",
+    )
 
     def __init__(self):
         self._modules: dict[str, Module] = {}
@@ -369,8 +374,13 @@ class Registry:
     # here falls back to the first of its modules, so adding a group never
     # leaves a hole in the menu.
     GROUP_ICONS = {
-        "Content": "page",
+        "Home page": "dashboard",
+        "About us": "people",
         "Projects": "layers",
+        "Events": "calendar",
+        "Gallery": "image",
+        "FAQ": "page",
+        "Privacy": "page",
         "Messages": "inbox",
         "Settings": "settings",
         "People": "people",
@@ -390,13 +400,13 @@ class Registry:
         Each group carries its icon and whether it holds the page being looked
         at, so the template can open that one and leave the rest closed.
         """
-        # Anything that belongs to a page is reached through that page's own
-        # screen, so listing it here as well is the same menu twice -- which is
-        # what made the sidebar confusing. What is left is the site-wide
-        # things: settings, enquiries, staff, the page list itself.
-        visible = [
-            m for m in self._modules.values() if m.may_view(user) and not m.pages
-        ]
+        # Everything this user may open, grouped by the part of the website it
+        # belongs to. Green Spark asked for the lists themselves in the menu --
+        # Gallery with Albums and Photographs under it, and the same for
+        # Projects, Events and the FAQ -- rather than having to go in through a
+        # page to reach them. The Web menu above stays what it says it is: a
+        # page, its settings and its bands.
+        visible = [m for m in self._modules.values() if m.may_view(user)]
         groups: dict[str, list[Module]] = {}
         for module in visible:
             groups.setdefault(module.group, []).append(module)

@@ -10,18 +10,23 @@ added in a later phase is covered the day it is registered.
 
 from __future__ import annotations
 
+import io
 import json
 import re
+import shutil
+import tempfile
 import time
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils.html import escape
 
-from apps.content.models import Page
+from apps.content.models import Album, AlbumImage, Page
 
 from apps.website.models import Enquiry
 
@@ -188,6 +193,28 @@ class RoleTests(TestCase):
         body = self.client.get(reverse("console:dashboard")).content.decode()
         self.assertIn(registry.get("enquiries").url(), body)
         self.assertNotIn(registry.get("staff").url(), body)
+
+    def test_the_menu_offers_every_list_the_account_may_open(self):
+        """
+        Green Spark asked for the lists in the menu itself -- Gallery with
+        Albums and Photographs under it, and the same for Projects, Events and
+        the FAQ -- rather than having to go in through a page to reach them.
+        For a while the menu left out anything that belonged to a page, which
+        is what they were asking about.
+        """
+        self.client.force_login(self.admin)
+        body = self.client.get(reverse("console:dashboard")).content.decode()
+        missing = [m.slug for m in registry.all() if m.url() not in body]
+        self.assertEqual(missing, [])
+        for group in ("Gallery", "Events", "Projects", "FAQ", "Home page"):
+            with self.subTest(group=group):
+                self.assertIn(f">{group}</span>", body)
+
+    def test_the_web_menu_is_the_pages_and_their_settings(self):
+        self.client.force_login(self.admin)
+        body = self.client.get(reverse("console:page", args=["gallery"])).content.decode()
+        self.assertIn("Bands on this page", body)
+        self.assertIn("Browser title", body)
 
     def test_an_enquiry_is_never_editable_through_a_form(self):
         self.client.force_login(self.publisher)
@@ -942,9 +969,10 @@ class VendoredLibraryTests(TestCase):
 
 class PageScreenTests(TestCase):
     """
-    One page of the website, and everything on it. The console's other screens
-    are organised by model; this one is organised the way Green Spark think
-    about the site, which is the way they asked for.
+    One page of the website: what it is called, whether it is published, and
+    which of its bands are shown. The content that appears on it is a list of
+    its own in the menu -- Green Spark asked for the lists there rather than
+    behind a page -- so this screen links to them and does not try to be them.
     """
 
     def setUp(self):
@@ -953,30 +981,43 @@ class PageScreenTests(TestCase):
     def get(self, name="home"):
         return self.client.get(reverse("console:page", args=[name]))
 
-    def tiles(self, name="home"):
-        """Just the tiles, not the sidebar -- which lists every module."""
+    def short_cuts(self, name="home"):
+        """Just the links at the foot, not the sidebar, which lists the lot."""
         body = self.get(name).content.decode()
-        start = body.index('class="cns-tiles"')
-        return body[start:body.index("</div>", start)]
+        start = body.index("The content on this page")
+        return body[start:]
 
-    def test_it_lists_what_is_editable_on_that_page(self):
-        tiles = self.tiles()
+    def test_it_shows_the_pages_own_settings(self):
+        body = self.get("home").content.decode()
+        for expected in ("Browser title", "Search description", "Address"):
+            with self.subTest(fact=expected):
+                self.assertIn(expected, body)
+        self.assertIn(escape(Page.objects.get(name="home").title), body)
+
+    def test_a_page_that_is_one_of_many_has_no_one_address(self):
+        """An album's page is a template many albums share, so there is no
+        single address to show."""
+        body = self.get("gallery_album").content.decode()
+        self.assertIn("One of several pages on this template", body)
+
+    def test_it_links_to_what_is_editable_on_that_page(self):
+        links = self.short_cuts()
         for expected in ("Home page", "Approach points", "Impact figures", "Districts",
                          "Home carousel"):
             with self.subTest(part=expected):
-                self.assertIn(expected, tiles)
+                self.assertIn(expected, links)
 
     def test_it_leaves_out_what_belongs_to_other_pages(self):
-        tiles = self.tiles()
+        links = self.short_cuts()
         for other in ("Policy sections", "Team leaders", "Open roles"):
             with self.subTest(part=other):
-                self.assertNotIn(other, tiles)
+                self.assertNotIn(other, links)
 
     def test_content_shared_by_two_pages_appears_on_both(self):
         """The impact figures are on the home page and the cookstove page."""
         for name in ("home", "programme_improved_cookstove"):
             with self.subTest(page=name):
-                self.assertIn("Impact figures", self.tiles(name))
+                self.assertIn("Impact figures", self.short_cuts(name))
 
     def test_it_lists_the_bands_and_says_which_are_hidden(self):
         body = self.get("home").content.decode()
@@ -1019,3 +1060,75 @@ class ShellLayoutTests(TestCase):
         nav = shell.count('<nav class="cns-side"')
         main = shell.count('<main class="cns-main"')
         self.assertEqual((nav, main), (1, 1))
+
+
+class PhotographUploadTests(TestCase):
+    """
+    Uploading a photograph through the console, end to end.
+
+    This is the first form on the site that carries a file, and the ways it
+    can quietly not work are all outside the model: a form that is not
+    multipart, a view that reads POST and not FILES, a directory nobody
+    created. So the test posts the real form to the real view.
+    """
+
+    def setUp(self):
+        self.client.force_login(make_user("uploader", rank=roles.PUBLISHER))
+        self.album = Album.objects.get(slug="green-ics-in-the-field")
+        self.media = tempfile.mkdtemp(prefix="gssl-console-media-")
+        self.addCleanup(shutil.rmtree, self.media, True)
+
+    def jpeg(self, width=2400, height=1800, name="from-the-field.jpg"):
+        from PIL import Image
+
+        buffer = io.BytesIO()
+        Image.new("RGB", (width, height), (20, 90, 60)).save(buffer, format="JPEG")
+        return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/jpeg")
+
+    def test_a_photograph_can_be_uploaded_and_comes_back_measured(self):
+        with override_settings(MEDIA_ROOT=self.media):
+            response = self.client.post(
+                reverse("console:create", args=["album-photos"]),
+                {
+                    "album": self.album.pk,
+                    "photo": "",
+                    "widths": "",
+                    "alt": "A kitchen in Manikganj, photographed on a monitoring visit.",
+                    "caption": "",
+                    "width": "",
+                    "height": "",
+                    "sort_order": "20",
+                    "upload": self.jpeg(),
+                },
+            )
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None))
+        row = AlbumImage.objects.order_by("-pk").first()
+        self.assertTrue(row.upload)
+        # Scaled down on the way in, and measured from the file that was kept.
+        self.assertEqual((row.width, row.height), (1600, 1200))
+        self.assertTrue(row.src.startswith(settings.MEDIA_URL))
+
+    def test_a_file_that_is_not_a_photograph_is_refused_with_a_message(self):
+        with override_settings(MEDIA_ROOT=self.media):
+            response = self.client.post(
+                reverse("console:create", args=["album-photos"]),
+                {
+                    "album": self.album.pk, "photo": "", "widths": "",
+                    "alt": "Not a photograph.", "caption": "",
+                    "width": "", "height": "", "sort_order": "21",
+                    "upload": SimpleUploadedFile(
+                        "map.svg", b"<svg xmlns='x'></svg>", content_type="image/svg+xml",
+                    ),
+                },
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(AlbumImage.objects.filter(alt="Not a photograph.").exists())
+
+    def test_the_form_a_file_goes_through_is_multipart(self):
+        """A form without this attribute posts the file's name and no file,
+        and the row saves looking empty."""
+        body = self.client.get(
+            reverse("console:create", args=["album-photos"])
+        ).content.decode()
+        self.assertIn('enctype="multipart/form-data"', body)
+        self.assertIn('type="file"', body)

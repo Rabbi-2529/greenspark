@@ -14,8 +14,9 @@ than leave a gap -- the latent risk ``HomePage.video_name`` already carries,
 and one an editable gallery would hand to whoever mistypes first. Here a
 missing rendition is dropped from the markup instead.
 
-Nothing in this module writes. ``measure`` reads an image off disk, which is
-for the console to call when a row is saved, not for a page render.
+Reading and resizing happen here too, for an upload: ``validate_upload`` and
+``shrink`` are what the console calls when a row is saved. Nothing in this
+module runs during a page render except the URL builders.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.templatetags.static import static
 
 # Every photograph on the site lives here, under the static root.
@@ -107,4 +109,59 @@ def measure(name: str, width: int, ext: str = "jpg") -> tuple[int, int] | None:
     except Exception:
         # Pillow missing, or a file that is not an image. Either way the row
         # saves and the markup goes out without the two attributes.
+        return None
+
+
+# --- Uploaded photographs ---------------------------------------------------
+#
+# The nine photographs the design build ships are static files with a set of
+# renditions each. A photograph Green Spark adds through the console is one
+# file in MEDIA_ROOT, with no renditions, so it is served at its own size --
+# which is why it is scaled down on the way in rather than left as the 4000px
+# file a phone produces.
+
+def validate_upload(uploaded) -> None:
+    """Refuse a file the gallery should not be serving, by name and by size."""
+    name = getattr(uploaded, "name", "") or ""
+    suffix = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if suffix not in settings.UPLOAD_IMAGE_EXTENSIONS:
+        allowed = ", ".join(settings.UPLOAD_IMAGE_EXTENSIONS)
+        raise ValidationError(
+            f"A photograph has to be one of: {allowed}. "
+            f"“{name}” is not, so it would not be shown as a picture."
+        )
+    size = getattr(uploaded, "size", 0) or 0
+    limit = settings.UPLOAD_IMAGE_MAX_BYTES
+    if size > limit:
+        raise ValidationError(
+            f"That photograph is {size / 1024 / 1024:.1f} MB and the limit is "
+            f"{limit / 1024 / 1024:.0f} MB. Save it smaller and try again."
+        )
+
+
+def shrink(path) -> tuple[int, int] | None:
+    """
+    Scale a saved upload down to ``UPLOAD_IMAGE_MAX_EDGE`` and report its size.
+
+    Returns the pixel size the file ends up at, or None when it cannot be read
+    — in which case the row still saves and the markup goes out without the
+    width and height, the same as for a static photograph whose file is gone.
+    """
+    try:
+        from PIL import Image
+
+        with Image.open(path) as image:
+            image.load()
+            width, height = image.size
+            edge = settings.UPLOAD_IMAGE_MAX_EDGE
+            if max(width, height) <= edge:
+                return int(width), int(height)
+            scale = edge / max(width, height)
+            size = (max(1, round(width * scale)), max(1, round(height * scale)))
+            resized = image.resize(size, Image.LANCZOS)
+            # Keep the format the file already has: the name says .jpg or
+            # .png and nginx serves it by that name.
+            resized.save(path, format=image.format, quality=82, optimize=True)
+            return size
+    except Exception:
         return None

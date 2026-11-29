@@ -733,3 +733,7 @@
 .cns-bands__state { color: var(--gs-color-text-muted); font-size: var(--gs-fs-xs); }
 .cns-bands__item.is-off .cns-bands__name { color: var(--gs-color-text-muted); }
 .cns-bands__item.is-off .cns-bands__state { color: var(--gs-warning-700); }
+
+/* A photograph in a list, small enough that a row is still a row. */
+.cns-thumb { width: 72px; height: 54px; object-fit: cover; border-radius: 6px;
+  background: var(--cns-line, #e6e9e8); display: block; }

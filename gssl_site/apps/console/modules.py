@@ -45,7 +45,7 @@ registry.register(Module(
     model=Page,
     label="Page",
     label_plural="Pages",
-    group="Content",
+    group="Settings",
     icon="page",
     blurb="Every page of the site: what it is called for search engines, and whether it is published.",
 
@@ -74,7 +74,7 @@ registry.register(Module(
     model=Section,
     label="Section",
     label_plural="Page sections",
-    group="Content",
+    group="Settings",
     icon="layers",
     blurb="Every band of content on every page. Turn one off to take it off the site; nothing is deleted.",
 
@@ -234,7 +234,7 @@ registry.register(Module(
     model=ApproachItem,
     label="Approach point",
     label_plural="Approach points",
-    group="Content",
+    group="Home page",
     icon="layers",
     blurb="The “Why Green Spark” and “A holistic approach” points on the home page, and “Our approach” on About Us.",
 
@@ -262,7 +262,7 @@ registry.register(Module(
     model=Counter,
     label="Impact figure",
     label_plural="Impact figures",
-    group="Content",
+    group="Home page",
     icon="history",
     blurb="The counters on the home and cookstove pages. A figure stays off the site until it is approved.",
 
@@ -300,7 +300,7 @@ registry.register(Module(
     model=District,
     label="District",
     label_plural="Districts",
-    group="Content",
+    group="Home page",
     icon="page",
     blurb="The districts highlighted on the Bangladesh map.",
 
@@ -327,7 +327,7 @@ registry.register(Module(
     model=AboutPage,
     label="About Us page",
     label_plural="About Us page",
-    group="Content",
+    group="About us",
     icon="page",
     blurb="Every heading and paragraph on About Us that there is only one of, "
           "including the Careers band at the foot of it.",
@@ -356,7 +356,7 @@ registry.register(Module(
     model=AboutStat,
     label="About Us figure",
     label_plural="About Us figures",
-    group="Content",
+    group="About us",
     icon="history",
     blurb="The three figures beside “Who we are”. Not impact figures: these are "
           "facts about the company and need no approval.",
@@ -380,7 +380,7 @@ registry.register(Module(
     model=VisionAttribute,
     label="Vision point",
     label_plural="Vision points",
-    group="Content",
+    group="About us",
     icon="layers",
     blurb="The points under “Our vision” on About Us.",
     fields=("title", "body", "sort_order"),
@@ -403,7 +403,7 @@ registry.register(Module(
     model=Audience,
     label="Partner type",
     label_plural="Partner types",
-    group="Content",
+    group="About us",
     icon="people",
     blurb="Who Green Spark works with, on About Us: from households to carbon buyers.",
     fields=("icon", "title", "body", "sort_order"),
@@ -427,7 +427,7 @@ registry.register(Module(
     model=CareerArea,
     label="Area of work",
     label_plural="Areas of work",
-    group="Content",
+    group="About us",
     icon="layers",
     blurb="The kinds of work described in the Careers band on About Us.",
     fields=("title", "body", "sort_order"),
@@ -450,7 +450,7 @@ registry.register(Module(
     model=JobOpening,
     label="Open role",
     label_plural="Open roles",
-    group="Content",
+    group="About us",
     icon="inbox",
     blurb="Roles listed on About Us. With none published the page shows its "
           "“no open roles right now” paragraph instead, which is how it ships.",
@@ -488,7 +488,7 @@ registry.register(Module(
     model=WhyGsslPage,
     label="Why GSSL page",
     label_plural="Why GSSL page",
-    group="Content",
+    group="About us",
     icon="page",
     blurb="The headings on Why GSSL. The page is unlisted — reachable by link, "
           "kept out of search — which is set on its row under Pages.",
@@ -514,7 +514,7 @@ registry.register(Module(
     model=WhyItem,
     label="Why GSSL point",
     label_plural="Why GSSL points",
-    group="Content",
+    group="About us",
     icon="layers",
     blurb="The reasons, the expectations and the numbered steps on Why GSSL.",
     fields=("kind", "icon", "title", "body", "sort_order"),
@@ -542,7 +542,7 @@ registry.register(Module(
     model=TeamPage,
     label="Our team page",
     label_plural="Our team page",
-    group="Content",
+    group="About us",
     icon="page",
     blurb="The headings on Our team, and the button that points at the Careers band.",
     singleton=True,
@@ -566,7 +566,7 @@ registry.register(Module(
     model=TeamLeader,
     label="Team leader",
     label_plural="Team leaders",
-    group="Content",
+    group="About us",
     icon="people",
     blurb="The people on the leadership band. The circle shows initials worked "
           "out from the name unless you set them.",
@@ -591,7 +591,7 @@ registry.register(Module(
     model=TeamGroup,
     label="Team",
     label_plural="Teams",
-    group="Content",
+    group="About us",
     icon="layers",
     blurb="How the work is divided, on Our team. The standfirst above them "
           "counts them in words, so check it when you add one.",
@@ -619,6 +619,7 @@ def event_kind_choices():
 
 registry.register(Module(
     slug="events",
+    group="Events",
     pages=("events",),
     model=Event,
     label="Event",
@@ -664,8 +665,15 @@ registry.register(Module(
 
 # --- The gallery ------------------------------------------------------------
 
+def album_choices():
+    return [(slug, title) for slug, title in
+            Album.objects.order_by("sort_order", "pk").values_list("slug", "title")]
+
+
+
 registry.register(Module(
     slug="albums",
+    group="Gallery",
     pages=("gallery", "gallery_album"),
     model=Album,
     label="Album",
@@ -683,14 +691,15 @@ registry.register(Module(
         Inline(
             model=AlbumImage,
             label_plural="Photographs",
-            fields=("photo", "widths", "alt", "caption", "width", "height", "sort_order"),
+            fields=("upload", "photo", "widths", "alt", "caption",
+                    "width", "height", "sort_order"),
             order_field="sort_order",
             extra=1,
         ),
     ),
     fields=(
         "title", "slug", "lead", "meta_description", "year",
-        "cover_photo", "cover_widths", "published", "sort_order",
+        "cover_upload", "cover_photo", "cover_widths", "published", "sort_order",
     ),
     columns=(
         Column("title", "Album", link=True),
@@ -710,6 +719,37 @@ registry.register(Module(
 ))
 
 
+registry.register(Module(
+    slug="album-photos",
+    group="Gallery",
+    pages=("gallery_album",),
+    model=AlbumImage,
+    label="Photograph",
+    label_plural="Photographs",
+    icon="image",
+    blurb="Every photograph in the gallery. Upload one here, or pick the album it "
+          "belongs to and reorder it there.",
+
+    fields=("album", "upload", "photo", "widths", "alt", "caption",
+            "width", "height", "sort_order"),
+    columns=(
+        Column("src", "Picture", kind="thumb", sortable=False),
+        Column("alt", "What it shows", link=True, truncate=60),
+        Column("album", "Album", kind="muted"),
+        Column("caption", "Caption", kind="muted", truncate=40),
+        Column("sort_order", "Order", align="center"),
+    ),
+    search_fields=("alt", "caption", "photo", "album__title"),
+    filters=(Filter("album", "Album", lookup="album__slug", choices=album_choices),),
+    ordering=("album__sort_order", "sort_order", "pk"),
+    select_related=("album",),
+    order_field="sort_order",
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.PUBLISHER,
+))
+
+
 # --- Questions and answers --------------------------------------------------
 
 registry.register(Module(
@@ -718,7 +758,7 @@ registry.register(Module(
     model=FaqPage,
     label="FAQ page",
     label_plural="FAQ page",
-    group="Content",
+    group="FAQ",
     icon="page",
     blurb="The headings on the FAQ page. The page is unlisted — reachable by "
           "link, kept out of search — which is set on its row under Pages.",
@@ -742,7 +782,7 @@ registry.register(Module(
     model=FaqGroup,
     label="FAQ topic",
     label_plural="FAQ topics",
-    group="Content",
+    group="FAQ",
     icon="layers",
     blurb="The five headings on the FAQ page, and the questions under each one. "
           "The topic list at the top of the page is built from these.",
@@ -781,7 +821,7 @@ registry.register(Module(
     model=FaqItem,
     label="Question",
     label_plural="All questions",
-    group="Content",
+    group="FAQ",
     icon="inbox",
     blurb="Every question and answer, including the ones on a programme page. "
           "Editing a topic shows only its own, in the order they appear.",
@@ -815,7 +855,7 @@ registry.register(Module(
     model=PrivacyPage,
     label="Privacy policy",
     label_plural="Privacy policy",
-    group="Content",
+    group="Privacy",
     icon="page",
     blurb="The heading and the “last updated” date. Change the date whenever "
           "you change a section below.",
@@ -837,7 +877,7 @@ registry.register(Module(
     model=PolicySection,
     label="Policy section",
     label_plural="Policy sections",
-    group="Content",
+    group="Privacy",
     icon="layers",
     blurb="The thirteen sections of the privacy policy. The contents list at "
           "the top of the page is built from these, so renaming one renames "
@@ -867,7 +907,7 @@ registry.register(Module(
     model=CarouselSlide,
     label="Carousel card",
     label_plural="Home carousel",
-    group="Content",
+    group="Home page",
     icon="page",
     blurb="The five project cards that slide across the home page.",
     fields=("title", "text", "project", "programme", "link_label", "registered",
@@ -900,7 +940,7 @@ registry.register(Module(
     model=HomePage,
     label="Home page",
     label_plural="Home page",
-    group="Content",
+    group="Home page",
     icon="page",
     blurb="The hero: its wording, and which video plays behind it.",
     singleton=True,
@@ -1042,7 +1082,7 @@ registry.register(Module(
     model=User,
     label="Staff account",
     label_plural="Staff accounts",
-    group="Settings",
+    group="People",
     icon="people",
     blurb="Who can sign in to the console, and what each of them may do.",
 
@@ -1072,7 +1112,7 @@ registry.register(Module(
     model=AuditEntry,
     label="Activity entry",
     label_plural="Activity",
-    group="Settings",
+    group="People",
     icon="history",
     blurb="Every change made in the console, who made it and when.",
 
