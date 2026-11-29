@@ -156,6 +156,11 @@ class Module:
     inlines: tuple[Inline, ...] = ()
 
     readonly: bool = False    # list and read, never write (enquiries, activity)
+    # Fields staff may write on a record that is otherwise read-only: the
+    # reply to a piece of feedback, an internal note on an enquiry. They are
+    # a small form on the detail screen rather than the edit form, so a
+    # visitor's own words stay unwritable by construction.
+    staff_fields: tuple[str, ...] = ()
     can_create: bool = True
     can_delete: bool = True
     # A record there is only ever one of: the sidebar opens its form directly
@@ -230,6 +235,15 @@ class Module:
             and roles.has_rank(user, self.delete_rank)
         )
 
+    def may_annotate(self, user) -> bool:
+        """
+        Whether this user may write the staff fields.
+
+        Like the publish switch, this is not the edit form: a module can be
+        read-only and still take a reply.
+        """
+        return bool(self.staff_fields) and roles.has_rank(user, self.edit_rank)
+
     def may_publish(self, user) -> bool:
         """
         The publish switch is not the edit form.
@@ -261,6 +275,15 @@ class Module:
 
     def delete_url(self, pk) -> str:
         return reverse("console:delete", args=[self.slug, pk])
+
+    def note_url(self, pk) -> str:
+        return reverse("console:note", args=[self.slug, pk])
+
+    def export_url(self) -> str:
+        return reverse("console:export", args=[self.slug])
+
+    def file_url(self, pk, field: str) -> str:
+        return reverse("console:file", args=[self.slug, pk, field])
 
     def row_url(self, pk) -> str:
         """Where a row's own link goes: the form, or the read-only page."""

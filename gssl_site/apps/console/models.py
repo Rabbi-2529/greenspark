@@ -26,6 +26,8 @@ class AuditEntry(models.Model):
     LOGIN_FAILED = "login_failed"
     LOGOUT = "logout"
     PASSWORD = "password"
+    EXPORT = "export"
+    DOWNLOAD = "download"
 
     ACTIONS = [
         (CREATE, "created"),
@@ -37,6 +39,8 @@ class AuditEntry(models.Model):
         (LOGIN, "signed in"),
         (LOGIN_FAILED, "failed sign-in"),
         (LOGOUT, "signed out"),
+        (EXPORT, "exported a list"),
+        (DOWNLOAD, "downloaded a file"),
         (PASSWORD, "set a password"),
     ]
 

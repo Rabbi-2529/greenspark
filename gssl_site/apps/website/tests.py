@@ -489,6 +489,36 @@ class UploadPlumbingTests(SimpleTestCase):
         self.assertIn("MEDIA_ROOT", release)
         self.assertIn("mkdir -p", release)
 
+    def test_nginx_has_no_location_for_the_private_directory(self):
+        """
+        A grievance may carry a photograph of a person. The gallery's uploads
+        are served straight off disk by nginx; these must not be, and the way
+        that stays true is that there is no location block naming them.
+        """
+        conf = self.deploy_file("nginx.conf")
+        documented = re.search(r"^DJANGO_PRIVATE_ROOT=(\S+)", self.env_example(), re.M)
+        self.assertIsNotNone(documented, ".env.example does not mention DJANGO_PRIVATE_ROOT")
+        self.assertNotIn(documented.group(1).rstrip("/"), conf)
+        self.assertNotIn("/private", conf)
+
+    def test_the_release_script_makes_the_private_directory_too(self):
+        """Nothing else creates it, and the first attachment would fail."""
+        release = self.deploy_file("release.sh")
+        self.assertIn("PRIVATE_ROOT", release)
+
+    def test_the_runbook_says_to_back_up_the_attachments(self):
+        runbook = self.deploy_file("RUNBOOK.md")
+        backups = runbook.split("## Backups")[-1]
+        self.assertIn("private", backups)
+
+    def test_an_attachment_is_never_written_under_the_public_directory(self):
+        from .storage import private_storage
+
+        self.assertNotEqual(private_storage.location, str(settings.MEDIA_ROOT))
+        self.assertFalse(
+            private_storage.location.startswith(str(settings.MEDIA_ROOT)),
+        )
+
     def test_the_runbook_says_to_back_up_the_uploads(self):
         """A database backup alone restores a gallery whose every photo 404s."""
         runbook = self.deploy_file("RUNBOOK.md")

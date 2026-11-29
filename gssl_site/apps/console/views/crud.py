@@ -411,11 +411,43 @@ class ModuleDetailView(ModuleMixin, View):
             object=obj,
             fields=fields,
             publish_label=self.module.publish_label(obj),
+            staff_form=self.staff_form(obj),
+            may_annotate=self.module.may_annotate(request.user),
+            files=self.files(obj),
             history=AuditEntry.objects.filter(
                 module=self.module.slug, object_id=str(obj.pk)
             )[:10],
         )
         return render(request, self.template_name, context)
+
+    def staff_form(self, obj):
+        """The small form for what staff write on a record they cannot edit."""
+        if not self.module.may_annotate(self.request.user):
+            return None
+        form_class = modelform_factory(
+            self.module.model, form=ConsoleModelForm,
+            fields=list(self.module.staff_fields),
+        )
+        return form_class(instance=obj)
+
+    def files(self, obj) -> list[dict]:
+        """
+        Anything attached to this record, as a link to the view that hands it
+        over. These files are not on the public web -- see
+        apps/website/storage.py -- so there is no URL to link to directly.
+        """
+        out = []
+        for name in self.module.extra.get("file_fields") or ():
+            handle = getattr(obj, name, None)
+            if not handle:
+                continue
+            field = self.module.model._meta.get_field(name)
+            out.append({
+                "label": str(field.verbose_name).capitalize(),
+                "name": handle.name.rsplit("/", 1)[-1],
+                "url": self.module.file_url(obj.pk, name),
+            })
+        return out
 
     def breadcrumbs(self):
         label = str(getattr(self, "object", "")) or "Details"

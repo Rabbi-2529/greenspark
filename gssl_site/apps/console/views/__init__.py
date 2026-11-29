@@ -17,6 +17,7 @@ from .crud import (
     ModuleReorderView,
 )
 from .dashboard import DashboardView
+from .files import ModuleExportView, ModuleFileView, ModuleNoteView
 
 __all__ = [
     "PageDetailView",
@@ -25,6 +26,9 @@ __all__ = [
     "ConsolePasswordChangeView",
     "DashboardView",
     "ModuleDataView",
+    "ModuleExportView",
+    "ModuleFileView",
+    "ModuleNoteView",
     "ModuleDeleteView",
     "ModuleDetailView",
     "ModuleEditView",

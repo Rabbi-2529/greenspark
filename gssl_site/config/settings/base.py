@@ -183,6 +183,15 @@ UPLOAD_IMAGE_MAX_BYTES = env_int("DJANGO_UPLOAD_MAX_BYTES", 10 * 1024 * 1024)
 # download on a page with twenty of them.
 UPLOAD_IMAGE_MAX_EDGE = env_int("DJANGO_UPLOAD_MAX_EDGE", 1600)
 
+# A third kind of file: something a visitor attaches to a grievance. It is not
+# content and it is not public -- it may be a photograph of a person, or a
+# document about a complaint -- so it is written outside MEDIA_ROOT, where
+# nginx cannot reach it, and handed out by a console view to signed-in staff.
+# deploy/RUNBOOK.md covers backing it up.
+PRIVATE_ROOT = Path(env("DJANGO_PRIVATE_ROOT", str(BASE_DIR / "private")))
+ATTACHMENT_EXTENSIONS = ("pdf", "jpg", "jpeg", "png")
+ATTACHMENT_MAX_BYTES = env_int("DJANGO_ATTACHMENT_MAX_BYTES", 10 * 1024 * 1024)
+
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
@@ -216,6 +225,13 @@ SERVER_EMAIL = env("DJANGO_SERVER_EMAIL", DEFAULT_FROM_EMAIL)
 
 ENQUIRY_RECIPIENTS = env_list("DJANGO_ENQUIRY_RECIPIENTS", "info@greensparksolutions.com")
 ENQUIRY_EMAIL_ENABLED = bool(EMAIL_HOST)
+# Who an enquiry goes to, and who it comes from, are editable in the console
+# (Settings › Email) -- but a value set here, in the environment, wins. A
+# server configured deliberately is not overridden from a web form. These two
+# say whether that happened, because a default is indistinguishable from a
+# value once env() has returned it.
+ENQUIRY_RECIPIENTS_FROM_ENV = bool(os.environ.get("DJANGO_ENQUIRY_RECIPIENTS"))
+FROM_EMAIL_FROM_ENV = bool(os.environ.get("DJANGO_DEFAULT_FROM_EMAIL"))
 # At most this many enquiries per visitor per window; more get a polite 429.
 ENQUIRY_THROTTLE_COUNT = env_int("DJANGO_ENQUIRY_THROTTLE_COUNT", 5)
 ENQUIRY_THROTTLE_SECONDS = env_int("DJANGO_ENQUIRY_THROTTLE_SECONDS", 10 * 60)

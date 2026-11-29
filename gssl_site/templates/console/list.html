@@ -11,12 +11,20 @@
       <h1 class="cns-h1">{{ module.label_plural }}</h1>
       {% if module.blurb %}<p class="cns-lede">{{ module.blurb }}</p>{% endif %}
     </div>
-    {% if may_create %}
-      <a class="cns-btn cns-btn--primary" href="{{ module.create_url }}">
-        <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-plus"></use></svg>
-        New {{ module.label|lower }}
-      </a>
-    {% endif %}
+    <div class="cns-head__actions">
+      {% if module.extra.exportable %}
+        <a class="cns-btn" href="{{ module.export_url }}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">
+          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-external"></use></svg>
+          Export this list
+        </a>
+      {% endif %}
+      {% if may_create %}
+        <a class="cns-btn cns-btn--primary" href="{{ module.create_url }}">
+          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-plus"></use></svg>
+          New {{ module.label|lower }}
+        </a>
+      {% endif %}
+    </div>
   </header>
 
   {% if module.search_fields or module.filters %}

@@ -21,6 +21,7 @@ from apps.content.models import (
     AboutPage, AboutStat, Album, AlbumImage, ApproachItem, Audience,
     CarouselSlide, CareerArea,
     ContactDetails, Counter, District, Event, FaqGroup, FaqItem, FaqPage,
+    MailSettings,
     HomePage,
     JobOpening, NoticeBar, Page, PolicySection, Post, PostCategory,
     PostSection, PrivacyPage,
@@ -29,7 +30,9 @@ from apps.content.models import (
     SlideFact, SocialLinks, TeamGroup, TeamLeader, TeamPage,
     VisionAttribute, WhyGsslPage, WhyItem
 )
-from apps.website.models import ENQUIRY_SUBJECTS, ENQUIRY_TYPES, Enquiry
+from apps.website.models import (
+    ENQUIRY_SUBJECTS, ENQUIRY_TYPES, STAKEHOLDER_TYPES, Enquiry, Feedback,
+)
 
 User = get_user_model()
 
@@ -1129,10 +1132,19 @@ registry.register(Module(
     icon="inbox",
     blurb="Everything sent through the contact form. Nothing here is written by us.",
 
-    # An enquiry is a visitor's own words: it is read, never edited. The one
-    # thing staff change is whether it has been answered, which is the switch
-    # below rather than a form.
+    # An enquiry is a visitor's own words: it is read, never edited. What
+    # staff write -- whether it has been answered, and a note for whoever
+    # picks it up next -- is the switch below and a small form on the detail
+    # screen, so there is no form anywhere that could change the message.
     readonly=True,
+    staff_fields=("notes",),
+    extra={
+        "exportable": True,
+        "export_columns": [
+            "created_at", "name", "email", "phone", "enquiry_type", "subject",
+            "message", "handled", "notes", "emailed_at",
+        ],
+    },
     publish_field="handled",
     publish_text="Mark answered",
     unpublish_text="Reopen",
@@ -1158,6 +1170,80 @@ registry.register(Module(
     ordering=("-created_at",),
     view_rank=roles.EDITOR,
     edit_rank=roles.EDITOR,
+))
+
+
+registry.register(Module(
+    slug="feedback",
+    group="Messages",
+    pages=("feedback",),
+    model=Feedback,
+    label="Feedback",
+    label_plural="Feedback",
+    icon="inbox",
+    blurb="Comments, questions and grievances. Gold Standard asks for these to be "
+          "kept and answered, so the reply is kept with the feedback.",
+
+    # Same rule as an enquiry: what came in is read, never rewritten. The
+    # status, the reply and the internal note are what Green Spark writes.
+    readonly=True,
+    staff_fields=("status", "reply", "notes"),
+    publish_field="handled",
+    publish_text="Mark answered",
+    unpublish_text="Reopen",
+    publish_done="is marked answered",
+    unpublish_done="is back in the queue",
+    extra={
+        "exportable": True,
+        "export_columns": [
+            "reference", "created_at", "event", "stakeholder_type", "name",
+            "organisation", "email", "phone", "message", "status", "reply",
+            "handled", "emailed_at",
+        ],
+        # Handed over by a console view: these are not on the public web.
+        "file_fields": ("attachment",),
+    },
+    columns=(
+        Column("reference", "Reference", link=True),
+        Column("created_at", "Received", kind="datetime"),
+        Column("name", "From"),
+        Column("about", "About", kind="muted", truncate=40, sortable=False),
+        Column("stakeholder_type", "They are", kind="badge"),
+        Column("status", "Status", kind="badge"),
+        Column("attachment", "File", kind="bool", align="center", sortable=False),
+        Column("handled", "Answered", kind="bool", align="center"),
+    ),
+    search_fields=("reference", "name", "organisation", "email", "phone", "message"),
+    filters=(
+        Filter("handled", "Answered", kind="bool"),
+        Filter("status", "Status", choices=tuple(Feedback.STATUSES)),
+        Filter("stakeholder_type", "They are", choices=tuple(STAKEHOLDER_TYPES)),
+    ),
+    ordering=("-created_at",),
+    select_related=("event",),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+))
+
+
+registry.register(Module(
+    slug="email",
+    group="Settings",
+    model=MailSettings,
+    label="Email",
+    label_plural="Email",
+    icon="inbox",
+    blurb="Where a message from the contact form or the feedback form is sent, and "
+          "who it comes from. A value set on the server wins over what is typed "
+          "here.",
+
+    singleton=True,
+    can_create=False,
+    can_delete=False,
+    fields=("recipients", "from_email"),
+    columns=(Column("from_email", "From", link=True),),
+    view_rank=roles.ADMINISTRATOR,
+    edit_rank=roles.ADMINISTRATOR,
 ))
 
 

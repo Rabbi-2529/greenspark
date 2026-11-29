@@ -37,6 +37,43 @@
     {% endfor %}
   </dl>
 
+  {% if files %}
+    <section class="cns-section" aria-labelledby="cns-files">
+      <h2 class="cns-h2" id="cns-files">Attached</h2>
+      <p class="cns-lede">
+        Kept off the public web, because a grievance may carry a photograph of
+        somebody. Opening one is recorded below.
+      </p>
+      <ul class="cns-bands">
+        {% for file in files %}
+          <li class="cns-bands__item">
+            <span class="cns-bands__name">{{ file.label }} — {{ file.name }}</span>
+            <a class="cns-btn cns-btn--sm" href="{{ file.url }}">Download</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if staff_form %}
+    <section class="cns-section" aria-labelledby="cns-staff">
+      <h2 class="cns-h2" id="cns-staff">What we did about it</h2>
+      <p class="cns-lede">
+        The only part of this record Green Spark writes. What came in is left
+        exactly as it was sent.
+      </p>
+      <form class="cns-form" method="post" action="{% url 'console:note' module.slug object.pk %}">
+        {% csrf_token %}
+        {% for field in staff_form %}
+          {% include "console/partials/_field.html" with field=field %}
+        {% endfor %}
+        <div class="cns-actions">
+          <button class="cns-btn cns-btn--primary" type="submit">Save</button>
+        </div>
+      </form>
+    </section>
+  {% endif %}
+
   {% if history %}
     <section class="cns-section" aria-labelledby="cns-hist">
       <h2 class="cns-h2" id="cns-hist">What happened to this</h2>

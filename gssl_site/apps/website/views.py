@@ -30,9 +30,9 @@ from apps.content.models import (
 )
 from apps.content.models.faq import number_questions
 
-from .forms import EnquiryForm
-from .mail import notify_enquiry
-from .models import ENQUIRY_SUBJECTS, ENQUIRY_TYPES
+from .forms import EnquiryForm, FeedbackForm
+from .mail import notify_enquiry, notify_feedback
+from .models import ENQUIRY_SUBJECTS, ENQUIRY_TYPES, STAKEHOLDER_TYPES
 from .pages import PAGES, Page
 
 
@@ -355,6 +355,63 @@ class EnquireView(StaticPageView):
     def _sent(self):
         # Post/Redirect/Get, so a refresh never resubmits.
         return redirect(f"{reverse('website:enquire')}?sent=1#contact-form")
+
+
+class FeedbackView(StaticPageView):
+    """
+    The feedback and grievance form.
+
+    Gold Standard asks a project to keep a channel open for comment and to
+    answer what comes in, so this is a compliance record rather than a contact
+    form: it is stored first, given a reference the sender can quote, and
+    emailed second.
+
+    The page is offline. Green Spark asked for no feedback page, and the
+    design build's form was never wired to anything -- it had action="#", a
+    data-demo attribute that faked success, and an invented reference number
+    in the thank-you message. This is what the page does when it is switched
+    on in the console.
+    """
+
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.setdefault("form", FeedbackForm())
+        context["events"] = Event.objects.published()
+        context["stakeholder_types"] = STAKEHOLDER_TYPES
+        context["sent"] = self.request.GET.get("sent") == "1"
+        # Shown once, to the person who just sent it, and kept out of the URL
+        # so it is not carried anywhere by a referrer.
+        context["reference"] = self.request.session.pop("feedback_reference", "")
+        return context
+
+    def post(self, request, *args, **kwargs):
+        form = FeedbackForm(request.POST, request.FILES)
+
+        if form.is_bot():
+            # Pretend it worked; store and send nothing.
+            return self._sent()
+
+        if _throttled(request):
+            message = (
+                "You have sent several messages in a short time. Please wait a few "
+                "minutes, or email info@greensparksolutions.com."
+            )
+            context = self.get_context_data(form=form, throttle_message=message)
+            return self.render_to_response(context, status=429)
+
+        if not form.is_valid():
+            return self.render_to_response(self.get_context_data(form=form), status=400)
+
+        feedback = form.save()
+        notify_feedback(feedback)
+        request.session["feedback_reference"] = feedback.reference
+        return self._sent()
+
+    def _sent(self):
+        # Post/Redirect/Get, so a refresh never resubmits.
+        return redirect(f"{reverse('website:feedback')}?sent=1#fb-title")
 
 
 # --- Projects ---------------------------------------------------------------

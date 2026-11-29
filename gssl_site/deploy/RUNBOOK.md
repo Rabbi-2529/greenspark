@@ -422,6 +422,13 @@ Put a dated version of that in cron, and copy the result off the droplet.
 photograph uploaded through the console lives there as a file. A backup of the
 database alone restores a gallery whose every photo 404s.
 
+`/srv/gssl/private/` is the third, and the one to be careful with: it holds
+files visitors attach to feedback and grievances. **nginx must have no
+location for it** — a grievance may carry a photograph of a person, and these
+are handed out one at a time by the console to signed-in staff. Back it up
+with the same care as the database, and keep the backup somewhere no web
+server can reach either.
+
     sudo tar czf /srv/gssl/data/media-$(date +%F).tar.gz -C /srv/gssl media
 
 Both of those belong in the same cron job and the same off-droplet copy.

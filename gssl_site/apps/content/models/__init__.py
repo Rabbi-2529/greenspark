@@ -19,7 +19,7 @@ from .pages import Page, Section, SectionVisibility
 from .privacy import PolicySection, PrivacyPage
 from .programmes import Programme, ProgrammeAttribute, ProgrammeStep
 from .projects import Project, ProjectAttribute, ProjectImage, ProjectParagraph
-from .site import ContactDetails, NoticeBar, SiteSettings, SocialLinks
+from .site import ContactDetails, MailSettings, NoticeBar, SiteSettings, SocialLinks
 from .team import TeamGroup, TeamLeader, TeamPage
 from .why import WhyGsslPage, WhyItem
 
@@ -41,6 +41,7 @@ __all__ = [
     "CarouselSlide",
     "HomePage",
     "JobOpening",
+    "MailSettings",
     "SlideBadge",
     "SlideFact",
     "NoticeBar",

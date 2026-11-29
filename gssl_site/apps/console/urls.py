@@ -28,10 +28,13 @@ urlpatterns = [
     # Every module, through the same six views.
     path("<slug:slug>/", views.ModuleListView.as_view(), name="list"),
     path("<slug:slug>/data/", views.ModuleDataView.as_view(), name="data"),
+    path("<slug:slug>/export.csv", views.ModuleExportView.as_view(), name="export"),
     path("<slug:slug>/new/", views.ModuleEditView.as_view(), name="create"),
     path("<slug:slug>/reorder/", views.ModuleReorderView.as_view(), name="reorder"),
     path("<slug:slug>/<int:pk>/", views.ModuleDetailView.as_view(), name="detail"),
     path("<slug:slug>/<int:pk>/edit/", views.ModuleEditView.as_view(), name="edit"),
     path("<slug:slug>/<int:pk>/delete/", views.ModuleDeleteView.as_view(), name="delete"),
     path("<slug:slug>/<int:pk>/publish/", views.ModulePublishView.as_view(), name="publish"),
+    path("<slug:slug>/<int:pk>/file/<slug:field>/", views.ModuleFileView.as_view(), name="file"),
+    path("<slug:slug>/<int:pk>/note/", views.ModuleNoteView.as_view(), name="note"),
 ]

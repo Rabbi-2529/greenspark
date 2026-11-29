@@ -153,3 +153,44 @@ class NoticeBar(Singleton):
         if self.ends_at and today > self.ends_at:
             return False
         return True
+
+
+class MailSettings(Singleton):
+    """
+    Where a message from the site is sent, and who it comes from.
+
+    These were environment variables only, which meant a change needed a
+    developer and a deploy. They are editable here now -- but a value set in
+    the environment still wins, because a server configured deliberately
+    should not be overridden from a web form. The help text says so, and the
+    console shows which of the two is in force.
+    """
+
+    recipients = models.TextField(
+        "send messages to", blank=True,
+        help_text="One email address per line. Everything sent through the contact "
+                  "form and the feedback form goes to all of them. Left empty, the "
+                  "address the server was set up with is used.",
+    )
+    from_email = models.CharField(
+        "send messages from", max_length=200, blank=True,
+        help_text="What the message appears to come from, e.g. “Green Spark website "
+                  "<info@greensparksolutions.com>”. It has to be an address the mail "
+                  "server is allowed to send as, or the message will be refused.",
+    )
+
+    class Meta:
+        verbose_name = "email"
+        verbose_name_plural = "email"
+
+    def __str__(self) -> str:
+        return self.from_email or "email settings"
+
+    @property
+    def recipient_list(self) -> list[str]:
+        """The addresses, however they were typed in."""
+        return [
+            line.strip()
+            for line in self.recipients.replace(",", "\n").splitlines()
+            if line.strip()
+        ]

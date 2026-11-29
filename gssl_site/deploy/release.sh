@@ -29,4 +29,12 @@ MEDIA_ROOT="$("$VENV/bin/python" -c 'import django; django.setup(); from django.
 mkdir -p "$MEDIA_ROOT"
 echo "Uploads: $MEDIA_ROOT  (nginx must serve /media/ from here; back it up)"
 
+# Files a visitor attached to a grievance. The opposite of the above: nginx
+# must NOT serve these, because a grievance may carry a photograph of
+# somebody. They are handed over by the console, to signed-in staff.
+PRIVATE_ROOT="$("$VENV/bin/python" -c 'import django; django.setup(); from django.conf import settings; print(settings.PRIVATE_ROOT)')"
+mkdir -p "$PRIVATE_ROOT"
+chmod 750 "$PRIVATE_ROOT"
+echo "Attachments: $PRIVATE_ROOT  (nginx must NOT serve this; back it up)"
+
 echo "Ready: $(git rev-parse --short HEAD). Now run: sudo systemctl reload gssl"
