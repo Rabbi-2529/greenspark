@@ -1,0 +1,399 @@
+"""
+The programme's own records: where it works, who it works with, what it
+installs, and what the field teams find when they survey a household.
+
+**This is not website content.** Everything in `apps.content` is words on a
+page; everything here is a record of work done, and it is the other half of
+the panel Green Spark had before — the Next.js admin at
+admin.greensparksolutions.com, whose Region, Client, Survey, Product and
+Sales menus these models rebuild. It is a separate app so the line stays
+visible: nothing here is rendered on the public site, and nothing here is
+seeded.
+
+**Field names are the old panel's own**, not tidier ones. ``no_of_adult_household``
+and ``type_of_green_ics_offered`` read oddly, and they stay, because the
+records to be imported use them and a rename is one more place an import can
+quietly put a number in the wrong column. ``legacy_id`` holds the id each row
+had in the old system, so an import can run twice without making everything
+twice.
+
+**Where the data is.** It is not here. It lives behind that panel's API —
+``/api/divisions/``, ``/api/districts/``, ``/api/upazilas/``, ``/api/regions/``,
+``/api/clients/``, ``/api/products/``, ``/api/sales/`` and
+``/survey/survey-data/`` — served by the Django app on the droplet
+(``ics.greensparksolutions.com``, ``/home/am/code``).
+``manage.py import_operations`` takes what those endpoints answer and loads
+it; see its help for what to fetch.
+
+**One warning about the survey.** The old panel's survey list shows the 28
+columns below, but its questionnaire asks far more than 28 questions, and the
+form components use a second set of names for them (``name_english`` beside
+``name``, ``house_id``, ``level_of_education``, and so on) — two generations
+of the same form in one codebase. These 28 are the ones that can be read off
+it with certainty. The rest have to come from the API's own serializer before
+anything is imported, which the importer says out loud rather than dropping
+them.
+"""
+
+from django.db import models
+
+from apps.website.storage import private_storage
+
+
+class LegacyModel(models.Model):
+    """Anything that came, or will come, from the old panel."""
+
+    legacy_id = models.PositiveIntegerField(
+        "id in the old panel", null=True, blank=True, unique=True, editable=False,
+        help_text="What this row was numbered in the system it came from. It is "
+                  "how an import knows this is the same record and not a new one.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+
+# --- Where the programme works ----------------------------------------------
+
+class Division(LegacyModel):
+    name = models.CharField(max_length=120, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class District(LegacyModel):
+    """
+    A district of Bangladesh, as the programme's own records use it.
+
+    Not to be confused with ``apps.content.District``, which is the list the
+    home page's map lights up. That one is three words on a web page; this one
+    is where a household is. They are kept apart on purpose: the map shows ten
+    districts Green Spark chose to highlight, and this table will hold every
+    district a client has ever been recorded in.
+    """
+
+    name = models.CharField(max_length=120)
+    division = models.ForeignKey(
+        Division, on_delete=models.PROTECT, related_name="districts",
+    )
+
+    class Meta:
+        ordering = ["division__name", "name"]
+        unique_together = [("division", "name")]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Upazila(LegacyModel):
+    name = models.CharField(max_length=120)
+    district = models.ForeignKey(
+        District, on_delete=models.PROTECT, related_name="upazilas",
+    )
+
+    class Meta:
+        ordering = ["district__name", "name"]
+        unique_together = [("district", "name")]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Region(LegacyModel):
+    """
+    A working area. The old panel stores all three parents on it rather than
+    walking up from the upazila, and so does this: an import that had to infer
+    them would be inventing the ones a row does not carry.
+    """
+
+    name = models.CharField(max_length=120)
+    division = models.ForeignKey(
+        Division, null=True, blank=True, on_delete=models.PROTECT, related_name="regions",
+    )
+    district = models.ForeignKey(
+        District, null=True, blank=True, on_delete=models.PROTECT, related_name="regions",
+    )
+    upazila = models.ForeignKey(
+        Upazila, null=True, blank=True, on_delete=models.PROTECT, related_name="regions",
+    )
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+# --- Who the programme works with -------------------------------------------
+
+SEXES = [("male", "Male"), ("female", "Female"), ("other", "Other")]
+COOKING_DEVICES = [
+    ("traditional", "Traditional"), ("gas", "Gas"), ("electrical", "Electrical"),
+]
+COOKING_PLACES = [("indoor", "Indoor"), ("outdoor", "Outdoor")]
+FUELS = [("wood_bio_mixed", "Wood / biomass mixed"), ("gas", "Gas")]
+ICS_TYPES = [("single", "Single burner"), ("double", "Double burner")]
+RECORD_STATUSES = [
+    ("created", "Created"), ("pending", "Pending"),
+    ("approved", "Approved"), ("rejected", "Rejected"),
+]
+
+
+class Client(LegacyModel):
+    """
+    A household the programme has registered: who they are, how they cook
+    today, and when their stove was collected, installed and is next due to be
+    monitored.
+
+    The fields and their choices are the old panel's, written down in its own
+    source beside the client table.
+    """
+
+    # Who registered them.
+    introducer_date = models.DateField("introduced on", null=True, blank=True)
+    representative_name = models.CharField(max_length=160, blank=True)
+    representative_id = models.CharField(max_length=60, blank=True)
+    head_office_location = models.CharField(max_length=200, blank=True)
+    area_manager = models.CharField(max_length=160, blank=True)
+    field_supervisor = models.CharField(max_length=160, blank=True)
+    field_user = models.CharField("field officer", max_length=160, blank=True)
+
+    # The household.
+    name = models.CharField(max_length=200)
+    date_of_birth = models.DateField(null=True, blank=True)
+    national_id = models.CharField("NID", max_length=40, blank=True)
+    sex = models.CharField(max_length=10, choices=SEXES, blank=True)
+
+    address = models.CharField(max_length=250, blank=True)
+    house_no = models.CharField("house number", max_length=40, blank=True)
+    village = models.CharField(max_length=120, blank=True)
+    union = models.CharField(max_length=120, blank=True)
+    upazila = models.CharField(max_length=120, blank=True)
+    region = models.ForeignKey(
+        Region, null=True, blank=True, on_delete=models.PROTECT, related_name="clients",
+    )
+
+    no_of_adult_household = models.PositiveIntegerField("adults", null=True, blank=True)
+    no_of_children = models.PositiveIntegerField("children", null=True, blank=True)
+    home_location_latitude = models.DecimalField(
+        "latitude", max_digits=10, decimal_places=6, null=True, blank=True,
+    )
+    home_location_longitude = models.DecimalField(
+        "longitude", max_digits=10, decimal_places=6, null=True, blank=True,
+    )
+
+    contact_no_mobile = models.CharField("mobile", max_length=40, blank=True)
+    email = models.EmailField(blank=True)
+
+    # How they cook now.
+    cooking_device = models.CharField(max_length=20, choices=COOKING_DEVICES, blank=True)
+    place_for_cooking = models.CharField(max_length=20, choices=COOKING_PLACES, blank=True)
+    type_of_fuel_used = models.CharField(max_length=20, choices=FUELS, blank=True)
+    times_cook_per_day = models.PositiveIntegerField(null=True, blank=True)
+
+    # The stove.
+    type_of_green_ics_offered = models.CharField(
+        "Green ICS offered", max_length=20, choices=ICS_TYPES, blank=True,
+    )
+    date_of_collection = models.DateField(null=True, blank=True)
+    date_of_installation = models.DateField(null=True, blank=True)
+    date_of_scheduled_monitoring = models.DateField(null=True, blank=True)
+
+    status = models.CharField(
+        max_length=20, choices=RECORD_STATUSES, default="created", db_index=True,
+    )
+    notes = models.TextField("internal notes", blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @property
+    def household_size(self) -> int | None:
+        """Adults and children, when both are known."""
+        if self.no_of_adult_household is None and self.no_of_children is None:
+            return None
+        return (self.no_of_adult_household or 0) + (self.no_of_children or 0)
+
+    @property
+    def where(self) -> str:
+        parts = [self.village, self.union, self.upazila]
+        return ", ".join(part for part in parts if part)
+
+
+# --- What the programme installs --------------------------------------------
+
+class Product(LegacyModel):
+    """A stove or other item the programme distributes."""
+
+    title = models.CharField(max_length=160)
+    quantity = models.IntegerField(
+        "in stock", default=0,
+        help_text="How many are on hand. A sale does not change this on its own.",
+    )
+    description = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["title"]
+
+    def __str__(self) -> str:
+        return self.title
+
+
+class ProductImage(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
+    image = models.ImageField(upload_to="products/%Y/%m")
+    alt = models.CharField("alt text", max_length=200, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "pk"]
+        verbose_name = "product photo"
+        verbose_name_plural = "product photos"
+
+    def __str__(self) -> str:
+        return self.alt or self.image.name.rsplit("/", 1)[-1]
+
+
+class Sale(LegacyModel):
+    """One stove going to one household."""
+
+    client = models.ForeignKey(
+        Client, null=True, blank=True, on_delete=models.PROTECT, related_name="sales",
+    )
+    product = models.ForeignKey(
+        Product, null=True, blank=True, on_delete=models.PROTECT, related_name="sales",
+    )
+    region = models.ForeignKey(
+        Region, null=True, blank=True, on_delete=models.PROTECT, related_name="sales",
+    )
+    quantity = models.PositiveIntegerField(default=1)
+    sold_on = models.DateField(null=True, blank=True)
+    price = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="In taka. Leave empty for a stove given under the programme.",
+    )
+    status = models.CharField(
+        max_length=20, choices=RECORD_STATUSES, default="created", db_index=True,
+    )
+    notes = models.TextField("internal notes", blank=True)
+
+    class Meta:
+        ordering = ["-sold_on", "-pk"]
+
+    def __str__(self) -> str:
+        product = self.product.title if self.product else "A product"
+        client = self.client.name if self.client else "a household"
+        return f"{product} — {client}"
+
+
+# --- What the field teams find ----------------------------------------------
+
+class Survey(LegacyModel):
+    """
+    One household survey.
+
+    These are the columns the old panel's survey list shows. Its questionnaire
+    asks more than this — see the module docstring — and the rest have to come
+    from the API before they can be stored, rather than be guessed at from the
+    names of the form's components.
+
+    The answers that are plainly numbers are stored as numbers; everything
+    else is text, because a survey answer that was typed in a box is text and
+    turning it into a choice list without seeing the choices would lose
+    whatever did not fit.
+    """
+
+    name = models.CharField("household", max_length=200)
+    household_address = models.CharField("address", max_length=250, blank=True)
+    union = models.CharField(max_length=120, blank=True)
+    upazila = models.CharField(max_length=120, blank=True)
+    survey_date = models.DateField("surveyed on", null=True, blank=True)
+    surveyor_name = models.CharField("surveyor", max_length=160, blank=True)
+
+    latitude = models.DecimalField(max_digits=10, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=10, decimal_places=6, null=True, blank=True)
+
+    total_family_members = models.PositiveIntegerField(null=True, blank=True)
+    total_female_members = models.PositiveIntegerField(null=True, blank=True)
+    total_male_members = models.PositiveIntegerField(null=True, blank=True)
+    family_members_age_group = models.CharField(max_length=250, blank=True)
+
+    cooking_device_types = models.CharField(max_length=250, blank=True)
+    place_for_cooking = models.CharField(max_length=120, blank=True)
+    type_of_fuel_used = models.CharField(max_length=250, blank=True)
+    quantity_fuel_month = models.CharField("fuel used a month", max_length=120, blank=True)
+    baseline_fuel_procurement = models.CharField(max_length=250, blank=True)
+    other_fuel = models.CharField(max_length=250, blank=True)
+    quantity_other_fuel = models.CharField(max_length=120, blank=True)
+    distance_to_collect_fuel = models.CharField(max_length=120, blank=True)
+    time_spent_collecting_fuel = models.CharField(max_length=120, blank=True)
+    enough_fuel = models.CharField(
+        "able to collect enough fuel", max_length=250, blank=True,
+    )
+    stove_burning_hours = models.CharField(max_length=120, blank=True)
+    purchase_frequency = models.CharField(max_length=120, blank=True)
+    estimated_monthly_spending = models.CharField(max_length=120, blank=True)
+    main_source_of_income = models.CharField(max_length=200, blank=True)
+    meals_cooked_per_day = models.PositiveIntegerField(null=True, blank=True)
+    other_stove_usage = models.CharField(max_length=250, blank=True)
+    ash_disposal_method = models.CharField(max_length=250, blank=True)
+
+    client = models.ForeignKey(
+        Client, null=True, blank=True, on_delete=models.SET_NULL, related_name="surveys",
+        help_text="The household this survey is about, once they are registered.",
+    )
+    region = models.ForeignKey(
+        Region, null=True, blank=True, on_delete=models.PROTECT, related_name="surveys",
+    )
+
+    # A survey is about a named household at a known address, and its
+    # photographs are of their kitchen: personal, not public. Both go where
+    # the grievance attachments go -- outside MEDIA_ROOT, with no URL, handed
+    # over by the console. See apps/website/storage.py.
+    pdf_file = models.FileField(
+        "signed form", upload_to="surveys/%Y/%m", blank=True, storage=private_storage,
+    )
+    extra = models.JSONField(
+        "answers with no column of their own", default=dict, blank=True,
+        help_text="Everything the questionnaire asked that this table has no field "
+                  "for. The importer puts them here rather than dropping them.",
+    )
+
+    class Meta:
+        ordering = ["-survey_date", "-pk"]
+        verbose_name = "survey"
+        verbose_name_plural = "surveys"
+
+    def __str__(self) -> str:
+        return f"{self.name} — {self.survey_date or 'no date'}"
+
+    @property
+    def where(self) -> str:
+        parts = [self.household_address, self.union, self.upazila]
+        return ", ".join(part for part in parts if part)
+
+
+class SurveyImage(models.Model):
+    """A photograph taken during a survey. Private, like the form itself."""
+
+    survey = models.ForeignKey(Survey, on_delete=models.CASCADE, related_name="images")
+    image = models.FileField(upload_to="surveys/%Y/%m", storage=private_storage)
+    caption = models.CharField(max_length=200, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "pk"]
+        verbose_name = "survey photo"
+        verbose_name_plural = "survey photos"
+
+    def __str__(self) -> str:
+        return self.caption or self.image.name.rsplit("/", 1)[-1]

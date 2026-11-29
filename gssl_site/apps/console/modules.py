@@ -30,6 +30,11 @@ from apps.content.models import (
     SlideFact, SocialLinks, TeamGroup, TeamLeader, TeamPage,
     VisionAttribute, WhyGsslPage, WhyItem
 )
+from apps.operations.models import (
+    ICS_TYPES, RECORD_STATUSES, SEXES, Client, Division, Product, ProductImage,
+    Region, Sale, Survey, SurveyImage, Upazila,
+)
+from apps.operations.models import District as OpsDistrict
 from apps.website.models import (
     ENQUIRY_SUBJECTS, ENQUIRY_TYPES, STAKEHOLDER_TYPES, Enquiry, Feedback,
 )
@@ -1246,6 +1251,320 @@ registry.register(Module(
     edit_rank=roles.ADMINISTRATOR,
 ))
 
+
+# --- The programme's own records --------------------------------------------
+#
+# Clients, surveys, products and sales: the menus the panel Green Spark had
+# before carried, rebuilt here. These hold personal data -- a household's
+# name, their NID, their phone number and the location of their home -- so
+# they are kept above an editor's rank, and nothing here can be deleted by
+# anyone below an administrator. The old panel's four field roles (admin,
+# manager, field supervisor, field user) are not built; Phase 9 owns roles.
+
+def region_choices():
+    return [(str(pk), name) for pk, name in
+            Region.objects.order_by("name").values_list("pk", "name")]
+
+
+def division_choices():
+    return [(str(pk), name) for pk, name in
+            Division.objects.order_by("name").values_list("pk", "name")]
+
+
+registry.register(Module(
+    slug="clients",
+    group="Clients",
+    model=Client,
+    label="Client",
+    label_plural="Clients",
+    icon="people",
+    blurb="Households the programme has registered: who they are, how they cook "
+          "today, and when their stove was collected, installed and is next due "
+          "to be monitored.",
+
+    fieldsets=(
+        ("The household", ("name", "date_of_birth", "sex", "national_id",
+                           "contact_no_mobile", "email")),
+        ("Where they live", ("address", "house_no", "village", "union", "upazila",
+                             "region", "home_location_latitude",
+                             "home_location_longitude")),
+        ("Who is in the house", ("no_of_adult_household", "no_of_children")),
+        ("How they cook now", ("cooking_device", "place_for_cooking",
+                               "type_of_fuel_used", "times_cook_per_day")),
+        ("The stove", ("type_of_green_ics_offered", "date_of_collection",
+                       "date_of_installation", "date_of_scheduled_monitoring")),
+        ("Who registered them", ("introducer_date", "representative_name",
+                                 "representative_id", "area_manager",
+                                 "field_supervisor", "field_user",
+                                 "head_office_location")),
+        ("Handling", ("status", "notes")),
+    ),
+    columns=(
+        Column("name", "Household", link=True),
+        Column("where", "Where", kind="muted", truncate=40, sortable=False),
+        Column("region", "Region", kind="muted"),
+        Column("contact_no_mobile", "Mobile", kind="muted"),
+        Column("type_of_green_ics_offered", "Stove", kind="badge"),
+        Column("date_of_installation", "Installed", kind="date"),
+        Column("date_of_scheduled_monitoring", "Monitor due", kind="date"),
+        Column("status", "Status", kind="badge"),
+    ),
+    search_fields=("name", "national_id", "contact_no_mobile", "village", "union",
+                   "upazila", "address", "representative_name"),
+    filters=(
+        Filter("status", "Status", choices=tuple(RECORD_STATUSES)),
+        Filter("region", "Region", lookup="region__pk", choices=region_choices),
+        Filter("type_of_green_ics_offered", "Stove", choices=tuple(ICS_TYPES)),
+        Filter("sex", "Sex", choices=tuple(SEXES)),
+    ),
+    ordering=("-created_at", "-pk"),
+    select_related=("region",),
+    extra={
+        "exportable": True,
+        "export_columns": [
+            "legacy_id", "name", "date_of_birth", "sex", "national_id",
+            "contact_no_mobile", "email", "address", "house_no", "village",
+            "union", "upazila", "region", "home_location_latitude",
+            "home_location_longitude", "no_of_adult_household", "no_of_children",
+            "cooking_device", "place_for_cooking", "type_of_fuel_used",
+            "times_cook_per_day", "type_of_green_ics_offered",
+            "date_of_collection", "date_of_installation",
+            "date_of_scheduled_monitoring", "representative_name", "area_manager",
+            "field_supervisor", "field_user", "status",
+        ],
+    },
+    view_rank=roles.PUBLISHER,
+    edit_rank=roles.PUBLISHER,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
+    slug="surveys",
+    group="Survey",
+    model=Survey,
+    label="Survey",
+    label_plural="Surveys",
+    icon="clipboard",
+    blurb="Household surveys from the field. The signed form and the photographs "
+          "are kept off the public web, like any other record of a named person.",
+
+    inlines=(
+        Inline(
+            model=SurveyImage,
+            label_plural="Photographs",
+            fields=("image", "caption", "sort_order"),
+            order_field="sort_order",
+            extra=1,
+        ),
+    ),
+    fieldsets=(
+        ("The household", ("name", "household_address", "union", "upazila",
+                           "client", "region")),
+        ("The visit", ("survey_date", "surveyor_name", "latitude", "longitude",
+                       "pdf_file")),
+        ("Who lives there", ("total_family_members", "total_female_members",
+                             "total_male_members", "family_members_age_group",
+                             "main_source_of_income", "meals_cooked_per_day")),
+        ("How they cook", ("cooking_device_types", "place_for_cooking",
+                           "type_of_fuel_used", "stove_burning_hours",
+                           "other_stove_usage", "ash_disposal_method")),
+        ("Fuel", ("quantity_fuel_month", "baseline_fuel_procurement", "other_fuel",
+                  "quantity_other_fuel", "distance_to_collect_fuel",
+                  "time_spent_collecting_fuel", "enough_fuel", "purchase_frequency",
+                  "estimated_monthly_spending")),
+        ("Anything else the questionnaire asked", ("extra",)),
+    ),
+    columns=(
+        Column("survey_date", "Surveyed", kind="date"),
+        Column("name", "Household", link=True),
+        Column("where", "Where", kind="muted", truncate=40, sortable=False),
+        Column("surveyor_name", "Surveyor", kind="muted"),
+        Column("total_family_members", "People", kind="number", align="center"),
+        Column("type_of_fuel_used", "Fuel", kind="muted", truncate=24),
+        Column("pdf_file", "Form", kind="bool", align="center", sortable=False),
+    ),
+    search_fields=("name", "household_address", "union", "upazila", "surveyor_name"),
+    filters=(Filter("region", "Region", lookup="region__pk", choices=region_choices),),
+    ordering=("-survey_date", "-pk"),
+    select_related=("region", "client"),
+    extra={
+        "exportable": True,
+        "file_fields": ("pdf_file",),
+    },
+    view_rank=roles.PUBLISHER,
+    edit_rank=roles.PUBLISHER,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
+    slug="products",
+    group="Product",
+    model=Product,
+    label="Product",
+    label_plural="Products",
+    icon="box",
+    blurb="Stoves and anything else the programme distributes, and how many are "
+          "on hand.",
+
+    inlines=(
+        Inline(
+            model=ProductImage,
+            label_plural="Photographs",
+            fields=("image", "alt", "sort_order"),
+            order_field="sort_order",
+            extra=1,
+        ),
+    ),
+    fields=("title", "quantity", "description"),
+    columns=(
+        Column("title", "Product", link=True),
+        Column("quantity", "In stock", kind="number", align="center"),
+        Column("sales", "Sales", kind="number", align="center", sortable=False),
+        Column("description", "Description", kind="muted", truncate=50),
+    ),
+    search_fields=("title", "description"),
+    ordering=("title",),
+    extra={"exportable": True},
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
+    slug="sales",
+    group="Sales",
+    model=Sale,
+    label="Sale",
+    label_plural="Sales",
+    icon="cart",
+    blurb="One stove going to one household.",
+
+    fields=("client", "product", "region", "quantity", "price", "sold_on",
+            "status", "notes"),
+    columns=(
+        Column("sold_on", "Sold", kind="date"),
+        Column("product", "Product", link=True),
+        Column("client", "Household", kind="muted"),
+        Column("region", "Region", kind="muted"),
+        Column("quantity", "Quantity", kind="number", align="center"),
+        Column("status", "Status", kind="badge"),
+    ),
+    search_fields=("client__name", "product__title", "notes"),
+    filters=(
+        Filter("status", "Status", choices=tuple(RECORD_STATUSES)),
+        Filter("region", "Region", lookup="region__pk", choices=region_choices),
+    ),
+    ordering=("-sold_on", "-pk"),
+    select_related=("client", "product", "region"),
+    extra={"exportable": True},
+    view_rank=roles.PUBLISHER,
+    edit_rank=roles.PUBLISHER,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
+    slug="divisions",
+    group="Region",
+    model=Division,
+    label="Division",
+    label_plural="Divisions",
+    icon="layers",
+    blurb="The eight divisions of Bangladesh, as the programme's records use them.",
+
+    fields=("name",),
+    columns=(
+        Column("name", "Division", link=True),
+        Column("districts", "Districts", kind="number", align="center", sortable=False),
+    ),
+    search_fields=("name",),
+    ordering=("name",),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
+    # Not "districts": that slug belongs to the ten the home page's map lights
+    # up, and two different things with one address is how the wrong list gets
+    # edited.
+    slug="region-districts",
+    group="Region",
+    model=OpsDistrict,
+    label="District",
+    label_plural="Districts",
+    icon="layers",
+    blurb="Districts, under their division. Not the list the home page's map "
+          "lights up — that is Home page › Districts.",
+
+    fields=("name", "division"),
+    columns=(
+        Column("name", "District", link=True),
+        Column("division", "Division", kind="muted"),
+        Column("upazilas", "Upazilas", kind="number", align="center", sortable=False),
+    ),
+    search_fields=("name", "division__name"),
+    filters=(Filter("division", "Division", lookup="division__pk", choices=division_choices),),
+    ordering=("division__name", "name"),
+    select_related=("division",),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
+    slug="upazilas",
+    group="Region",
+    model=Upazila,
+    label="Upazila",
+    label_plural="Upazilas",
+    icon="layers",
+    blurb="Upazilas, under their district.",
+
+    fields=("name", "district"),
+    columns=(
+        Column("name", "Upazila", link=True),
+        Column("district", "District", kind="muted"),
+    ),
+    search_fields=("name", "district__name"),
+    ordering=("district__name", "name"),
+    select_related=("district",),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
+    slug="regions",
+    group="Region",
+    model=Region,
+    label="Region",
+    label_plural="Regions",
+    icon="layers",
+    blurb="A working area. Clients, sales and surveys are filed against one.",
+
+    fields=("name", "division", "district", "upazila"),
+    columns=(
+        Column("name", "Region", link=True),
+        Column("division", "Division", kind="muted"),
+        Column("district", "District", kind="muted"),
+        Column("upazila", "Upazila", kind="muted"),
+        Column("clients", "Clients", kind="number", align="center", sortable=False),
+    ),
+    search_fields=("name", "division__name", "district__name", "upazila__name"),
+    filters=(Filter("division", "Division", lookup="division__pk", choices=division_choices),),
+    ordering=("name",),
+    select_related=("division", "district", "upazila"),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.ADMINISTRATOR,
+))
 
 # --- Settings ---------------------------------------------------------------
 

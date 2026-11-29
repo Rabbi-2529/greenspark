@@ -60,6 +60,9 @@ INSTALLED_APPS = [
     "apps.content",
     "apps.website",
     "apps.console",
+    # The programme's own records -- clients, stoves, sales, surveys. Not
+    # website content, and a separate app so that line stays visible.
+    "apps.operations",
 ]
 
 MIDDLEWARE = [

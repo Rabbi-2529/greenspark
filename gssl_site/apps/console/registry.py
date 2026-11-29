@@ -376,8 +376,13 @@ class Registry:
     # first, in roughly the order they appear on the site, then the inbox, the
     # settings and the staff. Anything else is appended.
     GROUP_ORDER = (
+        # The website first, then the programme's own records -- the menus
+        # the panel Green Spark had before called Client, Survey, Product,
+        # Sales and Region -- then the inbox, the settings and the staff.
         "Home page", "About us", "Projects", "Events", "Gallery", "News",
-        "FAQ", "Privacy", "Messages", "Settings", "People",
+        "FAQ", "Privacy",
+        "Clients", "Survey", "Product", "Sales", "Region",
+        "Messages", "Settings", "People",
     )
 
     def __init__(self):
@@ -410,6 +415,11 @@ class Registry:
         "News": "page",
         "FAQ": "page",
         "Privacy": "page",
+        "Clients": "people",
+        "Survey": "clipboard",
+        "Product": "box",
+        "Sales": "cart",
+        "Region": "layers",
         "Messages": "inbox",
         "Settings": "settings",
         "People": "people",
