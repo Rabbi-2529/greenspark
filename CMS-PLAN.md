@@ -235,12 +235,28 @@ that listing it in both places was the same menu twice. Green Spark asked for
 the other arrangement in their own words — Gallery in the side menu with
 Album and Image under it, the images listed with an upload button at the top
 and edit and delete on each row, and the same for Projects, Events and the
-FAQ, with Web left as just the page settings. So the sidebar groups every
-module by the part of the website it belongs to (Home page, About us,
-Projects, Events, Gallery, News, FAQ, Privacy, then Messages, Settings,
-People), and a page screen under Web shows that page's address, title, search
-description, status and bands, with links to its content at the foot. A test
-walks the registry and fails if any module is missing from the sidebar.
+FAQ. So the sidebar groups every module by the part of the site it belongs
+to, and a test walks the registry and fails if any module is missing from it.
+
+**The order, which took three goes to get right**, because each correction
+came back in Green Spark's own words:
+
+- **Web last, and shut unless you are in it.** It was first and always open:
+  twenty-three pages, which pushed everything else below the fold. That is
+  what "web show in last ... than always open the web" was about. The panel
+  they had before ended with Web too.
+- **The programme's own records first** — Clients, Survey, Product, Sales,
+  Region — then the website's content, then Messages, Settings, People, then
+  Web. That is the order that panel used.
+- **FAQ, Privacy policy and Messages are menus of their own.** They were
+  moved into Settings and that was wrong: "take in another option, not
+  Setting", each with its own entries beneath it the way Settings has. FAQ
+  reads FAQ page, FAQ list, Create question, then the topics — the list
+  somebody opens daily above the one they set up once.
+
+A page screen under Web is the page's own settings: its address, browser
+title, search description, status and bands, with links to its content at the
+foot.
 
 **Still to vendor**: FullCalendar (the events month view) and SortableJS.
 jQuery, Select2, DataTables and CKEditor are in `static/console/vendor/`.
@@ -927,12 +943,26 @@ rename is one more place an import can put a number in the wrong column.
 app on the droplet (`ics.greensparksolutions.com`, `/home/am/code`):
 `/api/divisions/`, `/api/districts/`, `/api/upazilas/`, `/api/regions/`,
 `/api/clients/`, `/api/products/`, `/api/sales/` and `/survey/survey-data/`.
-`manage.py import_operations <directory>` loads what they answer, saved as
-files; its own help says what to fetch and what to call each file. It can be
-run twice (every row is matched on the id it had there), it names any field
-it has no column for rather than dropping it quietly, and it does not fetch
-photographs or signed forms — those are still on the old server, and copying
-them is a separate job with its own permissions.
+`manage.py import_operations` loads them. It signs in and fetches by itself:
+
+    manage.py import_operations old/ --api https://HOST --username NAME --dry-run
+
+The password is typed at the prompt, never passed as an argument — an
+argument is in the shell's history and in the process list — or put in
+`OLD_PANEL_PASSWORD` for a run nobody is watching. Saved files still work,
+for when the server can only be reached from somewhere else; the command's
+own help says what to fetch and what to call each one.
+
+It can be run twice (every row is matched on the id it had there), it names
+any field it has no column for rather than dropping it quietly, and it does
+not fetch photographs or signed forms — those are still on the old server,
+and copying them is a separate job with its own permissions.
+
+**What it writes is personal data**: names, phone numbers, national IDs and
+the locations of homes. The folder is wherever somebody typed, which may well
+be inside this repository, so the command drops a `.gitignore` holding `*`
+into it the first time it uses one. `gssl_site/private/` — feedback
+attachments and signed survey forms — is ignored for the same reason.
 
 **The survey is the one honest gap.** The old list shows 28 columns and those
 are built. Its questionnaire asks far more, and its form components use a

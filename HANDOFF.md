@@ -8,7 +8,7 @@ This file is the operational state on top of them.
 ## The repository
 
     github.com/Rabbi-2529/greenspark        PUBLIC -- check before committing anything
-    branch: claude/loving-hopper-gc5fhq     the Django site; HEAD 3d90e24
+    branch: claude/loving-hopper-gc5fhq     the Django site; HEAD 01a930c
     branch: main                            the frozen static design build only
 
 `green-spark-website/` is that frozen build and is never edited. `gssl_site/`
@@ -102,7 +102,7 @@ added one.
 
 Run all four from `gssl_site/` with the venv's python. They are the contract:
 
-    python manage.py test                       # 491 tests
+    python manage.py test                       # 521 tests
     python manage.py snapshot_pages --check     # 26 pages, byte for byte
     python tools/check_static_refs.py           # 263 static references
     python manage.py makemigrations --check --dry-run
@@ -434,15 +434,24 @@ in this console, with their data. `apps/operations/` holds the models and the
 console lists; **the data is not here**, and loading it is one command away
 from being done:
 
-1. Fetch each endpoint from the old API (`ics.greensparksolutions.com` — the
-   Django app at `/home/am/code` on the droplet, which the dead Next.js panel
-   at `admin.` talked to) and save the JSON: `divisions`, `districts`,
-   `upazilas`, `regions`, `clients`, `products`, `sales`, `surveys`.
-   `manage.py import_operations --help` lists the exact URLs and file names.
-2. `manage.py import_operations old/ --dry-run` — reads everything, writes
-   nothing, and reports any field it has no column for.
-3. `manage.py import_operations old/` — loads it. Run it again whenever; rows
-   are matched on the id they had in the old system.
+1. `manage.py import_operations old/ --api https://ics.greensparksolutions.com
+   --username NAME --dry-run` — signs in, fetches every endpoint, saves what
+   comes back into `old/`, reports what it found, and writes **no** rows. The
+   password is asked for at the prompt; it is deliberately not an argument,
+   because an argument is in the shell's history and in the process list.
+   (`OLD_PANEL_PASSWORD` works for a run nobody is watching.)
+2. The same without `--dry-run` loads it. Run it again whenever: rows are
+   matched on the id they had in the old system, so a second run updates.
+3. Delete `old/` afterwards. The command writes a `.gitignore` into it so it
+   cannot be committed, but it is still names, phone numbers and national IDs
+   sitting on a laptop.
+
+The API is the Django app at `/home/am/code` on the droplet
+(`ics.greensparksolutions.com`), the one the dead Next.js panel at `admin.`
+talked to. It answers 401 without a login, so the records are not public.
+Saved files still work instead of `--api`, for when the server can only be
+reached from somewhere else — `manage.py import_operations --help` lists the
+URLs and the file names.
 
 Photographs and signed forms are **not** fetched: they are files on the old
 server, and copying them is a separate job with its own permissions. The
