@@ -102,7 +102,7 @@ added one.
 
 Run all four from `gssl_site/` with the venv's python. They are the contract:
 
-    python manage.py test                       # 521 tests
+    python manage.py test                       # 538 tests
     python manage.py snapshot_pages --check     # 26 pages, byte for byte
     python tools/check_static_refs.py           # 263 static references
     python manage.py makemigrations --check --dry-run
@@ -452,6 +452,32 @@ talked to. It answers 401 without a login, so the records are not public.
 Saved files still work instead of `--api`, for when the server can only be
 reached from somewhere else — `manage.py import_operations --help` lists the
 URLs and the file names.
+
+**This has been run once, on 30 November 2026**, and the models were fitted to
+what came back rather than to what the old panel's source suggested. What it
+holds: 8 divisions, 3 districts, 9 upazilas, 9 regions, **200 clients**, 2
+products, **1383 surveys**, no sales. Four things that only the real data
+showed:
+
+- Survey dates are `19.08.2024` and `15.08.24`, not ISO, and one is
+  `6/26/24`. A parser that reads ISO only empties the column for all 1383.
+- `meals_cooked_per_day` is "2-3", not a number.
+- A client's upazila, union, village and field officer come back as whole
+  objects, not names.
+- One client has **-1 children** and one survey a longitude of **8999476**;
+  both are refused by a positive-integer or a ten-digit column, and the first
+  run stopped on it after importing nothing. One bad row no longer stops the
+  rest: it is reported with the id it had, and the import carries on.
+
+**What the import says is worth a look** — reported, never corrected, because
+it is Green Spark's data: 10 surveys dated in the future (2028 to 2035), 1
+with no readable date (its date field says "Surver Data of Sample"), 1 with a
+location outside Bangladesh, and 1 client with a negative number of children.
+
+Photographs and signed forms are **not** copied: the addresses they had on
+the old server are kept in `legacy_pdf` and `legacy_images` on each row, so
+whoever copies the files later knows where they came from. 600 client files
+and 4106 survey files are waiting there.
 
 Photographs and signed forms are **not** fetched: they are files on the old
 server, and copying them is a separate job with its own permissions. The

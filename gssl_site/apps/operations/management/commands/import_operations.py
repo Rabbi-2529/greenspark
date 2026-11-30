@@ -50,6 +50,7 @@ import os
 import urllib.error
 import urllib.request
 from collections import defaultdict
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -61,12 +62,17 @@ from apps.operations.models import (
     Client, Division, District, Product, Region, Sale, Survey, Upazila,
 )
 
+# Which models keep what they do not recognise, rather than letting it go.
+KEPT_IN_EXTRA = {"Client": Client, "Survey": Survey}
+
 # file name -> (model, {field in the data: field here}, {field: the model it points at})
 PLAN = [
     ("divisions.json", Division, {"name": "name"}, {}),
     ("districts.json", District, {"name": "name"}, {"division": Division}),
-    ("upazilas.json", Upazila, {"name": "name"}, {"district": District}),
-    ("regions.json", Region, {"name": "name"},
+    ("upazilas.json", Upazila, {"name": "name"},
+     {"district": District, "division": Division}),
+    ("regions.json", Region, {"name": "name", "latitude": "latitude",
+                              "longitude": "longitude"},
      {"division": Division, "district": District, "upazila": Upazila}),
     ("clients.json", Client, "same", {"region": Region}),
     ("products.json", Product, {"title": "title", "quantity": "quantity",
@@ -93,9 +99,24 @@ TIMEOUT = 60
 
 # Keys that are bookkeeping in the old system and mean nothing here.
 IGNORED = {"id", "created_at", "updated_at", "created", "modified", "url"}
-# Keys whose value is a file on the old server.
+# Keys whose value is a file on the old server. The file stays there; the
+# address comes across, so that whoever copies them later knows where from.
 FILE_KEYS = {"pdf_file", "images", "image", "image1", "image2", "image3",
-             "image4", "image5", "photo", "photos"}
+             "image4", "image5", "photo", "photos", "profile_picture"}
+DOCUMENT_KEYS = {"pdf_file"}
+
+# The old panel writes dates four ways: ISO from the API, and whatever the
+# field teams typed on a tablet -- 19.08.2024, 15.08.24, 19/08/2024. All
+# 1383 surveys use one of the last three, so a parser that only reads ISO
+# empties the column.
+# Day first, because that is how the field teams wrote them; month first
+# only as a fallback, which catches the one row typed as 6/26/24 without
+# turning 6/7/24 into the wrong day.
+DATE_FORMATS = ("%Y-%m-%d", "%d.%m.%Y", "%d.%m.%y", "%d/%m/%Y", "%d/%m/%y",
+                "%d-%m-%Y", "%d %b %Y", "%d %B %Y", "%m/%d/%Y", "%m/%d/%y")
+
+# Bangladesh, generously. A point outside this is a typo, not a location.
+BOUNDS = {"lat": (20.0, 27.0), "lon": (88.0, 93.0)}
 
 
 class Command(BaseCommand):
@@ -133,6 +154,7 @@ class Command(BaseCommand):
             self.fetch(options["api"], options["username"], folder)
         self.unknown: dict[str, set[str]] = defaultdict(set)
         self.files: dict[str, int] = defaultdict(int)
+        self.refused: dict[str, list[str]] = defaultdict(list)
         found_any = False
 
         with transaction.atomic():
@@ -290,15 +312,25 @@ class Command(BaseCommand):
             mapping = {name: name for name in fields}
         created = updated = 0
 
+        has_extra = "extra" in fields
+        has_legacy_files = "legacy_pdf" in fields
+
         for row in rows:
             legacy_id = row.get("id")
             values = {}
+            documents, pictures = "", []
             for key, value in row.items():
                 if key in IGNORED:
                     continue
                 if key in FILE_KEYS:
                     if value:
                         self.files[model.__name__] += 1
+                        if key in DOCUMENT_KEYS:
+                            documents = self.as_text(value)[:300]
+                        elif isinstance(value, list):
+                            pictures += [self.as_text(item) for item in value]
+                        else:
+                            pictures.append(self.as_text(value))
                     continue
                 if key in links:
                     values[f"{key}_id"] = self.linked(links[key], value)
@@ -307,10 +339,17 @@ class Command(BaseCommand):
                 if target is None or target not in fields:
                     self.unknown[model.__name__].add(key)
                     continue
-                values[target] = self.clean(fields[target], value)
+                cleaned = self.clean(fields[target], value)
+                if cleaned is None and not fields[target].null:
+                    # Two products come across with no quantity at all. The
+                    # column does not take a null and the field has a
+                    # default, so let the default stand rather than refuse
+                    # the row.
+                    continue
+                values[target] = cleaned
 
-            # A survey's extra answers are kept rather than reported and lost.
-            if model is Survey:
+            # Anything with no column of its own is kept rather than lost.
+            if has_extra:
                 keep = {
                     key: value for key, value in row.items()
                     if key not in IGNORED and key not in FILE_KEYS
@@ -318,10 +357,20 @@ class Command(BaseCommand):
                 }
                 if keep:
                     values["extra"] = keep
+            if has_legacy_files:
+                if documents:
+                    values["legacy_pdf"] = documents
+                if pictures:
+                    values["legacy_images"] = [p for p in pictures if p]
 
-            obj, was_created = model.objects.update_or_create(
-                legacy_id=legacy_id, defaults=values,
-            )
+            try:
+                with transaction.atomic():
+                    obj, was_created = model.objects.update_or_create(
+                        legacy_id=legacy_id, defaults=values,
+                    )
+            except Exception as exc:  # noqa: BLE001 - one row must not stop 1383
+                self.refused[model.__name__].append(f"{legacy_id}: {exc}"[:160])
+                continue
             created += was_created
             updated += not was_created
         return created, updated
@@ -337,6 +386,46 @@ class Command(BaseCommand):
             self.unknown[model.__name__].add(f"missing {model.__name__} {value}")
         return row
 
+    @staticmethod
+    def as_date(value):
+        """A date, however the old system wrote it, or None."""
+        text = str(value).strip()
+        if not text:
+            return None
+        parsed = parse_date(text[:10])
+        if parsed:
+            return parsed
+        for fmt in DATE_FORMATS:
+            try:
+                return datetime.strptime(text[:len(text)], fmt).date()
+            except ValueError:
+                continue
+        return None
+
+    @staticmethod
+    def as_text(value) -> str:
+        """
+        The words out of whatever the API answered with.
+
+        Half the columns on a client come back as a whole object -- the
+        upazila, the union, the village, the field officer -- and `str(dict)`
+        in a name column is not a name.
+        """
+        if isinstance(value, dict):
+            # A person first: a field officer's object carries both a login
+            # and a name, and "fo1" in a column headed Field officer helps
+            # nobody. Then whatever a place calls itself.
+            person = f"{value.get('first_name', '')} {value.get('last_name', '')}".strip()
+            if person:
+                return person
+            for key in ("name", "title", "username", "label"):
+                if value.get(key):
+                    return str(value[key])
+            return str(value.get("id", ""))
+        if isinstance(value, (list, tuple)):
+            return ", ".join(Command.as_text(item) for item in value)
+        return str(value)
+
     def clean(self, field, value):
         """Turn what JSON gives into what the column takes."""
         if value in (None, ""):
@@ -345,7 +434,11 @@ class Command(BaseCommand):
         if isinstance(field, models.DateField) and not isinstance(
             field, models.DateTimeField
         ):
-            return parse_date(str(value)[:10])
+            return self.as_date(value)
+        if isinstance(field, models.BooleanField):
+            return str(value).strip().lower() in {"1", "true", "yes", "y", "t"}
+        if isinstance(field, models.JSONField):
+            return value
         if isinstance(field, models.DecimalField):
             try:
                 return Decimal(str(value))
@@ -356,13 +449,22 @@ class Command(BaseCommand):
                 return int(value)
             except (TypeError, ValueError):
                 return None
-        if isinstance(field, models.JSONField):
-            return value
-        return str(value)
+        return self.as_text(value)
 
     # --- saying what happened ---
 
     def report(self):
+        if self.refused:
+            self.stdout.write("")
+            self.stdout.write(self.style.ERROR(
+                "These rows would not go in. Everything else did; each line is "
+                "the id it had in the old system and what the database said:"
+            ))
+            for name, rows in sorted(self.refused.items()):
+                self.stdout.write(f"  {name}: {len(rows)} refused")
+                for line in rows[:10]:
+                    self.stdout.write(f"    {line}")
+
         if self.files:
             self.stdout.write("")
             self.stdout.write(self.style.WARNING(
@@ -375,13 +477,56 @@ class Command(BaseCommand):
         if self.unknown:
             self.stdout.write("")
             self.stdout.write(self.style.WARNING(
-                "These were in the data and have no column here. Nothing was "
-                "guessed; a survey's are kept in its “extra”, the rest are not "
-                "stored at all:"
+                "These were in the data and have no column of their own. "
+                "Nothing was guessed at:"
             ))
             for name, keys in sorted(self.unknown.items()):
-                self.stdout.write(f"  {name}: {', '.join(sorted(keys))}")
+                model = KEPT_IN_EXTRA.get(name)
+                where = "kept in “extra”" if model else "not stored"
+                self.stdout.write(f"  {name}: {', '.join(sorted(keys))} — {where}")
+
+        self.doubtful()
 
         if self.dry_run:
             self.stdout.write("")
             self.stdout.write(self.style.SUCCESS("Dry run: nothing was written."))
+
+    def doubtful(self) -> None:
+        """
+        What came across that cannot be right.
+
+        Not corrected -- it is Green Spark's data and theirs to fix -- but
+        said out loud, because a survey dated 2035 is invisible until
+        somebody sorts by date and wonders.
+        """
+        from django.utils import timezone
+
+        lines: list[str] = []
+        today = timezone.localdate()
+
+        future = Survey.objects.filter(survey_date__gt=today).count()
+        if future:
+            lines.append(f"{future} survey(s) dated in the future")
+        undated = Survey.objects.filter(survey_date=None).count()
+        if undated:
+            lines.append(f"{undated} survey(s) with no readable date")
+        off_map = Survey.objects.exclude(longitude=None).exclude(
+            longitude__range=BOUNDS["lon"],
+        ).count() + Survey.objects.exclude(latitude=None).exclude(
+            latitude__range=BOUNDS["lat"],
+        ).count()
+        if off_map:
+            lines.append(f"{off_map} survey(s) with a location outside Bangladesh")
+        negative = Client.objects.filter(no_of_children__lt=0).count()
+        if negative:
+            lines.append(f"{negative} client(s) with a negative number of children")
+
+        if not lines:
+            return
+        self.stdout.write("")
+        self.stdout.write(self.style.WARNING(
+            "Worth a look. These came across exactly as the old system holds "
+            "them, and they cannot be right:"
+        ))
+        for line in lines:
+            self.stdout.write(f"  {line}")

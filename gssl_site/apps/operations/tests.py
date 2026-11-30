@@ -154,7 +154,7 @@ class ImportTests(TestCase):
     def test_a_field_with_no_column_here_is_reported_not_dropped_quietly(self):
         output = self.run_import()
         self.assertIn("loyalty_points", output)
-        self.assertIn("no column here", output)
+        self.assertIn("no column of their own", output)
 
     def test_a_surveys_extra_answers_are_kept(self):
         """Its questionnaire asks more than its own list shows, and the answers
@@ -419,3 +419,116 @@ class PrivacyOfTheImportTests(TestCase):
         )
         self.assertIn("gssl_site/private/", rules)
         self.assertIn("gssl_site/media/", rules)
+
+
+class RealRecordTests(TestCase):
+    """
+    What the first real import taught the importer.
+
+    Every case here is a row the old panel actually holds, found by running
+    it against 200 clients and 1383 surveys. They are the difference between
+    "the command works" and "the records are here".
+    """
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="gssl-real-"))
+
+    def load(self, name, rows):
+        write(self.folder, name, rows)
+        out = StringIO()
+        call_command("import_operations", str(self.folder), stdout=out)
+        return out.getvalue()
+
+    def test_a_date_typed_on_a_tablet_is_read(self):
+        """All 1383 surveys are dd.mm.yyyy or dd.mm.yy, not ISO."""
+        self.load("surveys.json", [
+            {"id": 1, "name": "A", "survey_date": "19.08.2024"},
+            {"id": 2, "name": "B", "survey_date": "15.08.24"},
+            {"id": 3, "name": "C", "survey_date": "2024-08-19"},
+        ])
+        self.assertEqual(
+            [s.survey_date for s in Survey.objects.order_by("legacy_id")],
+            [date(2024, 8, 19), date(2024, 8, 15), date(2024, 8, 19)],
+        )
+
+    def test_a_date_written_the_american_way_round_is_still_read(self):
+        """One row of 1383 says 6/26/24. Day-first is tried first, so this
+        only catches the ones day-first cannot be."""
+        self.load("surveys.json", [{"id": 1, "name": "A", "survey_date": "6/26/24"}])
+        self.assertEqual(Survey.objects.get().survey_date, date(2024, 6, 26))
+
+    def test_something_that_is_not_a_date_leaves_the_column_empty(self):
+        output = self.load("surveys.json", [
+            {"id": 1, "name": "A", "survey_date": "Surver Data of Sample"},
+        ])
+        self.assertIsNone(Survey.objects.get().survey_date)
+        self.assertIn("no readable date", output)
+
+    def test_an_answer_that_is_a_range_is_kept_as_written(self):
+        """meals_cooked_per_day is "2-3" in 1113 of them."""
+        self.load("surveys.json", [
+            {"id": 1, "name": "A", "meals_cooked_per_day": "2-3"},
+        ])
+        self.assertEqual(Survey.objects.get().meals_cooked_per_day, "2-3")
+
+    def test_a_whole_object_in_a_name_column_becomes_the_name(self):
+        """A client's upazila, union and village come back as objects."""
+        self.load("clients.json", [{
+            "id": 1, "name": "A household",
+            "upazila": {"id": 3, "name": "Shibalaya", "district": 1},
+            "union": {"id": 2, "name": "Aruya"},
+            "village": {"id": 7, "name": "Nathpara"},
+            "field_user": {"id": 4, "first_name": "Field", "last_name": "Officer",
+                           "username": "fo1"},
+        }])
+        client = HouseholdClient.objects.get()
+        self.assertEqual(client.upazila, "Shibalaya")
+        self.assertEqual(client.union, "Aruya")
+        self.assertEqual(client.village, "Nathpara")
+        self.assertEqual(client.field_user, "Field Officer")
+
+    def test_a_missing_number_falls_back_to_the_column_default(self):
+        """Both products come across with no quantity at all."""
+        output = self.load("products.json", [
+            {"id": 10, "title": "Single Burner Stove", "quantity": None},
+        ])
+        self.assertEqual(Product.objects.get().quantity, 0)
+        self.assertNotIn("refused", output)
+
+    def test_a_row_the_database_refuses_does_not_stop_the_others(self):
+        """
+        A negative count is what stopped the first real run: one client of
+        two hundred, and the other 199 were lost with it.
+        """
+        output = self.load("surveys.json", [
+            {"id": 1, "name": "A"},
+            {"id": 2, "name": "B", "total_family_members": -5},
+            {"id": 3, "name": "C"},
+        ])
+        self.assertEqual(Survey.objects.count(), 2)
+        self.assertIn("would not go in", output)
+        self.assertIn("2:", output)
+
+    def test_a_file_on_the_old_server_keeps_its_address(self):
+        self.load("surveys.json", [{
+            "id": 1, "name": "A", "pdf_file": "/media/surveys/44.pdf",
+            "image1": "/media/surveys/44-1.jpg", "image2": None,
+        }])
+        survey = Survey.objects.get()
+        self.assertEqual(survey.legacy_pdf, "/media/surveys/44.pdf")
+        self.assertEqual(survey.legacy_images, ["/media/surveys/44-1.jpg"])
+        # And the field for a file held here is still empty, because it is.
+        self.assertFalse(survey.pdf_file)
+
+    def test_what_cannot_be_right_is_said_out_loud(self):
+        self.load("clients.json", [{"id": 1, "name": "A", "no_of_children": -1}])
+        output = self.load("surveys.json", [
+            {"id": 1, "name": "A", "survey_date": "19.09.2035"},
+            {"id": 2, "name": "B", "longitude": 8999476.0, "latitude": 23.8},
+        ])
+        self.assertIn("dated in the future", output)
+        self.assertIn("outside Bangladesh", output)
+        self.assertIn("negative number of children", output)
+        # Reported, not corrected: it is Green Spark's data.
+        self.assertEqual(HouseholdClient.objects.get().no_of_children, -1)
+        self.assertEqual(Survey.objects.get(legacy_id=1).survey_date, date(2035, 9, 19))

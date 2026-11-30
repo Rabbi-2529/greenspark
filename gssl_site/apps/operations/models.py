@@ -96,6 +96,12 @@ class Upazila(LegacyModel):
     district = models.ForeignKey(
         District, on_delete=models.PROTECT, related_name="upazilas",
     )
+    # The old system keeps the division on the upazila as well as on the
+    # district. Implied, but it is in the data, so it is not thrown away.
+    division = models.ForeignKey(
+        Division, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="upazilas",
+    )
 
     class Meta:
         ordering = ["district__name", "name"]
@@ -122,6 +128,8 @@ class Region(LegacyModel):
     upazila = models.ForeignKey(
         Upazila, null=True, blank=True, on_delete=models.PROTECT, related_name="regions",
     )
+    latitude = models.DecimalField(max_digits=14, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=14, decimal_places=6, null=True, blank=True)
 
     class Meta:
         ordering = ["name"]
@@ -175,12 +183,22 @@ class Client(LegacyModel):
     village = models.CharField(max_length=120, blank=True)
     union = models.CharField(max_length=120, blank=True)
     upazila = models.CharField(max_length=120, blank=True)
+    word_no = models.CharField("ward", max_length=10, blank=True)
     region = models.ForeignKey(
         Region, null=True, blank=True, on_delete=models.PROTECT, related_name="clients",
     )
 
-    no_of_adult_household = models.PositiveIntegerField("adults", null=True, blank=True)
-    no_of_children = models.PositiveIntegerField("children", null=True, blank=True)
+    no_of_adult_household = models.IntegerField("adults", null=True, blank=True)
+    # Not Positive: one of the two hundred records says -1 children. It is a
+    # mistake somebody made in the old panel, and refusing it here would have
+    # meant importing 199 households and losing the two hundredth. It comes
+    # across as it is, where it can be seen and corrected.
+    no_of_children = models.IntegerField("children", null=True, blank=True)
+    total_family_members = models.IntegerField(null=True, blank=True)
+    age_group_count_0_14 = models.IntegerField("under 15", null=True, blank=True)
+    age_group_count_15_59 = models.IntegerField("15 to 59", null=True, blank=True)
+    age_group_count_60_plus = models.IntegerField("60 and over", null=True, blank=True)
+    family_member_age_group = models.CharField(max_length=120, blank=True)
     home_location_latitude = models.DecimalField(
         "latitude", max_digits=10, decimal_places=6, null=True, blank=True,
     )
@@ -208,7 +226,27 @@ class Client(LegacyModel):
     status = models.CharField(
         max_length=20, choices=RECORD_STATUSES, default="created", db_index=True,
     )
+    is_active = models.BooleanField(default=True)
+    device_id = models.CharField(
+        max_length=40, blank=True,
+        help_text="The tablet or phone the registration was taken on.",
+    )
+    form_no = models.CharField("form number", max_length=20, blank=True)
     notes = models.TextField("internal notes", blank=True)
+
+    # What the old system holds that this one has no column for. Nothing is
+    # dropped on the way in; see the importer.
+    legacy_pdf = models.CharField(
+        "signed form, on the old server", max_length=300, blank=True,
+        help_text="The address the file had there. The file itself is still on "
+                  "that server: copying them over is its own job.",
+    )
+    legacy_images = models.JSONField(
+        "photographs, on the old server", default=list, blank=True,
+    )
+    extra = models.JSONField(
+        "anything else the old panel held", default=dict, blank=True,
+    )
 
     class Meta:
         ordering = ["-created_at", "-pk"]
@@ -319,8 +357,11 @@ class Survey(LegacyModel):
     survey_date = models.DateField("surveyed on", null=True, blank=True)
     surveyor_name = models.CharField("surveyor", max_length=160, blank=True)
 
-    latitude = models.DecimalField(max_digits=10, decimal_places=6, null=True, blank=True)
-    longitude = models.DecimalField(max_digits=10, decimal_places=6, null=True, blank=True)
+    # Fourteen digits, not ten: one survey of the 1383 records a longitude of
+    # 8999476, which is 89.99476 with the point lost. Refusing it would have
+    # stopped the import; holding it lets somebody find and fix it.
+    latitude = models.DecimalField(max_digits=14, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=14, decimal_places=6, null=True, blank=True)
 
     total_family_members = models.PositiveIntegerField(null=True, blank=True)
     total_female_members = models.PositiveIntegerField(null=True, blank=True)
@@ -343,9 +384,14 @@ class Survey(LegacyModel):
     purchase_frequency = models.CharField(max_length=120, blank=True)
     estimated_monthly_spending = models.CharField(max_length=120, blank=True)
     main_source_of_income = models.CharField(max_length=200, blank=True)
-    meals_cooked_per_day = models.PositiveIntegerField(null=True, blank=True)
+    # Text, not a number: the answers are "2-3", "3-4", "1-2". Storing it as
+    # a number would have emptied this column for all 1383 of them.
+    meals_cooked_per_day = models.CharField(max_length=20, blank=True, default="")
     other_stove_usage = models.CharField(max_length=250, blank=True)
     ash_disposal_method = models.CharField(max_length=250, blank=True)
+
+    form_no = models.IntegerField("form number", null=True, blank=True)
+    serial_no = models.IntegerField("serial number", null=True, blank=True)
 
     client = models.ForeignKey(
         Client, null=True, blank=True, on_delete=models.SET_NULL, related_name="surveys",
@@ -361,6 +407,14 @@ class Survey(LegacyModel):
     # over by the console. See apps/website/storage.py.
     pdf_file = models.FileField(
         "signed form", upload_to="surveys/%Y/%m", blank=True, storage=private_storage,
+    )
+    legacy_pdf = models.CharField(
+        "signed form, on the old server", max_length=300, blank=True,
+        help_text="The address the file had there. The file itself is still on "
+                  "that server: copying them over is its own job.",
+    )
+    legacy_images = models.JSONField(
+        "photographs, on the old server", default=list, blank=True,
     )
     extra = models.JSONField(
         "answers with no column of their own", default=dict, blank=True,
