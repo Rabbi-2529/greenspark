@@ -892,15 +892,43 @@ report Gold Standard asks for (an anonymised summary of what came in and how
 it was answered) is a document Green Spark writes, not a page this site
 renders. The CSV is what it is built from.
 
-### Phase 9 — Editorial safety
+### Phase 9 — Editorial safety — **begun**
 
-- Draft and preview: an unpublished object is viewable on the real page through
-  a signed preview URL, so copy can be checked in place before going live.
-- Scheduled publishing for posts and events.
-- `Revision` history with a diff view and one-click restore; `AuditEntry` log.
-- Soft delete with a trash that can be emptied deliberately.
-- Role permissions enforced per module (Editor drafts, Publisher publishes).
-- Unsaved-changes guard and themed server-side validation messages.
+Four of its six parts are built. What a console needs before it is safe for
+people who are not developers to use on a live site with no staging:
+
+**A way back from any save.** Every save from the console writes a revision:
+the record as Django serialises it, with who saved it and when. The form
+screen lists the last ten under "Earlier versions" with a button on each.
+Restoring one keeps what is there now first, so a restore can itself be
+undone — which is what makes it safe to press. Twenty are kept per record.
+
+It restores **the record's own fields, not the rows listed under it**. An
+album's revision is its title, slug and cover, not its photographs, which are
+records in their own right with their own history. The screen says so above
+the buttons rather than leaving it to be discovered.
+
+**A trash.** A delete used to be final. The copy taken on the way out is kept
+now, and `Trash` in the menu is the way back: a publisher can put a record
+back, an administrator can empty it, and emptying is POST-only and logged,
+because it is the one place in the console where something stops being
+recoverable. Putting a record back does **not** bring back what cascaded with
+it, which the screen says as plainly as it says the rest.
+
+**The read-only view, which Phase 5 left as a rough edge.** An editor
+clicking a row in a list they may see but not change used to get a 403 —
+true since Phase 1 for the impact figures, the settings records and the
+privacy policy — and a refusal reads as a fault in the console rather than a
+rule. It is the read-only record now. The guarantee that matters is untouched
+and three tests hold it: there is no form anywhere that can rewrite an
+enquiry or a piece of feedback. What staff write about one is a separate form
+over separate fields.
+
+**Still to do in this phase**: draft and preview (an unpublished record
+viewable on its real page through a signed URL), scheduled publishing for
+posts and events, and the field-marking fix the Phase 6 notes describe — a
+field gets the rich-text editor because its page renders markup, not because
+it validates as markup.
 
 ### Phase 10 — Cut over and harden
 
@@ -1020,7 +1048,7 @@ says so.
 | 6 | Events and Gallery | Medium — **built**, bar the event detail pages |
 | 7 | News & Insights | Small — **built**, section still offline |
 | 8 | Enquiries and feedback | Medium — **built** |
-| 9 | Drafts, revisions, roles | Medium |
+| 9 | Drafts, revisions, roles | Medium — **begun**: revisions, trash, read-only view |
 | 10 | Cut over, harden, document | Small |
 
 Phases 0 and 1 are the investment; everything after them is the same pattern

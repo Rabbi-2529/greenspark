@@ -102,7 +102,7 @@ added one.
 
 Run all four from `gssl_site/` with the venv's python. They are the contract:
 
-    python manage.py test                       # 538 tests
+    python manage.py test                       # 562 tests
     python manage.py snapshot_pages --check     # 26 pages, byte for byte
     python tools/check_static_refs.py           # 263 static references
     python manage.py makemigrations --check --dry-run
@@ -182,7 +182,8 @@ against the plan.
 | 6 Events and Gallery | **done**, bar the two event detail pages — see below |
 | 7 News & Insights | **done**. The section is still offline: no real post exists |
 | 8 Enquiries and feedback | **done**. The feedback page is still offline |
-| 9–10 | not started — **Phase 9 (editorial safety) is where to pick up** |
+| 9 Editorial safety | **begun**: revisions and restore, a trash, the read-only view. Draft/preview and scheduling are left |
+| 10 Cut over and harden | not started |
 
 ### Phase 4, precisely where it stops
 
@@ -489,6 +490,31 @@ The models use the old panel's own field names on purpose. Clients, surveys
 and sales are above an editor's rank; nothing there deletes below an
 administrator; a signed survey form is stored like a grievance attachment,
 off the public web. The old panel's four field roles are not built.
+
+### Phase 9, as far as it goes
+
+Begun, not finished. Built:
+
+- **A revision on every save**, listed on the form screen as "Earlier
+  versions" with a button to put one back. A restore keeps what it replaces,
+  so it can be undone. Twenty per record. It puts back the record's own
+  fields, **not** its child rows.
+- **A trash.** Deleting keeps the copy; `Trash` in the menu puts it back. A
+  publisher restores, an administrator empties, emptying is POST-only and
+  logged. What cascaded with a record does not come back with it.
+- **The read-only view** an editor gets instead of the 403 this file has
+  listed as a rough edge since Phase 5.
+- **Calendars on date fields**, and clocks on time fields, instead of a text
+  box and a format to guess at.
+- **The form screen rebuilt** in the shape of the panel Green Spark had: a
+  centred section heading on a rule, two columns, small green labels, one
+  wide Save at the foot — plus a bar at the top that follows you down a
+  thirty-field form, and "Add another" on an inline, which Django's own
+  empty_form makes a six-line job and which the console had gone without.
+
+Not built, and what is left of the phase: draft and preview through a signed
+URL, scheduled publishing, and the rich-text marking fix described under
+Phase 6 in `CMS-PLAN.md`.
 
 ## Conventions worth knowing before you touch anything
 
