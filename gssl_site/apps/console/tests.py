@@ -956,7 +956,12 @@ class VendoredLibraryTests(TestCase):
         "jquery-3.7.1.min.js",
         "datatables-2.3.7.min.js", "datatables-2.3.7.min.css",
         "select2-4.0.13.min.js", "select2-4.0.13.min.css",
-        "ckeditor5-44.3.0.umd.js", "ckeditor5-44.3.0.css",
+        # The npm distribution, not the CDN one. 44.3.0 was the CDN build,
+        # and v44 onwards refuses the GPL licence key on that channel: the
+        # editor came up read-only, which is worse than the plain textarea
+        # it replaces. See the comment in enhance.js.
+        "ckeditor5-47.6.1.umd.js", "ckeditor5-47.6.1.css",
+        "flatpickr-4.6.13.min.js", "flatpickr-4.6.13.min.css",
     )
 
     def test_every_library_is_present(self):
@@ -992,7 +997,7 @@ class VendoredLibraryTests(TestCase):
         from JavaScript cannot run under `style-src 'self'`, and weakening that
         for the console was not on the table.
         """
-        css = self.VENDOR / "ckeditor5-44.3.0.css"
+        css = self.VENDOR / "ckeditor5-47.6.1.css"
         self.assertTrue(css.exists())
         self.assertGreater(css.stat().st_size, 100_000)
 
@@ -1472,25 +1477,55 @@ class DateFieldTests(TestCase):
     def setUp(self):
         self.client.force_login(make_user("dates", rank=roles.ADMINISTRATOR))
 
-    def test_a_date_field_is_a_date_input_with_the_value_it_holds(self):
+    def test_a_date_field_is_marked_for_the_calendar_and_says_its_format(self):
+        """
+        A text box, marked for the picker, with the format in the placeholder.
+
+        Not the browser's own input: Green Spark asked for the calendar their
+        panel shows. A text box is what flatpickr attaches to, and what still
+        takes a typed date if the script never loads -- which is why the
+        format is on the field rather than only in the calendar.
+        """
         from apps.content.models import Event
 
         event = Event.objects.first()
         body = self.client.get(
             reverse("console:edit", args=["events", event.pk])
         ).content.decode()
-        self.assertIn('type="date" name="starts_on"', body)
+        self.assertIn('name="starts_on"', body)
+        self.assertIn('data-cns-pick="date"', body)
+        self.assertIn('placeholder="yyyy-mm-dd"', body)
+        self.assertNotIn('type="date"', body)
         self.assertIn(f'value="{event.starts_on:%Y-%m-%d}"', body)
 
-    def test_a_time_field_is_a_time_input(self):
+    def test_a_time_field_is_marked_for_the_clock(self):
         from apps.content.models import Event
 
         event = Event.objects.exclude(start_time=None).first()
         body = self.client.get(
             reverse("console:edit", args=["events", event.pk])
         ).content.decode()
-        self.assertIn('type="time" name="start_time"', body)
+        self.assertIn('name="start_time"', body)
+        self.assertIn('data-cns-pick="time"', body)
         self.assertIn(f'value="{event.start_time:%H:%M}"', body)
+
+    def test_the_calendar_is_only_fetched_by_a_form_that_has_a_date(self):
+        from apps.content.models import Event
+
+        event = Event.objects.first()
+        with_date = self.client.get(
+            reverse("console:edit", args=["events", event.pk])
+        ).content.decode()
+        self.assertIn("flatpickr", with_date)
+
+        album = Album.objects.create(
+            title="No dates here", slug="no-dates-here",
+            cover_photo="ics-phase-2", sort_order=90,
+        )
+        without = self.client.get(
+            reverse("console:edit", args=["albums", album.pk])
+        ).content.decode()
+        self.assertNotIn("flatpickr", without)
 
     def test_what_the_calendar_posts_is_what_the_field_accepts(self):
         """The input writes YYYY-MM-DD; the field has to read it back."""

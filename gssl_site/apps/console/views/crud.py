@@ -27,6 +27,8 @@ from django.utils.http import urlencode
 from django.views import View
 from django.views.generic import ListView
 
+from apps.website import preview
+
 from .. import audit, revisions
 from ..forms import ConsoleModelForm
 from ..mixins import ConsoleAccessMixin
@@ -404,12 +406,59 @@ class ModuleEditView(ModuleMixin, View):
             revisions=(
                 [] if instance is None else list(revisions.history(instance)[:10])
             ),
+            wants_calendar=wants("has_dates", form, blocks),
+            wants_editor=wants("has_richtext", form, blocks),
+            public=public_link(instance, self.module),
         )
         return render(self.request, self.template_name, context, status=status)
 
     def breadcrumbs(self):
         label = f"New {self.module.label.lower()}" if self.is_create else "Edit"
         return [(self.module.label_plural, self.module.url()), (label, "")]
+
+
+def public_link(obj, module) -> dict | None:
+    """
+    Where to go and look at this record, and what to call the button.
+
+    A record with a page of its own gets one. If it is on the site, the
+    button opens that page. If it is not -- a draft, or one cleared for next
+    Tuesday -- the button opens the same page through a signed preview link,
+    which is the only way to see an unpublished record without publishing it
+    to find out. ``is_live`` is what decides, so an article scheduled for
+    Tuesday is correctly treated as not there yet.
+    """
+    if obj is None or obj.pk is None or not hasattr(obj, "get_absolute_url"):
+        return None
+    live = getattr(obj, "is_live", None)
+    if live is None:
+        live = not module.publish_field or bool(
+            getattr(obj, module.publish_field, True)
+        )
+    if live:
+        return {"label": "View page", "url": obj.get_absolute_url(), "draft": False}
+    return {"label": "Preview", "url": preview.url_for(obj), "draft": True}
+
+
+def wants(attribute: str, form, blocks) -> bool:
+    """
+    Whether this screen needs a vendored script fetched for ``attribute``.
+
+    The record's own fields count, and so do its rows': a photograph's "taken
+    on" is as much a date as an event's start, and an FAQ answer edited under
+    its topic needs the same editor it gets on its own screen. The blank row
+    an inline clones from counts too, because a row added after the page
+    loaded needs whatever a row that was already there needs.
+
+    Asking only the parent form is how six FAQ answers came to be marked for
+    the rich-text editor on a screen that never fetched it.
+    """
+    if getattr(form, attribute, False):
+        return True
+    return any(
+        getattr(block["formset"].empty_form, attribute, False)
+        for block in blocks
+    )
 
 
 class ModuleDetailView(ModuleMixin, View):

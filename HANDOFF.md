@@ -182,8 +182,8 @@ against the plan.
 | 6 Events and Gallery | **done**, bar the two event detail pages — see below |
 | 7 News & Insights | **done**. The section is still offline: no real post exists |
 | 8 Enquiries and feedback | **done**. The feedback page is still offline |
-| 9 Editorial safety | **begun**: revisions and restore, a trash, the read-only view. Draft/preview and scheduling are left |
-| 10 Cut over and harden | not started |
+| 9 Editorial safety | **done**: revisions and restore, a trash, the read-only view, signed preview links, scheduled publishing |
+| 10 Cut over and harden | **done**: no django.contrib.admin, no `'unsafe-inline'`, backups, `seed_content`, the query-count pass |
 
 ### Phase 4, precisely where it stops
 
@@ -334,15 +334,16 @@ fixed, because fixing either changes the HTML:
   all three event cards — the start date, not the publication date. Machine
   metadata contradicting the words.
 
-One trap worth knowing before touching a console form: **a field that runs the
-limited-HTML validator gets the rich-text editor**, because that is how
-`data-richtext` is decided — and CKEditor writes `<p>…</p>`. A template that
-prints such a field as text, as `<p class="lead">{{ about.hero_lead }}</p>`
-does, will show the tags to visitors the first time an editor touches it.
-Several standfirsts wired in Phase 5 carry that mismatch; `Album.lead`
-deliberately does not run the validator, so it does not add to it. The fix is
-Phase 9's: mark a field for the editor because the page renders it as markup,
-not because it validates as markup.
+One trap this used to carry, **fixed in Phase 9**: a field that ran the
+limited-HTML validator got the rich-text editor, and CKEditor writes
+`<p>…</p>`, so a template printing such a field as text — as
+`<p class="lead">{{ about.hero_lead }}</p>` does — would have shown the tags
+to visitors the first time an editor touched it. Several standfirsts wired in
+Phase 5 carried that mismatch. The editor is now decided by the model's
+`MARKUP_FIELDS`, which names the four fields a page actually renders as
+markup, and two tests hold it. The validator still runs on the wider set:
+those fields accept `<strong>` and print it escaped, which is the old
+behaviour and is what their templates expect.
 
 ### The console menu, and uploading a photograph
 
@@ -491,30 +492,65 @@ and sales are above an editor's rank; nothing there deletes below an
 administrator; a signed survey form is stored like a grievance attachment,
 off the public web. The old panel's four field roles are not built.
 
-### Phase 9, as far as it goes
+### Phase 9 and Phase 10
 
-Begun, not finished. Built:
+Both done. The detail is in `CMS-PLAN.md`; what you need before touching the
+code:
 
 - **A revision on every save**, listed on the form screen as "Earlier
   versions" with a button to put one back. A restore keeps what it replaces,
   so it can be undone. Twenty per record. It puts back the record's own
   fields, **not** its child rows.
-- **A trash.** Deleting keeps the copy; `Trash` in the menu puts it back. A
+- **A trash**, at the foot of the Settings menu. Deleting keeps the copy. A
   publisher restores, an administrator empties, emptying is POST-only and
   logged. What cascaded with a record does not come back with it.
-- **The read-only view** an editor gets instead of the 403 this file has
-  listed as a rough edge since Phase 5.
-- **Calendars on date fields**, and clocks on time fields, instead of a text
-  box and a format to guess at.
-- **The form screen rebuilt** in the shape of the panel Green Spark had: a
-  centred section heading on a rule, two columns, small green labels, one
-  wide Save at the foot — plus a bar at the top that follows you down a
-  thirty-field form, and "Add another" on an inline, which Django's own
-  empty_form makes a six-line job and which the console had gone without.
-
-Not built, and what is left of the phase: draft and preview through a signed
-URL, scheduled publishing, and the rich-text marking fix described under
-Phase 6 in `CMS-PLAN.md`.
+- **The read-only view** an editor gets instead of the 403 this file listed as
+  a rough edge from Phase 5 onwards.
+- **Preview** — `apps/website/preview.py`. A signature over a model and a
+  primary key, good for a day, on the record's real page with a bar saying so
+  and `noindex` + `no-store`. Minted by the console's Preview button. It is
+  not a login and writes nothing. Only records with a page of their own: an
+  article and a gallery album.
+- **Scheduled publishing** — `apps/content/publishing.py`. Live is
+  `published AND (publish_at IS NULL OR publish_at <= now)`. **Nothing runs at
+  the appointed hour**; the state is derived in the query and on the record,
+  which are written side by side so they cannot drift. Do not add a cron job
+  that flips the flag: that is two sources of truth and the plan says why.
+- **`MARKUP_FIELDS` on a model** is what puts the rich-text editor on a field,
+  not the limited-HTML validator. Eight fields accept `<strong>` and print it
+  escaped; four are rendered as markup. Two tests hold the ends together.
+- **Calendars and clocks** on date and time fields: flatpickr 4.6.13,
+  vendored, the same build and the same `Y-m-d` as the panel Green Spark had.
+  The inputs stay `type="text"` — which is what flatpickr attaches to, and
+  what still takes a typed date if the script never loads.
+- **Light and dark mode.** Both palettes are read off that panel's own
+  Tailwind config. The mode is a cookie, read by the view and written on
+  `<body>` as `data-cns-theme`, so the right one is in the first byte: the
+  usual head-script trick is an inline script, which the CSP refuses.
+- **`django.contrib.admin` is gone.** There is no `/admin/`, no
+  `ADMIN_URL`, no `DJANGO_ADMIN_URL`. A test walks every model in
+  `apps.content`, `apps.website` and `apps.operations` against the console
+  registry — **add a model and that test fails until it has a screen.**
+- **No policy carries `'unsafe-inline'`** any more, and a test says so.
+- **`manage.py seed_content`** repairs the role groups and the Page rows a
+  restored database can be missing, and prints an inventory. `--check` writes
+  nothing. There is no `--demo`, deliberately; a test asserts the flag's
+  absence with the reason beside it.
+- **`deploy/backup.sh`** covers the database, `MEDIA_ROOT` and
+  `PRIVATE_ROOT`. `RUNBOOK.md` has the cron line and the two steps it does
+  not do.
+- **CKEditor is the npm distribution, 47.6.1, not the CDN build.** From v44
+  the `GPL` licence key is only accepted on the npm channel; the CDN build
+  refuses it and the editor comes up read-only. `enhance.js` destroys a
+  read-only editor and puts the plain textarea back, and a test reads the
+  bundle's UMD preamble to check the global name matches. Both guards exist
+  because the editor silently did not work at all for eight phases.
+- **No page runs the same query twice**, and
+  `apps/website/tests_performance.py` holds that. It is the rule that catches
+  a deferred field or a loop over rows: the header was fetching each
+  project's `stage` one row at a time, 332 queries across the 26 pages, now
+  150 with the rendered bytes identical. **The site map is not cached**, on
+  purpose — that file's second class says why.
 
 ## Conventions worth knowing before you touch anything
 

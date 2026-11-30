@@ -72,7 +72,7 @@ CONTENT_SECURITY_POLICY_REPORT_ONLY = False
 # --- Email ------------------------------------------------------------------
 
 if not ENQUIRY_EMAIL_ENABLED:  # noqa: F405
-    # Enquiries are kept in the admin; nothing tries to reach a mail server.
+    # Enquiries are kept in the console; nothing tries to reach a mail server.
     EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
 
 # --- Static files -----------------------------------------------------------

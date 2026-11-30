@@ -105,7 +105,6 @@ Set these. The first three are refused outright if missing or wrong:
     DJANGO_DB_PATH=/srv/gssl/data/db.sqlite3
     DJANGO_STATIC_ROOT=/srv/gssl/static
     DJANGO_MEDIA_ROOT=/srv/gssl/media
-    DJANGO_ADMIN_URL=admin/
     DJANGO_CONSOLE_URL=office/
     DJANGO_BEHIND_PROXY=1
     DJANGO_SECURE_SSL_REDIRECT=1
@@ -414,11 +413,7 @@ consultation notices first if they have not been rebuilt here.
 enquiry and all the editable content. It is in WAL mode, so copy it with
 sqlite3 rather than `cp`:
 
-    sudo -u gssl sqlite3 /srv/gssl/data/db.sqlite3 ".backup '/srv/gssl/data/backup.sqlite3'"
-
-Put a dated version of that in cron, and copy the result off the droplet.
-
-`/srv/gssl/media/` is the other half, and it is not in the database: every
+`/srv/gssl/media/` is the second half, and it is not in the database: every
 photograph uploaded through the console lives there as a file. A backup of the
 database alone restores a gallery whose every photo 404s.
 
@@ -429,6 +424,26 @@ are handed out one at a time by the console to signed-in staff. Back it up
 with the same care as the database, and keep the backup somewhere no web
 server can reach either.
 
-    sudo tar czf /srv/gssl/data/media-$(date +%F).tar.gz -C /srv/gssl media
+**1. Run the script.** `deploy/backup.sh` does all three: it copies the
+database with sqlite3's own `.backup` and then runs `integrity_check` on the
+copy, tars the uploads and the attachments separately, writes everything
+`0600` into a `0700` directory, and deletes anything older than 30 days
+(`KEEP_DAYS` changes that).
 
-Both of those belong in the same cron job and the same off-droplet copy.
+    sudo -u gssl /srv/gssl/app/gssl_site/deploy/backup.sh
+
+**2. Put it in cron**, as the `gssl` user, nightly:
+
+    sudo -u gssl crontab -e
+    # m  h  dom mon dow  command
+    17   2  *   *   *    /srv/gssl/app/gssl_site/deploy/backup.sh >> /srv/gssl/data/backup.log 2>&1
+
+**3. Copy it off the droplet.** This is the half that matters on the day: a
+backup on the same disk as the thing it backs up is not a backup. Whatever
+you use — `rsync` over ssh to the office, `rclone` to object storage — it
+pulls `/srv/gssl/backups/`, and the destination is somewhere no web server
+can reach, because two of those three archives hold personal data.
+
+**4. Once, prove it restores.** Copy a `db-*.sqlite3` to a laptop, point
+`DJANGO_DB_PATH` at it, run `manage.py migrate --check` and open a page. A
+backup nobody has ever restored is a hope.

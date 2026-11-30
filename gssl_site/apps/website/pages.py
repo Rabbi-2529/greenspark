@@ -104,3 +104,14 @@ PAGES: tuple[Page, ...] = (
 )
 
 PAGES_BY_NAME = {page.name: page for page in PAGES}
+
+# Rows in the Page table that stand for a family of addresses rather than for
+# one. Every project page is /projects/<slug>/ and they share one row, so its
+# status takes all of them down at once and its section switches apply to all
+# of them; the same for album pages and article pages. The routes themselves
+# are in urls.py, with a view that reads the record from the database -- these
+# are not in PAGES because PAGES is "the pages the site has one of".
+#
+# They are listed because something has to be able to tell them from a row
+# left behind by a route that has gone: seed_content does exactly that.
+TEMPLATE_PAGES = ("project_detail", "gallery_album", "news_article")

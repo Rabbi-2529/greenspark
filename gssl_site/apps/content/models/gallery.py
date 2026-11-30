@@ -37,6 +37,7 @@ there is more than one file to offer.
 
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.urls import reverse
 
 from .. import photos
 
@@ -111,6 +112,16 @@ class Album(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+    def get_absolute_url(self) -> str:
+        """
+        This album's own page.
+
+        The templates build their links with {% url %} and go on doing so;
+        this is for the code that has a record and needs its address -- the
+        console's Preview button, and the preview link it signs.
+        """
+        return reverse("website:gallery_album", args=[self.slug])
 
     # --- the photographs ---
 

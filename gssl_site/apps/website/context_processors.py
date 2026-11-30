@@ -22,8 +22,14 @@ def site(request):
         # write a row on a GET, and an unsaved instance carries the same
         # defaults the migration would have given it.
         site_settings = SiteSettings.objects.filter(pk=1).first() or SiteSettings()
+        # only() has to name every field the header prints. It named two and
+        # the menu prints three, so rendering the Projects menu fetched each
+        # project's stage one row at a time: seven extra queries on every
+        # page of the site, which was more than half of them. Found by
+        # counting, in Phase 10; a test holds the count now.
         nav_projects = list(
-            Project.objects.order_by("sort_order", "pk").only("slug", "title")
+            Project.objects.order_by("sort_order", "pk")
+            .only("slug", "title", "stage")
         )
     except DatabaseError:
         site_settings = SiteSettings()

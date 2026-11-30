@@ -30,6 +30,7 @@ from apps.content.models import (
 )
 from apps.content.models.faq import number_questions
 
+from . import preview
 from .forms import EnquiryForm, FeedbackForm
 from .mail import notify_enquiry, notify_feedback
 from .models import ENQUIRY_SUBJECTS, ENQUIRY_TYPES, STAKEHOLDER_TYPES
@@ -442,7 +443,25 @@ class ProjectDetailView(TemplateView):
 
 # --- News & Insights --------------------------------------------------------
 
-class PostDetailView(TemplateView):
+class PreviewableView(TemplateView):
+    """
+    A page that will also show one unpublished record, to whoever has a
+    signed link to it.
+
+    The page itself is unchanged: same template, same context, same markup.
+    What a valid link changes is which record the view is allowed to find,
+    and the three headers that keep a draft out of a search index and out of
+    any cache between here and the reader.
+    """
+
+    previewing = False
+
+    def render_to_response(self, context, **kwargs):
+        response = super().render_to_response(context, **kwargs)
+        return preview.seal(response) if self.previewing else response
+
+
+class PostDetailView(PreviewableView):
     """
     One article, from the database.
 
@@ -455,8 +474,6 @@ class PostDetailView(TemplateView):
 
     def get_context_data(self, **kwargs):
         record = PageRecord.by_name("news_article")
-        if record is not None and not record.is_published:
-            raise Http404("This page is not published.")
         post = (
             Post.objects.live()
             .filter(slug=kwargs.get("slug"))
@@ -464,9 +481,21 @@ class PostDetailView(TemplateView):
             .first()
         )
         if post is None:
+            # Nothing public at this address. A signed preview link is the one
+            # other way in, and it is checked before the section's own status:
+            # News is offline until the first article is published, so a draft
+            # could never be looked at otherwise.
+            post = preview.draft(
+                self.request, Post, slug=kwargs.get("slug"),
+            )
+            self.previewing = post is not None
+        if post is None:
             raise Http404("No such post")
+        if not self.previewing and record is not None and not record.is_published:
+            raise Http404("This page is not published.")
         context = super().get_context_data(**kwargs)
         context["post"] = post
+        context["previewing"] = self.previewing
         context["related"] = post.related()
         # The share buttons build their own links from this, so they follow
         # the site rather than naming the domain it was built on.
@@ -480,7 +509,7 @@ class PostDetailView(TemplateView):
 
 # --- Gallery albums ---------------------------------------------------------
 
-class AlbumDetailView(TemplateView):
+class AlbumDetailView(PreviewableView):
     """
     One page per album, from the database.
 
@@ -494,17 +523,23 @@ class AlbumDetailView(TemplateView):
 
     def get_context_data(self, **kwargs):
         record = PageRecord.by_name("gallery_album")
-        if record is not None and not record.is_published:
-            raise Http404("This page is not published.")
         album = (
             Album.objects.filter(slug=kwargs.get("slug"), published=True)
             .prefetch_related("images")
             .first()
         )
         if album is None:
+            album = preview.draft(
+                self.request, Album, slug=kwargs.get("slug"),
+            )
+            self.previewing = album is not None
+        if album is None:
             raise Http404("No such album")
+        if not self.previewing and record is not None and not record.is_published:
+            raise Http404("This page is not published.")
         context = super().get_context_data(**kwargs)
         context["album"] = album
+        context["previewing"] = self.previewing
         context["images"] = album.visible_images
         context["nav_active"] = "about"
         context["page_name"] = "gallery_album"

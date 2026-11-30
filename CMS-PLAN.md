@@ -766,15 +766,15 @@ written in the template. Every other page was left alone. This is also why
 Phase 5 needed no such change: of all the templates, only `events.html`
 carried entities inside its content.
 
-**Found and left alone**: a field that runs the limited-HTML validator gets the
-rich-text editor in the console — that is how `data-richtext` is decided — and
-CKEditor writes `<p>…</p>`. A template that prints such a field as text, as
-`<p class="lead">{{ about.hero_lead }}</p>` does, would show the tags to
-visitors the first time an editor touches it. Several standfirsts wired in
-Phase 5 carry that mismatch. `Album.lead` deliberately does not run the
-validator, so it does not add to it. The fix belongs with Phase 9: mark a field
-for the editor because the page renders it as markup, not because it validates
-as markup.
+**Found here, and fixed in Phase 9**: a field that ran the limited-HTML
+validator got the rich-text editor in the console, which is how `data-richtext`
+was decided, and CKEditor writes `<p>…</p>`. A template that prints such a
+field as text, as `<p class="lead">{{ about.hero_lead }}</p>` does, would
+have shown the tags to visitors the first time an editor touched it. Several
+standfirsts wired in Phase 5 carried that mismatch. `Album.lead` deliberately does not run the
+validator, so it did not add to it. Phase 9 moved the decision onto the model:
+a field gets the editor because its page renders it as markup -- which the
+model states in MARKUP_FIELDS -- not because it validates as markup.
 
 ### Phase 7 — News & Insights — **built, and the section stays shut**
 
@@ -892,10 +892,10 @@ report Gold Standard asks for (an anonymised summary of what came in and how
 it was answered) is a document Green Spark writes, not a page this site
 renders. The CSV is what it is built from.
 
-### Phase 9 — Editorial safety — **begun**
+### Phase 9 — Editorial safety — **done**
 
-Four of its six parts are built. What a console needs before it is safe for
-people who are not developers to use on a live site with no staging:
+What a console needs before it is safe for people who are not developers to
+use on a live site with no staging.
 
 **A way back from any save.** Every save from the console writes a revision:
 the record as Django serialises it, with who saved it and when. The form
@@ -909,11 +909,12 @@ records in their own right with their own history. The screen says so above
 the buttons rather than leaving it to be discovered.
 
 **A trash.** A delete used to be final. The copy taken on the way out is kept
-now, and `Trash` in the menu is the way back: a publisher can put a record
-back, an administrator can empty it, and emptying is POST-only and logged,
-because it is the one place in the console where something stops being
-recoverable. Putting a record back does **not** bring back what cascaded with
-it, which the screen says as plainly as it says the rest.
+now, and `Trash` — at the foot of the Settings menu, where Green Spark asked
+for it — is the way back: a publisher can put a record back, an administrator
+can empty it, and emptying is POST-only and logged, because it is the one
+place in the console where something stops being recoverable. Putting a
+record back does **not** bring back what cascaded with it, which the screen
+says as plainly as it says the rest.
 
 **The read-only view, which Phase 5 left as a rough edge.** An editor
 clicking a row in a list they may see but not change used to get a 403 —
@@ -924,28 +925,149 @@ and three tests hold it: there is no form anywhere that can rewrite an
 enquiry or a piece of feedback. What staff write about one is a separate form
 over separate fields.
 
-**Still to do in this phase**: draft and preview (an unpublished record
-viewable on its real page through a signed URL), scheduled publishing for
-posts and events, and the field-marking fix the Phase 6 notes describe — a
-field gets the rich-text editor because its page renders markup, not because
-it validates as markup.
+**Draft and preview.** An editor writing the first news article could not see
+it: unpublished means 404, and publishing it to check is publishing it. The
+console now mints a signed link to one unpublished record on its real page —
+`apps/website/preview.py`, a signature over the model and the primary key,
+good for a day — and the Preview button on the edit screen is that link. The
+page it opens is the real page, with a bar across the top saying it is not on
+the website yet, `noindex` and `no-store`. A link to one article does not open
+another: the token has to name the record whose address is being asked for.
+It is not a login, it writes nothing, and it works while the whole News
+section is still offline, which is the case that matters.
 
-### Phase 10 — Cut over and harden
+Two models have a page of their own and so can be previewed: an article and a
+gallery album. A band on a page is not previewable this way, and the reason is
+worth writing down — its "real page" is a page whose other bands are
+published, so showing it would mean suspending the published filter for one
+record inside somebody else's page. That is a request-scoped global, and this
+project does not have one.
 
-- Remove `django.contrib.admin` from `INSTALLED_APPS` and `config/urls.py`;
-  rewrite the one test that asserts enquiries are listed in the Django admin to
-  assert it against the panel instead.
-- Tighten the panel CSP: with every widget self-hosted, drop `'unsafe-inline'`
-  from `style-src` once the vendored bundles are checked for inline style
-  attributes.
-- Backups: `deploy/release.sh` and the backup job must now cover `MEDIA_ROOT`
-  as well as the SQLite file. A content database with no media backup is a
-  broken site.
-- `manage.py seed_content` for a fresh install and for demos.
-- Update `gssl_site/README.md`, `AI-HANDOFF.md` and the go-live checklist.
-- Performance pass: cache the site map and the heavy fragments, and confirm the
-  page weight has not moved.
+**Scheduled publishing** for articles and events. A `publish_at` beside the
+switch: on, from Tuesday at nine. **Nothing runs at the appointed hour** —
+there is no job, no queue and no flag flipped behind anybody's back. "Live" is
+`published AND (publish_at IS NULL OR publish_at <= now)`, worked out in the
+query and on the record, which are written side by side in
+`apps/content/publishing.py` so they cannot drift. The site is right the first
+second after the time passes, and right again if somebody moves the time back.
+A console list shows the three states that follow — off, `Scheduled — 3 Dec,
+09:00`, on — rather than a tick beside a page nobody can open yet.
 
+**The rich-text marking fix** the Phase 6 notes asked for. The editor used to
+appear wherever the limited-HTML validator ran, which is a dozen fields; only
+four are actually rendered as markup by their page. The other eight accept
+`<strong>` and then print it escaped, so an editor pressing bold there would
+have watched the angle brackets come out on the website. Each model now names
+its own rendered fields in `MARKUP_FIELDS`, beside the property that renders
+them, and two tests hold the ends together: a declared field has to run the
+validator, and a model that has a renderer has to have declared one.
+
+**Also in this phase, because Green Spark asked while it was open**: calendars
+on every date field and clocks on every time field — flatpickr, the same build
+and the same `Y-m-d` as the panel they had before, rather than the browser's
+own, which differs in every browser and cannot be styled; the create and edit
+screens rebuilt in that panel's shape (a centred green section rule, two
+columns at 60px, 7px radii, one wide centred Save); "Add another" on an inline
+row; light and dark mode, following the operating system with a switch in the
+bar, both palettes read off that panel's own Tailwind config; and the Overview
+rebuilt as a dashboard — what is waiting, where the programme and the website
+stand, and what changed.
+
+### Phase 10 — Cut over and harden — **done**
+
+**`django.contrib.admin` is gone**, out of `INSTALLED_APPS` and out of
+`config/urls.py`, along with `apps/website/admin.py`, `ADMIN_URL` and
+`DJANGO_ADMIN_URL`. It could only go once every model in the project was
+reachable in the console, and that is now a test rather than a belief: it
+walks `apps.content`, `apps.website` and `apps.operations` against the
+registry and fails naming anything with no screen — which is also what catches
+a new model added with nowhere to edit it. Two more tests keep the door shut:
+nothing answers at `/admin/`, and the app is not installed.
+
+On an existing database the `django_admin_log` table and the `admin`
+migration rows stay behind. They are harmless and nothing reads them; drop
+them if you like.
+
+**No policy anywhere carries `'unsafe-inline'`.** The console never needed it
+— its CSS and JS have been files since Phase 4, and three tests enforce that
+no console template has a `style` attribute, an inline `<script>` or an `on*=`
+handler. The Django admin was the one thing that did, so
+`CONTENT_SECURITY_POLICY_ADMIN` went with it, and a test asserts it is not
+coming back.
+
+**Backups cover all three things, not one.** `deploy/backup.sh`: the database
+through sqlite3's own `.backup` followed by `integrity_check` on the copy,
+because a copy that cannot be read is worse than no copy; `MEDIA_ROOT` and
+`PRIVATE_ROOT` as separate archives, because they are restored in different
+circumstances and handed to different people; everything `0600` inside a
+`0700` directory, since two of the three hold personal data; and 30 days kept,
+because a full disk is the one way a backup script can cause the outage it
+exists for. `RUNBOOK.md` has the cron line, and the two steps the script
+deliberately does not do: get the copies off the droplet, and restore one once
+to prove it works.
+
+**`manage.py seed_content`.** Almost nothing to do, which is the design: every
+word of this site ships in a migration, so `migrate` on an empty file produces
+the whole site. What it adds is the two invariants a *restored* or squashed
+database can be missing — the three role groups, and a Page row per route —
+and the inventory nobody otherwise has. `--check` writes nothing and exits
+non-zero; `--admin NAME` creates the first console account with the password
+typed at a prompt.
+
+**There is no `--demo`, deliberately.** Everything seeded in this project is
+Green Spark's own wording, read off the site they had; the design build's
+invented articles, events and albums were deliberately left out in Phase 2,
+and a flag that writes plausible-looking text one tick away from being
+published would put them back under another name. A test asserts the flag does
+not exist, with that reason next to it.
+
+**The rich-text editor had never worked.** Opening a policy section to check
+the marking fix showed a plain textarea full of visible angle brackets.
+`enhance.js` looked for `window.CKEDITOR5`; the UMD build defines
+`window.CKEDITOR`. The check failed, the function returned, and because "the
+library is not here" is a case that function is *supposed* to tolerate,
+nothing errored — from the day the editor was vendored in Phase 1 until
+somebody opened one of these fields and looked.
+
+Fixing the name then exposed the next layer: the editor appeared and was
+**read-only**. CKEditor 44 onwards accepts the `GPL` licence key only on the
+npm distribution, and what had been vendored was the CDN build, which refuses
+it. Swapped for the npm build (47.6.1), which takes the key, and the editor
+now takes a keystroke. Two things guard it: `enhance.js` destroys an editor
+that comes up read-only and puts the textarea back, because an editor nobody
+can type in is worse than the box it replaced; and a test reads the vendored
+bundle's UMD preamble and asserts the global it defines is the one
+`enhance.js` reaches for.
+
+The same shape of bug, twice over: **a graceful fallback hides a typo
+forever.** The screen looked fine, nothing was logged, and the only way to
+find either was to open the thing and use it.
+
+Marking it also surfaced a third: an FAQ topic's questions carry the
+rich-text field, not the topic itself, and the template asked only the parent
+form whether to fetch the editor — six marked textareas on a screen that
+never loaded it. The screen asks the inline rows too now, the same way it
+does for the calendar.
+
+**The performance pass found a bug, not a need for a cache.** Counting the
+queries for all 26 pages: 332. The Projects menu in the header was fetching
+each project's `stage` one row at a time, because the context processor's
+`only()` named two fields and the menu printed three — seven extra queries on
+every page of the site, more than half of all of them, and invisible, since
+the page was correct and nothing was slow enough to notice. One field in one
+`only()`: **332 queries down to 150, and the rendered bytes identical** — the
+golden harness confirms the page weight has not moved, byte for byte, on all
+26.
+
+So the site map is **not** cached, and `apps/website/tests_performance.py`
+says why next to the test that would have caught the bug: four to eleven
+indexed SQLite reads, in-process, on the same disk as the application. A cache
+in front of that saves microseconds and buys a class of failure where an
+editor saves a change and the website does not move until something expires.
+For a site whose whole point is that staff can edit it and see the result,
+that is the wrong way round. What is held instead is the rule that catches the
+real bug: **no page runs the same query twice.** A second identical query is a
+loop over rows or a deferred field waking up, and both are mistakes.
 ---
 
 ### The programme's own records — Client, Survey, Product, Sales
@@ -1048,8 +1170,8 @@ says so.
 | 6 | Events and Gallery | Medium — **built**, bar the event detail pages |
 | 7 | News & Insights | Small — **built**, section still offline |
 | 8 | Enquiries and feedback | Medium — **built** |
-| 9 | Drafts, revisions, roles | Medium — **begun**: revisions, trash, read-only view |
-| 10 | Cut over, harden, document | Small |
+| 9 | Drafts, revisions, roles | **done** |
+| 10 | Cut over, harden, document | **done** |
 
 Phases 0 and 1 are the investment; everything after them is the same pattern
 repeated, which is why the generic CRUD framework in Phase 1 is worth building

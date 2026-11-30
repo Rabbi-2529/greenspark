@@ -651,7 +651,7 @@ registry.register(Module(
         ("When", ("starts_on", "start_time", "ends_on")),
         ("Feedback window", ("feedback_starts_on", "feedback_ends_on")),
         ("Where", ("location",)),
-        ("On the site", ("published",)),
+        ("On the site", ("published", "publish_at")),
     ),
     columns=(
         Column("starts_on", "Date", kind="date"),
@@ -659,7 +659,7 @@ registry.register(Module(
         Column("kind", "Type", kind="badge"),
         Column("status_label", "Status", kind="badge", sortable=False),
         Column("location", "Where", kind="muted", truncate=36),
-        Column("published", "On the site", kind="bool", align="center"),
+        Column("state", "On the site", kind="badge", sortable=False),
     ),
     search_fields=("title", "kind", "location", "notice_url"),
     filters=(
@@ -797,7 +797,7 @@ registry.register(Module(
     fieldsets=(
         ("The article", ("title", "slug", "category", "excerpt", "author", "published_on")),
         ("Pictures", ("upload", "photo", "photo_widths", "hero_illustration")),
-        ("On the site", ("featured", "published")),
+        ("On the site", ("featured", "published", "publish_at")),
     ),
     columns=(
         Column("published_on", "Date", kind="date"),
@@ -805,7 +805,10 @@ registry.register(Module(
         Column("category", "Category", kind="badge"),
         Column("reading_minutes", "Minutes", kind="number", align="center", sortable=False),
         Column("featured", "Featured", kind="bool", align="center"),
-        Column("published", "On the site", kind="bool", align="center"),
+        # Not the flag: what the flag and the clock together come to. An
+        # article cleared for Tuesday says so instead of showing a tick
+        # beside a page that is not there yet.
+        Column("state", "On the site", kind="badge", sortable=False),
     ),
     search_fields=("title", "slug", "excerpt", "author", "sections__body"),
     filters=(

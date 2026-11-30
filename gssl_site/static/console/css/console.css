@@ -82,6 +82,72 @@
   --gs-radius-lg: 10px;
   --gs-shadow-sm: 0 1px 2px rgba(17, 25, 40, .06);
   --gs-shadow-md: 0 2px 10px rgba(17, 25, 40, .08);
+
+  /* What hover does, in one place: every hover rule below reads these, so
+     the whole panel's response to a pointer can be changed here. */
+  --cns-hover-bg: #F3F4F6;
+  --cns-hover-line: #D1D5DB;
+  --cns-raise: 0 4px 14px rgba(17, 25, 40, .10);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode
+   The same panel's dark palette, again from its tailwind.config: the page is
+   gray.dark #122031, a card is dark.2 #1F2A37, rules are stroke-dark
+   #27303E, muted text is dark.6 #9CA3AF. The green stays: it is the brand,
+   and it reads on both.
+
+   It follows the operating system, and the switch in the bar overrides it
+   for whoever wants the other one. Both are the same twenty values; nothing
+   below this block knows which mode it is in.
+   -------------------------------------------------------------------------- */
+
+@media (prefers-color-scheme: dark) {
+  .cns:not([data-cns-theme="light"]) {
+    --gs-color-bg: #122031;
+    --gs-color-surface: #1F2A37;
+    --gs-color-text: #FFFFFF;
+    --gs-color-text-muted: #9CA3AF;
+    --gs-color-border: #27303E;
+    --gs-color-border-strong: #374151;
+    --gs-ink-900: #FFFFFF;
+    --gs-linen-100: #1F2A37;
+    --gs-linen-200: #27303E;
+    --gs-leaf-100: #16351F;
+    --gs-leaf-700: #2CD673;
+    --gs-danger-100: #3B1A1A;
+    --gs-warning-100: #3A2A10;
+    --gs-success-100: #10311F;
+    --cns-hover-bg: #27303E;
+    --cns-hover-line: #4B5563;
+    --cns-raise: 0 4px 14px rgba(0, 0, 0, .45);
+    --gs-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+    --gs-shadow-md: 0 2px 10px rgba(0, 0, 0, .45);
+    color-scheme: dark;
+  }
+}
+
+.cns[data-cns-theme="dark"] {
+  --gs-color-bg: #122031;
+  --gs-color-surface: #1F2A37;
+  --gs-color-text: #FFFFFF;
+  --gs-color-text-muted: #9CA3AF;
+  --gs-color-border: #27303E;
+  --gs-color-border-strong: #374151;
+  --gs-ink-900: #FFFFFF;
+  --gs-linen-100: #1F2A37;
+  --gs-linen-200: #27303E;
+  --gs-leaf-100: #16351F;
+  --gs-leaf-700: #2CD673;
+  --gs-danger-100: #3B1A1A;
+  --gs-warning-100: #3A2A10;
+  --gs-success-100: #10311F;
+  --cns-hover-bg: #27303E;
+  --cns-hover-line: #4B5563;
+  --cns-raise: 0 4px 14px rgba(0, 0, 0, .45);
+  --gs-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --gs-shadow-md: 0 2px 10px rgba(0, 0, 0, .45);
+  color-scheme: dark;
 }
 
 .cns-sprite { display: none; }
@@ -414,45 +480,21 @@
 }
 .cns-actions__end { margin-left: auto; }
 
-/* ---- Stats, tiles, feed -------------------------------------------------- */
+/* ---- Feed ---------------------------------------------------------------- */
 
-.cns-stats { display: grid; gap: var(--gs-space-4); grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-.cns-stat {
-  display: flex; flex-direction: column; gap: var(--gs-space-1);
-  padding: var(--gs-space-5);
+.cns-feed {
+  margin: 0; padding: 0; list-style: none;
   border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-lg);
-  background: var(--gs-color-surface); color: inherit; text-decoration: none;
-  box-shadow: var(--gs-shadow-sm);
+  background: var(--gs-color-surface);
 }
-.cns-stat:hover { border-color: var(--gs-color-border-strong); }
-.cns-stat__value { font-size: var(--gs-fs-h2); font-weight: var(--gs-fw-semibold); letter-spacing: var(--gs-ls-stat); line-height: 1; font-variant-numeric: tabular-nums; }
-.cns-stat__label { font-size: var(--gs-fs-small); color: var(--gs-color-text-muted); }
-.cns-stat__note { font-size: var(--gs-fs-xs); color: var(--gs-success-700); }
-.cns-stat--warn { border-left: 4px solid var(--gs-warning-700); }
-.cns-stat--warn .cns-stat__value { color: var(--gs-warning-700); }
-
-.cns-tiles { display: grid; gap: var(--gs-space-4); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-.cns-tile {
-  display: flex; flex-direction: column; gap: var(--gs-space-2);
-  padding: var(--gs-space-5);
-  border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-lg);
-  background: var(--gs-color-surface); color: inherit; text-decoration: none;
-  box-shadow: var(--gs-shadow-sm);
-  transition: box-shadow var(--gs-dur-fast) var(--gs-ease), border-color var(--gs-dur-fast) var(--gs-ease);
-}
-.cns-tile:hover { border-color: var(--gs-leaf-500); box-shadow: var(--gs-shadow-md); }
-.cns-tile .cns-icon { color: var(--gs-leaf-600); }
-.cns-tile__title { font-weight: var(--gs-fw-semibold); }
-.cns-tile__count { font-size: var(--gs-fs-xs); letter-spacing: var(--gs-ls-caps); text-transform: uppercase; color: var(--gs-color-text-muted); }
-.cns-tile__blurb { font-size: var(--gs-fs-small); color: var(--gs-color-text-muted); }
-
-.cns-feed { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--gs-color-border); }
 .cns-feed__item {
   display: flex; flex-wrap: wrap; gap: var(--gs-space-3);
-  padding: var(--gs-space-3) 0;
+  padding: var(--gs-space-3) var(--gs-space-5);
   border-bottom: 1px solid var(--gs-color-border);
   font-size: var(--gs-fs-small);
 }
+.cns-feed__item:last-child { border-bottom: 0; }
+.cns-feed__item:hover { background: var(--cns-hover-bg); }
 .cns-feed__when { flex: 0 0 11rem; color: var(--gs-color-text-muted); font-variant-numeric: tabular-nums; }
 .cns-feed__what em { font-style: normal; color: var(--gs-leaf-700); }
 
@@ -482,23 +524,27 @@
   margin: 0 0 var(--gs-space-8); padding: 0;
   border: 0; background: none; min-width: 0;
 }
+/* Their section heading is a DaisyUI "divider divider-accent" with the rule
+   in the primary green -- centred words with a green line either side. */
 .cns-legend {
   display: flex; align-items: center; gap: var(--gs-space-4);
-  width: 100%; margin-bottom: var(--gs-space-5); padding: 0;
-  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
-  letter-spacing: var(--gs-ls-caps); text-transform: uppercase;
+  width: 100%; margin: 0 0 var(--gs-space-6); padding: 0;
+  font-size: var(--gs-fs-small); font-weight: var(--gs-fw-medium);
+  letter-spacing: 0; text-transform: none;
   color: var(--gs-leaf-700);
 }
 .cns-legend::before, .cns-legend::after {
-  content: ""; flex: 1 1 auto; height: 1px; background: var(--gs-color-border);
+  content: ""; flex: 1 1 auto; height: 1px; background: var(--gs-leaf-700);
+  opacity: .55;
 }
 
-/* Two columns, as theirs has, and one on a phone. */
+/* Two columns at 1024px and one below, with their gutters: gap-x-15
+   (60px) and gap-y-3 (12px). */
 .cns-grid {
-  display: grid; gap: var(--gs-space-4) var(--gs-space-8);
+  display: grid; gap: 12px 60px;
   grid-template-columns: minmax(0, 1fr);
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .cns-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cns-field--wide { grid-column: 1 / -1; }
 }
@@ -506,9 +552,12 @@
 
 .cns-field { display: flex; flex-direction: column; gap: var(--gs-space-2); min-width: 0; }
 .cns-field--check { justify-content: center; }
+/* Their label: text-body-sm, medium, the ordinary text colour -- and white
+   in dark mode, which is what reading it off their own component gives. */
 .cns-label {
-  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-medium);
-  color: var(--gs-leaf-700);
+  margin-bottom: 2px;
+  font-size: var(--gs-fs-small); font-weight: var(--gs-fw-medium);
+  color: var(--gs-color-text);
 }
 .cns-req { color: var(--gs-danger-700); text-decoration: none; }
 .cns-help { font-size: var(--gs-fs-xs); color: var(--gs-color-text-muted); }
@@ -519,18 +568,23 @@
   font-size: var(--gs-fs-xs); color: var(--gs-danger-700);
 }
 
+/* Theirs: rounded-[7px] border-[1.5px] border-stroke bg-transparent
+   px-5.5 py-3, going to dark-2 with a dark-3 rule in dark mode. */
 .cns-input, .cns-select, .cns-textarea, .cns-file {
-  width: 100%; padding: var(--gs-space-2) var(--gs-space-3);
-  border: 1px solid var(--gs-leaf-100);
-  border-radius: var(--gs-radius-sm);
+  width: 100%; padding: 12px 22px;
+  border: 1.5px solid var(--gs-color-border);
+  border-radius: var(--gs-radius-md);
   background: var(--gs-color-surface);
   color: var(--gs-color-text);
   font-family: inherit; font-size: var(--gs-fs-small); line-height: 1.4;
+  transition: border-color var(--gs-dur-fast) var(--gs-ease);
 }
 .cns-textarea { resize: vertical; min-height: 6rem; }
 .cns-select { appearance: none; padding-right: var(--gs-space-8); background-image: none; }
-.cns-input:hover, .cns-select:hover, .cns-textarea:hover { border-color: var(--gs-leaf-500); }
-.cns-input:focus, .cns-select:focus, .cns-textarea:focus { border-color: var(--gs-leaf-600); }
+.cns-input:hover, .cns-select:hover, .cns-textarea:hover,
+.cns-file:hover { border-color: var(--cns-hover-line); }
+.cns-input:focus, .cns-select:focus, .cns-textarea:focus,
+.cns-file:focus { border-color: var(--gs-color-primary); outline: none; }
 .cns-field.has-error .cns-input,
 .cns-field.has-error .cns-select,
 .cns-field.has-error .cns-textarea { border-color: var(--gs-danger-700); background: var(--gs-danger-100); }
@@ -765,16 +819,56 @@
    what changed. Every colour and size is a --gs-* token, like the rest.
    -------------------------------------------------------------------------- */
 
+/* The greeting is a band rather than a line of text over a rule: it is the
+   first thing anybody sees every morning, and the one place on the screen
+   where the brand's green belongs. The wash is the leaf tint, which dark
+   mode re-points, so the band is a deep green at night rather than a pale
+   stripe. The mark behind it is decoration and is drawn, not an image. */
 .cns-welcome {
-  display: flex; flex-wrap: wrap; gap: var(--gs-space-4);
+  position: relative; overflow: hidden; isolation: isolate;
+  display: flex; flex-wrap: wrap; gap: var(--gs-space-5);
   align-items: flex-end; justify-content: space-between;
   margin-bottom: var(--gs-space-8);
-  padding-bottom: var(--gs-space-6);
-  border-bottom: 1px solid var(--gs-color-border);
+  padding: var(--gs-space-6);
+  border: 1px solid var(--gs-color-border);
+  border-radius: var(--gs-radius-lg);
+  background:
+    radial-gradient(120% 150% at 100% 0%, var(--gs-leaf-100) 0%, transparent 62%),
+    var(--gs-color-surface);
+}
+/* A ring of the brand green, mostly off the right edge. */
+.cns-welcome::after {
+  content: ""; position: absolute; z-index: -1;
+  top: -40%; right: -4rem;
+  width: 15rem; height: 15rem; border-radius: 50%;
+  border: 1.5rem solid var(--gs-leaf-700); opacity: .07;
 }
 .cns-welcome__words { min-width: 0; }
 .cns-welcome .cns-h1 { margin: var(--gs-space-1) 0 var(--gs-space-2); }
 .cns-welcome .cns-lede { margin: 0; max-width: 60ch; }
+.cns-welcome__role {
+  display: inline-flex; align-items: center; gap: var(--gs-space-2);
+  margin-left: var(--gs-space-3);
+  padding: 2px var(--gs-space-3);
+  border-radius: var(--gs-radius-pill);
+  background: var(--gs-leaf-100); color: var(--gs-leaf-700);
+  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-medium);
+  letter-spacing: var(--gs-ls-caps); text-transform: uppercase;
+  vertical-align: middle;
+}
+
+/* Every heading on this screen gets the same short green rule above it, so
+   the sections read as a stack rather than as four unrelated grids. */
+.cns-page .cns-section + .cns-section { margin-top: var(--gs-space-8); }
+.cns-section > .cns-h2 {
+  display: flex; align-items: center; gap: var(--gs-space-3);
+  margin: 0 0 var(--gs-space-4);
+}
+.cns-section > .cns-h2::before {
+  content: ""; flex: none;
+  width: 3px; height: 1.1em; border-radius: 2px;
+  background: var(--gs-leaf-700);
+}
 
 /* Cards for the things somebody has to act on. */
 .cns-cards {
@@ -830,6 +924,13 @@
   font-size: var(--gs-fs-h3); font-weight: var(--gs-fw-semibold);
   line-height: 1.1; color: var(--gs-leaf-700);
   font-variant-numeric: tabular-nums;
+}
+/* A hairline of green along the top, so a row of figures reads as figures
+   and not as another row of buttons. */
+.cns-figure { position: relative; overflow: hidden; }
+.cns-figure::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: var(--gs-leaf-700); opacity: .5;
 }
 .cns-figure__label { font-size: var(--gs-fs-small); color: var(--gs-color-text); }
 .cns-figure__note {
@@ -952,10 +1053,150 @@
   border-top: 1px solid var(--gs-color-border);
 }
 .cns-form .cns-actions .cns-btn--primary {
-  min-width: min(26rem, 100%);
+  /* Theirs is w-1/4 and centred. */
+  min-width: min(16rem, 100%); width: 25%;
   justify-content: center;
 }
 .cns-form .cns-actions__end { margin-left: auto; }
 
 /* An inline row keeps its card: those do need telling apart. */
 .cns-inline .cns-legend { color: var(--gs-color-text-muted); }
+
+/* --------------------------------------------------------------------------
+   Hover
+   One answer for the whole panel: a surface lifts a little and its rule
+   darkens. The colours come from --cns-hover-*, which dark mode re-points,
+   so nothing here is a light-mode grey that disappears at night.
+   -------------------------------------------------------------------------- */
+
+.cns-nav__item:hover, .cns-nav__parent:hover { background: var(--cns-hover-bg); }
+.cns-nav__item.is-current:hover { background: var(--gs-leaf-100); }
+
+.cns-card:hover, .cns-figure:hover {
+  border-color: var(--cns-hover-line);
+  box-shadow: var(--cns-raise);
+  transform: translateY(-1px);
+}
+.cns-jump__item:hover {
+  border-color: var(--cns-hover-line);
+  background: var(--cns-hover-bg);
+}
+.cns-table tbody tr:hover { background: var(--cns-hover-bg); }
+.cns-rowlink:hover { text-decoration: underline; }
+.cns-btn:hover { filter: brightness(.97); }
+.cns-btn--primary:hover { filter: brightness(1.06); }
+.cns-inline:hover { border-color: var(--cns-hover-line); }
+
+.cns-card, .cns-figure {
+  transition: border-color var(--gs-dur-fast) var(--gs-ease),
+              box-shadow var(--gs-dur-fast) var(--gs-ease),
+              transform var(--gs-dur-fast) var(--gs-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cns-card, .cns-figure { transition: none; }
+  .cns-card:hover, .cns-figure:hover { transform: none; }
+}
+
+/* The switch between the two modes, in the bar.
+
+   It shows where you are, not where pressing takes you: the moon is lit at
+   night. Which half shows is CSS, not script, so it is right in the first
+   paint whether the mode came from the cookie or from the operating
+   system -- the same two conditions the palette above uses. */
+.cns-themeswitch {
+  display: inline-flex; align-items: center; gap: var(--gs-space-2);
+  margin-left: auto;
+  padding: var(--gs-space-2) var(--gs-space-3);
+  border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-pill);
+  background: var(--gs-color-surface); color: var(--gs-color-text-muted);
+  font-family: inherit; font-size: var(--gs-fs-xs); cursor: pointer;
+  transition: border-color var(--gs-dur-fast) var(--gs-ease),
+              background-color var(--gs-dur-fast) var(--gs-ease);
+}
+.cns-themeswitch:hover { border-color: var(--cns-hover-line); background: var(--cns-hover-bg); }
+.cns-themeswitch .cns-icon { width: 1rem; height: 1rem; }
+.cns-themeswitch__dark, .cns-themeswitch .cns-icon--moon { display: none; }
+
+@media (prefers-color-scheme: dark) {
+  .cns:not([data-cns-theme="light"]) .cns-themeswitch__light,
+  .cns:not([data-cns-theme="light"]) .cns-themeswitch .cns-icon--sun { display: none; }
+  .cns:not([data-cns-theme="light"]) .cns-themeswitch__dark { display: inline; }
+  .cns:not([data-cns-theme="light"]) .cns-themeswitch .cns-icon--moon { display: inline-block; }
+}
+.cns[data-cns-theme="dark"] .cns-themeswitch__light,
+.cns[data-cns-theme="dark"] .cns-themeswitch .cns-icon--sun { display: none; }
+.cns[data-cns-theme="dark"] .cns-themeswitch__dark { display: inline; }
+.cns[data-cns-theme="dark"] .cns-themeswitch .cns-icon--moon { display: inline-block; }
+.cns[data-cns-theme="light"] .cns-themeswitch__light { display: inline; }
+.cns[data-cns-theme="light"] .cns-themeswitch .cns-icon--sun { display: inline-block; }
+
+/* --------------------------------------------------------------------------
+   The calendar
+   flatpickr ships a light theme with its own greys and its own blue. These
+   rules put it on the panel's tokens instead, so it is one calendar that
+   follows the mode rather than a white card dropped onto a dark form.
+
+   Only colour, radius and the two arrows: flatpickr's own stylesheet does
+   the layout, and fighting its grid is how a picker ends up misaligned in
+   the next version.
+   -------------------------------------------------------------------------- */
+
+/* static: true puts the calendar in a wrapper next to the field, which is
+   also where the icon goes. */
+.cns-field .flatpickr-wrapper { position: relative; display: block; }
+.cns-field input[data-cns-pick] { padding-right: 52px; }
+.cns-field input[data-cns-pick] + .flatpickr-calendar.static { z-index: var(--gs-z-popover, 40); }
+.cns-field .flatpickr-wrapper::after {
+  content: ""; position: absolute; top: 0; right: 20px; bottom: 0;
+  width: 20px; pointer-events: none;
+  background: center / 20px 20px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%239CA3AF' stroke-width='1.3'%3E%3Crect x='1.7' y='3.4' width='16.6' height='15' rx='2.6'/%3E%3Cpath d='M1.7 8.1h16.6M5.8 1.9v2.6M14.2 1.9v2.6'/%3E%3Cg stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M5.8 11.3h0M10 11.3h0M14.2 11.3h0M5.8 14.6h0M10 14.6h0M14.2 14.6h0'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.cns .flatpickr-calendar {
+  border: 1px solid var(--gs-color-border);
+  border-radius: var(--gs-radius-md);
+  background: var(--gs-color-surface);
+  box-shadow: var(--gs-shadow-md);
+  font-family: inherit;
+}
+.cns .flatpickr-calendar.arrowTop::before,
+.cns .flatpickr-calendar.arrowBottom::before { border-bottom-color: var(--gs-color-border); }
+.cns .flatpickr-calendar.arrowTop::after { border-bottom-color: var(--gs-color-surface); }
+.cns .flatpickr-calendar.arrowBottom::after { border-top-color: var(--gs-color-surface); }
+
+.cns .flatpickr-months { padding: var(--gs-space-2) 0; }
+.cns .flatpickr-month,
+.cns .flatpickr-current-month input.cur-year,
+.cns .flatpickr-current-month .flatpickr-monthDropdown-months {
+  color: var(--gs-color-text); fill: var(--gs-color-text);
+  background: transparent;
+}
+.cns .flatpickr-monthDropdown-months option {
+  color: var(--gs-color-text); background: var(--gs-color-surface);
+}
+.cns .flatpickr-prev-month, .cns .flatpickr-next-month { color: var(--gs-color-text-muted); }
+.cns .flatpickr-prev-month:hover, .cns .flatpickr-next-month:hover { color: var(--gs-color-primary); }
+.cns .cns-pick__arrow { width: 7px; height: 11px; }
+
+.cns span.flatpickr-weekday { color: var(--gs-color-text-muted); background: transparent; }
+.cns .flatpickr-day { color: var(--gs-color-text); border-radius: var(--gs-radius-sm); }
+.cns .flatpickr-day:hover { background: var(--cns-hover-bg); border-color: transparent; }
+.cns .flatpickr-day.today { border-color: var(--gs-color-primary); }
+.cns .flatpickr-day.selected,
+.cns .flatpickr-day.selected:hover {
+  background: var(--gs-color-primary); border-color: var(--gs-color-primary);
+  color: #FFFFFF;
+}
+.cns .flatpickr-day.prevMonthDay, .cns .flatpickr-day.nextMonthDay,
+.cns .flatpickr-day.flatpickr-disabled { color: var(--gs-color-text-muted); opacity: .55; }
+
+.cns .flatpickr-time input,
+.cns .flatpickr-time .flatpickr-time-separator,
+.cns .flatpickr-time .flatpickr-am-pm {
+  color: var(--gs-color-text); background: transparent;
+}
+.cns .flatpickr-time input:hover, .cns .flatpickr-time input:focus,
+.cns .flatpickr-time .flatpickr-am-pm:hover { background: var(--cns-hover-bg); }
+.cns .flatpickr-time .numInputWrapper span { border-color: var(--gs-color-border); }

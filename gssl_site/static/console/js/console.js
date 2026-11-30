@@ -167,6 +167,45 @@
     });
   }
 
+  /* ---- Light or dark ------------------------------------------------------
+
+     The server has already put the choice on the body from a cookie, so the
+     page never loads in the wrong one and flips. This only handles the
+     switch: flip the attribute now, so it is instant, and write the cookie
+     so the next page arrives right.
+
+     With no choice yet the CSS is following the operating system, so the
+     first press has to flip away from whatever that currently is -- which is
+     what matchMedia answers.
+  -------------------------------------------------------------------------- */
+
+  function currentTheme() {
+    var chosen = document.body.getAttribute("data-cns-theme");
+    if (chosen === "light" || chosen === "dark") return chosen;
+    return window.matchMedia &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark" : "light";
+  }
+
+  function wireThemeSwitch() {
+    var buttons = document.querySelectorAll("[data-cns-theme-switch]");
+    if (!buttons.length) return;
+
+    Array.prototype.forEach.call(buttons, function (button) {
+      button.addEventListener("click", function () {
+        var next = currentTheme() === "dark" ? "light" : "dark";
+        document.body.setAttribute("data-cns-theme", next);
+        Array.prototype.forEach.call(buttons, function (other) {
+          other.setAttribute("aria-pressed", next === "dark" ? "true" : "false");
+        });
+        /* A year, this path only, and not sent across sites: it is a
+           preference, and nothing reads it but the panel. */
+        document.cookie =
+          "cns-theme=" + next + ";path=/;max-age=31536000;samesite=Lax";
+      });
+    });
+  }
+
   /* ---- Go ---------------------------------------------------------------- */
 
   function start() {
@@ -174,6 +213,7 @@
     wireUnsavedGuard();
     wireReorder();
     wireInlineAdd();
+    wireThemeSwitch();
   }
 
   if (document.readyState === "loading") {

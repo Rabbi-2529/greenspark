@@ -51,7 +51,10 @@ DEBUG = False
 ALLOWED_HOSTS: list[str] = env_list("DJANGO_ALLOWED_HOSTS")
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    # No django.contrib.admin. The console covers every model in the project
+    # -- a test proves it, by walking the models and the registry -- and two
+    # ways in means two sets of permissions, two audit trails and one of them
+    # unwatched. See CMS-PLAN.md, Phase 10.
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -98,14 +101,9 @@ TEMPLATES = [
     },
 ]
 
-# The admin lives at /admin/ unless DJANGO_ADMIN_URL moves it somewhere less
-# guessable, e.g. "gssl-office/". Always ends with a slash.
-ADMIN_URL = env("DJANGO_ADMIN_URL", "admin/").strip("/") + "/"
-
 # --- The console (our own admin panel) --------------------------------------
-# apps.console is the panel Green Spark staff use to edit the site. It replaces
-# django.contrib.admin, which stays mounted until the panel reaches parity.
-# Always ends with a slash.
+# apps.console is the panel Green Spark staff use to edit the site. It is the
+# only way in: django.contrib.admin is not installed. Always ends with a slash.
 
 CONSOLE_URL = env("DJANGO_CONSOLE_URL", "office/").strip("/") + "/"
 
@@ -212,9 +210,9 @@ SITE_NAME = "Green Spark Solutions Australia"
 BEHIND_PROXY = env_bool("DJANGO_BEHIND_PROXY", False)
 
 # --- Email and the contact form ---------------------------------------------
-# Every enquiry is saved to the database first and shown in the admin. It is
-# also emailed to ENQUIRY_RECIPIENTS once DJANGO_EMAIL_HOST is set; until
-# then nothing is lost, it simply waits in the admin.
+# Every enquiry is saved to the database first and listed in the console. It
+# is also emailed to ENQUIRY_RECIPIENTS once DJANGO_EMAIL_HOST is set; until
+# then nothing is lost, it simply waits in the console.
 
 EMAIL_HOST = env("DJANGO_EMAIL_HOST")
 EMAIL_PORT = env_int("DJANGO_EMAIL_PORT", 587)
@@ -263,10 +261,10 @@ CONTENT_SECURITY_POLICY = "; ".join([
     "form-action 'self'",
     "base-uri 'self'",
 ])
-# The Django admin uses a few inline style attributes.
-CONTENT_SECURITY_POLICY_ADMIN = CONTENT_SECURITY_POLICY.replace(
-    "style-src 'self'", "style-src 'self' 'unsafe-inline'"
-)
+# Nothing in this project needs 'unsafe-inline' anywhere. The one thing that
+# did was the Django admin, which is gone; the console holds itself to the
+# site's own policy and three tests enforce it.
+#
 # The console holds itself to the site's own policy: its CSS and JS are files,
 # never inline. The one addition is blob: images, so an upload can be previewed
 # before it is saved. Tests enforce that no console template carries an inline

@@ -17,20 +17,30 @@ generated them is retired.
 ```bash
 python -m venv ../.venv
 ../.venv/bin/pip install -r requirements.txt        # Windows: ..\.venv\Scripts\...
-../.venv/bin/python manage.py migrate                # the contact form stores enquiries
+../.venv/bin/python manage.py migrate                # every word of the site is in here
+../.venv/bin/python manage.py seed_content           # checks a fresh install, prints what is in it
 ../.venv/bin/python manage.py runserver
 ```
 
-Open <http://localhost:8000>. Enquiries sent locally are printed in the
-runserver console and listed at <http://localhost:8000/admin/> (create a login
-with `manage.py createsuperuser`).
+Open <http://localhost:8000>. The panel staff edit the site with is at
+<http://localhost:8000/office/>; `manage.py seed_content --admin NAME` makes
+the first login for it. Enquiries sent locally are printed in the runserver
+console and listed in that panel. There is no Django admin: it is not
+installed, and a test keeps it that way.
 
-Run the checks before and after every change:
+Run all four checks before and after every change:
 
 ```bash
-../.venv/bin/python manage.py test apps.website     # 58 tests
-../.venv/bin/python tools/check_static_refs.py      # every /static/ reference exists
+../.venv/bin/python manage.py test                   # the whole suite
+../.venv/bin/python manage.py snapshot_pages --check  # 26 pages, byte for byte
+../.venv/bin/python tools/check_static_refs.py        # every /static/ reference exists
+../.venv/bin/python manage.py makemigrations --check --dry-run
 ```
+
+`snapshot_pages --check` is the one that matters: it renders every published
+page and compares it with a stored copy, so content can move into the database
+without the markup moving. Never re-record a golden file to make a failure go
+away — see `../CMS-PLAN.md`.
 
 ---
 
@@ -46,18 +56,19 @@ gssl_site/
     settings/base.py            shared settings, CSP, email, logging
     settings/dev.py             DEBUG, console email, report-only CSP
     settings/prod.py            refuses to start without its required values
-    urls.py                     admin (at ADMIN_URL) + website
+    urls.py                     the console (at CONSOLE_URL) + the website
     wsgi.py  asgi.py            entry points (default to prod settings)
 
   apps/website/
     pages.py                    THE SITE MAP — one row per page, with its status
     content.py                  the seven projects, as data
     views.py                    static pages, contact form, projects, robots, sitemap
-    forms.py  models.py         the contact form and the Enquiry it saves
+    forms.py  models.py         the contact and feedback forms, and what they save
     mail.py                     emails an enquiry; never loses one
-    admin.py                    enquiries in the Django admin
+    preview.py                  signed links to a record that is not published yet
+    parity.py                   the golden-HTML harness
     middleware.py               Content-Security-Policy, Permissions-Policy
-    tests.py                    58 tests
+    tests*.py                   the site's own tests
 
   templates/
     base.html                   the whole document shell
@@ -151,7 +162,8 @@ than five messages in ten minutes from one visitor get a polite 429.
   `tools/self_host_photos.py`; credits are in the design build README §1b.
 - HSTS (one year, subdomains), secure cookies, `X-Frame-Options: DENY`,
   `nosniff`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`.
-- The admin path is set by `DJANGO_ADMIN_URL`; choose something other than `admin/`.
+- The console path is set by `DJANGO_CONSOLE_URL`; choose something other than
+  `office/`. There is no Django admin to find: it is not installed.
 - `config.settings.prod` refuses to start without a secret key, allowed hosts
   and an `https://` site URL.
 
@@ -222,11 +234,22 @@ current site uses `admin.greensparksolutions.com` and
 
 ### Backups
 
-`/srv/gssl/data/db.sqlite3` holds every enquiry. Back it up daily, for example:
+Three things, not one: the database holds the content, the logins and every
+enquiry; `/srv/gssl/media/` holds the photographs, which are files and are not
+in the database; `/srv/gssl/private/` holds what visitors attached to feedback
+and grievances. A backup of the database alone restores a gallery in which
+every photograph 404s.
+
+`deploy/backup.sh` does all three, checks the database copy it made, and keeps
+30 days:
 
 ```bash
-sqlite3 /srv/gssl/data/db.sqlite3 ".backup '/var/backups/gssl/db-$(date +%F).sqlite3'"
+sudo -u gssl /srv/gssl/app/gssl_site/deploy/backup.sh
 ```
+
+`deploy/RUNBOOK.md` has the cron line and the two steps the script
+deliberately leaves to you: getting the copies off the droplet, and restoring
+one once to prove it works.
 
 ---
 
@@ -243,10 +266,12 @@ hours, social profile URLs, and a legal review of the privacy policy.
 **Technical:**
 
 - [ ] Server set up as above; `release.sh` runs clean
-- [ ] `DJANGO_ADMIN_URL` changed from `admin/`; superuser created
+- [ ] `DJANGO_CONSOLE_URL` changed from `office/`; superuser created
 - [ ] SMTP set; send a test enquiry and confirm it arrives at info@
 - [ ] Every subdomain on HTTPS (or HSTS subdomains switched off)
 - [ ] Decide what happens to the three Gold Standard notices the events page
       links to on the current site (see AI-HANDOFF.md §7)
-- [ ] Daily backup of the database
+- [ ] `deploy/backup.sh` in cron, and its output copied off the droplet
+- [ ] One backup restored somewhere else, to prove it can be
+- [ ] `manage.py seed_content --check` clean on the live database
 - [ ] Sitemap submitted in Google Search Console

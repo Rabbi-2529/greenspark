@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from django import forms
 
-from apps.content.richtext import validate as validate_inline
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, SetPasswordForm
 
@@ -30,6 +29,19 @@ WIDGET_CLASSES = {
 DEFAULT_WIDGET_CLASS = "cns-input"
 
 
+def markup_fields(form: forms.BaseForm) -> frozenset[str]:
+    """
+    Which of this form's fields their own page renders as markup.
+
+    The model says: it is the model that carries the property a template
+    prints, so it is the model that knows whether the text comes out as
+    markup or as words. Reading it here means an inline row, a custom form
+    class and a generated one all agree without being told separately.
+    """
+    model = getattr(getattr(form, "_meta", None), "model", None)
+    return frozenset(getattr(model, "MARKUP_FIELDS", ()))
+
+
 def theme(form: forms.BaseForm) -> None:
     """Add the console's classes to every widget on a form, in place."""
     for name, field in form.fields.items():
@@ -42,29 +54,46 @@ def theme(form: forms.BaseForm) -> None:
         existing = widget.attrs.get("class", "")
         widget.attrs["class"] = f"{existing} {css}".strip()
 
-        # A date field gets the browser's own calendar, and a time field its
-        # clock. Django renders both as a plain text box, which is a format
-        # to guess at -- is 06/07 June or July? -- and nothing to pick from.
-        # The value has to be in the one format these inputs read, so the
-        # widget's format is set as well as its type; Django's DateField
-        # already accepts that format back.
+        # A date field gets a calendar, and a time field a clock. Django
+        # renders both as a plain text box, which is a format to guess at --
+        # is 06/07 June or July? -- and nothing to pick from.
+        #
+        # Not the browser's own: Green Spark asked for the calendar the panel
+        # they had before shows, which is flatpickr in Y-m-d with the month
+        # as a dropdown. The browser's differs in every browser, puts the
+        # fields in the machine's locale order, and cannot be styled, so the
+        # one dark field on a dark form was a white box. These stay text
+        # inputs -- which is what flatpickr wants, and what still works if
+        # the script fails to load -- and carry the format in the placeholder
+        # so a typed value is unambiguous either way.
+        #
+        # The widget's format is pinned to match: Django's own DateField
+        # accepts these formats back without being told to.
         if isinstance(widget, forms.DateTimeInput):
-            widget.input_type = "datetime-local"
-            widget.format = "%Y-%m-%dT%H:%M"
+            widget.format = "%Y-%m-%d %H:%M"
+            widget.attrs["data-cns-pick"] = "datetime"
+            widget.attrs.setdefault("placeholder", "yyyy-mm-dd hh:mm")
         elif isinstance(widget, forms.DateInput):
-            widget.input_type = "date"
             widget.format = "%Y-%m-%d"
+            widget.attrs["data-cns-pick"] = "date"
+            widget.attrs.setdefault("placeholder", "yyyy-mm-dd")
         elif isinstance(widget, forms.TimeInput):
-            widget.input_type = "time"
             widget.format = "%H:%M"
+            widget.attrs["data-cns-pick"] = "time"
+            widget.attrs.setdefault("placeholder", "hh:mm")
 
         if isinstance(widget, forms.Textarea):
             widget.attrs.setdefault("rows", 4)
-            # A field that runs the limited-HTML validator is the one an editor
-            # should get a rich-text box for. Marked here rather than listed by
-            # name in JavaScript, so a new one is picked up by having the
-            # validator, not by somebody remembering to add it to a list.
-            if any(v is validate_inline for v in field.validators):
+            # The editor goes where the field's own page renders it as
+            # markup, which the model it belongs to names in MARKUP_FIELDS.
+            #
+            # It used to go wherever the limited-HTML validator ran, which is
+            # a different and much wider set: a dozen fields accept <strong>
+            # and then have it escaped on the page, because their template
+            # prints the text rather than a rendered _html property. An
+            # editor given bold on one of those would have typed markup and
+            # watched the angle brackets come out on the website.
+            if name in markup_fields(form):
                 widget.attrs["data-richtext"] = "true"
         # Select2 attaches to these. A plain <select> still works without it.
         if isinstance(widget, forms.Select) and not isinstance(
@@ -83,10 +112,24 @@ class ConsoleFormMixin:
     fieldsets: tuple = ()
 
     @property
+    def has_dates(self) -> bool:
+        """
+        Whether any of *this* form's fields wants the calendar.
+
+        An inline row is its own form, so the screen asks each of them too:
+        see ``wants()`` in views/crud.py, which is what the template reads.
+        """
+        return any(
+            f.widget.attrs.get("data-cns-pick") for f in self.fields.values()
+        )
+
+    @property
     def has_richtext(self) -> bool:
         """
-        Whether any field wants the editor. The editor is a megabyte and a
-        half, so a form without one of these fields never asks for it.
+        Whether any of *this* form's fields wants the editor. It is a
+        megabyte and a half, so a screen with none of these never fetches it.
+
+        Same caveat: an inline row is its own form. See ``wants()``.
         """
         return any(
             f.widget.attrs.get("data-richtext") for f in self.fields.values()

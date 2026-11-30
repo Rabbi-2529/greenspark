@@ -4,6 +4,14 @@ Paste this whole file as the opening message to another AI assistant so it can
 pick up the work. It describes the project, the decisions already made, the
 traps that have already cost time, and what is still open.
 
+> **Read `HANDOFF.md` and `CMS-PLAN.md` first.** This file was written for the
+> static site, before the content moved into a database. The company, the
+> priorities, the traps in §4 and the open items in §7 all still hold — but
+> the content is now editable in a console at `/office/`, there are some forty
+> content models, and the test suite is hundreds of tests rather than the
+> counts quoted below. `HANDOFF.md` is the current state of the code;
+> `CMS-PLAN.md` is the ten phases it was built in and why.
+
 ---
 
 ## 1. What this is
@@ -39,8 +47,9 @@ gssl_site/               The Django project. This is the live codebase.
     pages.py             THE SITE MAP — one row per page, with LIVE/UNLISTED/OFFLINE
     content.py           the 7 projects as data; drives every project page
     views.py             StaticPageView, EnquireView, ProjectDetailView, robots, sitemap
-    forms.py models.py   contact form -> Enquiry (the only model)
-    mail.py admin.py     enquiry email; enquiries in the admin
+    forms.py models.py   contact form -> Enquiry, Feedback
+    mail.py              enquiry and feedback email
+    preview.py           signed links to an unpublished record
     middleware.py        CSP + Permissions-Policy
     tests.py             58 tests — run these before claiming anything works
   templates/             base.html, partials/, pages/, sitemap.xml
@@ -59,8 +68,9 @@ gssl_site/               The Django project. This is the live codebase.
 
 ## 3. Stack and conventions
 
-- Django 5.2 LTS, Python 3.12+, SQLite (admin, sessions, enquiries — **no
-  content models yet**, page content is deliberately static)
+- Django 5.2 LTS, Python 3.12+, SQLite (sessions, enquiries, and every word
+  of the site's content — see `CMS-PLAN.md`. When this file was written the
+  content was static; it is not any more)
 - WhiteNoise serves static files with hashed names; nginx serves them in production
 - Plain HTML5 + CSS + vanilla JS. Bootstrap 5.3.3 **grid only**. No CDN, no
   third-party request of any kind at runtime.
@@ -78,7 +88,8 @@ gssl_site/               The Django project. This is the live codebase.
 cd gssl_site
 ../.venv/bin/python manage.py migrate                    # once; the form needs it
 ../.venv/bin/python manage.py runserver                  # dev server on :8000
-../.venv/bin/python manage.py test apps.website          # 58 tests
+../.venv/bin/python manage.py test                       # the whole suite
+../.venv/bin/python manage.py snapshot_pages --check     # 26 pages, byte for byte
 ../.venv/bin/python tools/check_static_refs.py           # 24 pages, ~263 refs
 ```
 
@@ -132,8 +143,8 @@ Solar MRV page.
   "Draft for GSSL legal review…" notice.
 - *Contact form*: it posted to `#` with `data-demo="success"` — visitors were
   thanked and nothing was sent. Now a Django form: CSRF, server validation,
-  saved to the `Enquiry` model, emailed when SMTP is set, listed in the admin,
-  honeypot, throttle, works without JavaScript.
+  saved to the `Enquiry` model, emailed when SMTP is set, listed in the
+  console, honeypot, throttle, works without JavaScript.
 - *Project pages*: the heading, lead, narrative, attributes and badge were still
   Phase 1's on all seven pages, so Rooftop Solar MRV and the unregistered Nepal
   scoping both said "Green ICS — Phase 1 … registered with Gold Standard".
@@ -154,7 +165,7 @@ Solar MRV page.
   "Field photo" placeholder as fallback — which is what the Rooftop Solar MRV
   and Nepal project pages actually showed. Now self-hosted at 480/960/1600.
 - *Security/ops*: strict CSP, Permissions-Policy, HSTS with env overrides
-  (preload opt-in), admin path from env, prod refuses to start without secret
+  (preload opt-in), console path from env, prod refuses to start without secret
   key / hosts / https site URL, SQLite in WAL mode at a configurable path,
   robots.txt + sitemap.xml from the site map, `noindex` on unlisted pages,
   server errors emailed to `DJANGO_ADMINS`, deploy kit in `gssl_site/deploy/`.
@@ -182,8 +193,10 @@ field photos). Every description sentence is copy that already existed on the
 site; replace with GSSL's per-project copy when it arrives. Cards elsewhere use
 `partials/project_card.html`.
 
-This is the pattern for Programme, Event, Post and Album when the admin panel
-arrives: static dataclasses now, swap the source later, templates unchanged.
+That was the pattern for Programme, Event, Post and Album, and the panel has
+since arrived: the dataclasses were swapped for models and the templates did
+not change. `apps/website/content.py` is gone; the projects come from the
+`Project` table.
 
 ## 7. Still open
 
@@ -211,8 +224,8 @@ blocks automated lookups.
 | Item | Notes |
 |---|---|
 | **Domain switch and the three Gold Standard notices** | The events page links to the notices on `greensparksolutions.com/events/…`. If this site takes over that domain, those links 404 — and they are public consultation records. Either keep the old site on a subdomain and repoint the links, or rebuild the notices here at the same paths (`/events/green-ics-bangladesh` etc.). That needs the original text, agenda and photos from GSSL; only summaries were retrievable, and they mention enclosed documents that are not linked anywhere. |
-| **HSTS and subdomains** | Production sends `includeSubDomains`. The current site uses `admin.` and `ics.greensparksolutions.com`; all must serve HTTPS, or set `DJANGO_HSTS_INCLUDE_SUBDOMAINS=0`. |
-| **SMTP** | Client paused email. Enquiries are saved and visible in the admin regardless; set `DJANGO_EMAIL_*` to have them emailed. |
+| **HSTS and subdomains** | Production sends `includeSubDomains`. Green Spark's own subdomains `admin.` and `ics.greensparksolutions.com` (their old Next.js panel, nothing to do with this project — Django's admin is not installed here) must all serve HTTPS, or set `DJANGO_HSTS_INCLUDE_SUBDOMAINS=0`. |
+| **SMTP** | Client paused email. Enquiries are saved and listed in the console regardless; set `DJANGO_EMAIL_*` to have them emailed. |
 | **Feedback page** | Offline at GSSL's request. Its form was never wired; reuse `EnquireView`'s pattern before bringing it back. Gold Standard projects need a grievance channel — the contact form and WhatsApp currently serve. |
 
 ### Features still to build

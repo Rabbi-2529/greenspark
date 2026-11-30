@@ -31,6 +31,8 @@ CMS-PLAN.md §6 Phase 6.
 from django.db import models
 from django.utils import timezone
 
+from ..publishing import Schedulable, SchedulableQuerySet
+
 # The four states, as static/js/components/events.js names them. "today" draws
 # in the "upcoming" colour, which is the one difference between the key and the
 # class.
@@ -47,12 +49,11 @@ LABELS = {
 }
 
 
-class EventQuerySet(models.QuerySet):
-    def published(self):
-        return self.filter(published=True)
+class EventQuerySet(SchedulableQuerySet):
+    pass
 
 
-class Event(models.Model):
+class Event(Schedulable):
     """One event on the Events page."""
 
     kind = models.CharField(
@@ -110,6 +111,12 @@ class Event(models.Model):
         help_text="Off until the notice is Green Spark's own wording: an unpublished "
                   "event is not listed anywhere.",
     )
+    publish_at = models.DateTimeField(
+        "go live at", null=True, blank=True,
+        help_text="Leave this empty and the switch above is all there is: on "
+                  "means on the site. Set a date and time and it stays off "
+                  "until then, and goes on by itself.",
+    )
 
     objects = EventQuerySet.as_manager()
 
@@ -121,6 +128,7 @@ class Event(models.Model):
         # settles two events on one day, as it does for the two notices Green
         # Spark put out for 25 June 2025.
         ordering = ["-starts_on", "-published_on", "-pk"]
+
 
     def __str__(self) -> str:
         return self.title

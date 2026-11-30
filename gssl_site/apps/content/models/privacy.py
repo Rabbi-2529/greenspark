@@ -82,6 +82,13 @@ class PolicySection(models.Model):
     def __str__(self) -> str:
         return self.title
 
+    # The one field on this model whose page prints it as markup rather than
+    # as words. The console reads this to decide where the rich-text editor
+    # belongs: a field that merely accepts <strong> through the limited-HTML
+    # validator and is then printed escaped must not get one, or an editor
+    # presses bold and the angle brackets come out on the website.
+    MARKUP_FIELDS = ("body",)
+
     @property
     def body_html(self):
         return render_inline(self.body)

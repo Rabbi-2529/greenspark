@@ -1,0 +1,14 @@
+{% comment %}
+  Only on a page reached through a signed preview link. It says what the
+  reader is looking at, because a draft on its real page is indistinguishable
+  from the live thing and somebody forwarded the link should not have to
+  guess. Nothing here renders on a published page, so the golden HTML the
+  parity harness holds is untouched.
+{% endcomment %}
+<div class="gs-preview" role="status">
+  <p class="gs-preview__text">
+    <strong>Preview.</strong>
+    This is not on the website yet — only people with this link can see it,
+    and the link stops working after a day.
+  </p>
+</div>

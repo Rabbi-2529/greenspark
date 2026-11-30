@@ -27,6 +27,22 @@ SEEN_KEY = "console_seen_at"
 TOUCH_EVERY = 60
 
 
+THEME_COOKIE = "cns-theme"
+THEMES = ("light", "dark")
+
+
+def chosen_theme(request) -> str:
+    """
+    Light or dark, if whoever is looking has said which.
+
+    "" means they have not, and the stylesheet follows the operating system.
+    Anything other than the two names is ignored rather than trusted: it
+    arrives in a cookie, and it is written straight into an attribute.
+    """
+    value = request.COOKIES.get(THEME_COOKIE, "")
+    return value if value in THEMES else ""
+
+
 def current_page_name(view) -> str:
     """
     Which page of the website the Web menu should light up.
@@ -105,9 +121,10 @@ class ConsoleAccessMixin:
 
     def refuse(self, request):
         context = {
-            "console_nav": registry.nav(request.user),
+            "console_nav": registry.nav(request.user, path=request.path),
             "console_role": roles.label_of(request.user),
             "needed": roles.RANK_LABELS.get(self.required_rank, "a higher role"),
+            "console_theme": chosen_theme(request),
         }
         return render(request, "console/refused.html", context, status=403)
 
@@ -128,12 +145,16 @@ class ConsoleAccessMixin:
                 self.request.user,
                 getattr(self, "module", None),
                 creating=bool(getattr(self, "is_create", False)),
+                path=self.request.path,
             ),
             "console_pages": site_pages(),
             "current_page": self.current_page(),
             "console_role": roles.label_of(self.request.user),
-            "trash_url": reverse("console:trash"),
+            # Trash is an entry in the Settings menu now, built by the
+            # registry; only the trash screen itself still asks the rank, to
+            # decide whether to offer "Empty".
             "console_rank": roles.rank_of(self.request.user),
+            "console_theme": chosen_theme(self.request),
             "breadcrumbs": self.breadcrumbs(),
         }
         context.update(kwargs)

@@ -2,14 +2,13 @@
 
 from django.conf import settings
 from django.conf.urls.static import static
-from django.contrib import admin
 from django.urls import include, path
 
 urlpatterns = [
-    # Our own admin panel. django.contrib.admin stays mounted below until the
-    # console reaches parity, then comes out (see CMS-PLAN.md, Phase 10).
+    # The console is the only way in. django.contrib.admin used to be mounted
+    # under this one; it came out in Phase 10, once every model in the project
+    # was reachable here.
     path(settings.CONSOLE_URL, include("apps.console.urls")),
-    path(settings.ADMIN_URL, admin.site.urls),
     path("", include("apps.website.urls")),
 ]
 

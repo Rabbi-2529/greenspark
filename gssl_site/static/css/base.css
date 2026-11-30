@@ -126,3 +126,23 @@ h4, .h4 { font-size: var(--gs-fs-h4); font-weight: var(--gs-fw-medium); letter-s
 .is-preview .preview-ribbon .logo-mark { width: 1rem; height: 1rem; fill: var(--gs-leaf-500); }
 .is-preview .preview-ribbon span { color: var(--gs-color-inverse-muted); font-weight: var(--gs-fw-regular); }
 .is-locked .preview-ribbon { display: none; }
+
+/* ---- The draft bar ------------------------------------------------------
+   A page reached through a signed preview link says so, in a bar across the
+   top of it. It is in the flow rather than fixed, so it pushes the page down
+   instead of sitting over the header, and it only ever renders when the view
+   says the reader came in that way. */
+.gs-preview {
+  position: relative; z-index: var(--gs-z-ribbon);
+  padding: .6rem var(--gs-space-4);
+  background: var(--gs-ink-900); color: var(--gs-color-inverse-text);
+  text-align: center;
+}
+.gs-preview__text {
+  margin: 0 auto; max-width: 70ch;
+  font-size: var(--gs-fs-small); line-height: 1.45;
+}
+.gs-preview__text strong {
+  color: var(--gs-spark-400); font-weight: var(--gs-fw-semibold);
+  letter-spacing: .04em; text-transform: uppercase;
+}

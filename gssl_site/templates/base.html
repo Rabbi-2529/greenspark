@@ -62,7 +62,12 @@
 <body class="{% block body_class %}{% endblock %}{% if not site_settings.show_topbar %} topbar-off{% endif %}" data-now="{% now 'Y-m-d' %}">
 {% include "partials/svg_sprite.html" %}
 {% include "partials/preloader.html" %}
-<a class="skip-link" href="#main">Skip to content</a>
+{% comment %}
+  The draft bar hangs off the end of the next line rather than having a line
+  of its own, and this block closes on that line too: a tag on its own line
+  leaves its newline behind when it renders nothing, and the golden harness
+  compares all 26 pages byte for byte.
+{% endcomment %}<a class="skip-link" href="#main">Skip to content</a>{% if previewing %}{% include "partials/preview_bar.html" %}{% endif %}
 {% comment %}
   .site-chrome is position:fixed and carries the header state that nav.js
   toggles: .is-scrolled, .is-hidden, .menu-open. The spacer reserves its

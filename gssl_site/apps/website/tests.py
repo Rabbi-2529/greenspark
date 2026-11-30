@@ -713,12 +713,19 @@ class EnquiryFormTests(TestCase):
         self.client.post(self.URL, {**self.VALID, "name": "Eve\r\nBcc: victim@example.test"}, **self.AJAX)
         self.assertNotIn("\n", mail.outbox[0].subject)
 
-    def test_enquiries_are_listed_in_the_admin(self):
+    def test_enquiries_are_listed_in_the_console(self):
+        """
+        Where they used to be listed in the Django admin, which is not
+        installed any more. The console's list is read-only by construction:
+        there is no form anywhere that can rewrite what a visitor wrote.
+        """
         from django.contrib.auth.models import User
         User.objects.create_superuser("admin", "admin@example.test", "a-long-test-password")
         self.client.login(username="admin", password="a-long-test-password")
         self.client.post(self.URL, self.VALID, **self.AJAX)
-        body = self.client.get(f"/{settings.ADMIN_URL}website/enquiry/").content.decode()
+        body = self.client.get(
+            reverse("console:list", args=["enquiries"])
+        ).content.decode()
         self.assertIn("Rahim Uddin", body)
 
 

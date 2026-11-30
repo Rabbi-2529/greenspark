@@ -5,18 +5,27 @@
 
 {% block console_styles %}
   <link rel="stylesheet" href="{% static 'console/vendor/select2-4.0.13.min.css' %}">
-  {% if form.has_richtext %}<link rel="stylesheet" href="{% static 'console/vendor/ckeditor5-44.3.0.css' %}">{% endif %}
+  {% if wants_calendar %}<link rel="stylesheet" href="{% static 'console/vendor/flatpickr-4.6.13.min.css' %}">{% endif %}
+  {% if wants_editor %}<link rel="stylesheet" href="{% static 'console/vendor/ckeditor5-47.6.1.css' %}">{% endif %}
 {% endblock %}
 {% block console_vendor %}
   <script src="{% static 'console/vendor/select2-4.0.13.min.js' %}" defer></script>
+  {% comment %}
+    The calendar the panel Green Spark had before uses, the same build and
+    the same Y-m-d, and only on a screen that has a date to pick. A field
+    stays a usable text box if it never arrives.
+  {% endcomment %}
+  {% if wants_calendar %}
+    <script src="{% static 'console/vendor/flatpickr-4.6.13.min.js' %}" defer></script>
+  {% endif %}
   {% comment %}
     A megabyte and a half, so only on a form that actually has a
     limited-HTML field. The UMD build puts CKEDITOR5 on window; the flag
     tells enhance.js it arrived, since a failed load must leave the plain
     textarea working rather than throw.
   {% endcomment %}
-  {% if form.has_richtext %}
-    <script src="{% static 'console/vendor/ckeditor5-44.3.0.umd.js' %}" defer></script>
+  {% if wants_editor %}
+    <script src="{% static 'console/vendor/ckeditor5-47.6.1.umd.js' %}" defer></script>
   {% endif %}
 {% endblock %}
 
@@ -35,6 +44,20 @@
         <h1 class="cns-h1">{% if is_create %}New {{ module.label|lower }}{% else %}{{ object }}{% endif %}</h1>
       </div>
       <div class="cns-formbar__actions">
+        {% comment %}
+          A record with a page of its own can be looked at from here. While
+          it is a draft, or waiting for its hour, the link is signed and
+          short-lived: it is the only way to see the page as a reader will
+          without putting it on the website to find out.
+        {% endcomment %}
+        {% if public %}
+          <a class="cns-btn cns-btn--quiet" href="{{ public.url }}"
+             target="_blank" rel="noopener"
+             {% if public.draft %}title="Opens the page as a reader would see it. This link works for a day and keeps the article out of search engines."{% endif %}>
+            <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-external"></use></svg>
+            {{ public.label }}
+          </a>
+        {% endif %}
         <a class="cns-btn cns-btn--quiet" href="{{ cancel_url }}">Cancel</a>
         {% if not is_create and may_delete %}
           <a class="cns-btn cns-btn--danger cns-btn--sm" href="{% url 'console:delete' module.slug object.pk %}">Delete</a>

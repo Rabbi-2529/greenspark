@@ -437,7 +437,8 @@ class Registry:
             if page_name in m.pages and m.may_view(user)
         ]
 
-    def nav(self, user, current=None, creating: bool = False) -> list[dict]:
+    def nav(self, user, current=None, creating: bool = False,
+            path: str = "") -> list[dict]:
         """
         The sidebar: groups in GROUP_ORDER, each holding what this user may do.
 
@@ -464,7 +465,7 @@ class Registry:
         current_slug = getattr(current, "slug", None)
         ordered = [name for name in self.GROUP_ORDER if name in groups]
         ordered += [name for name in groups if name not in self.GROUP_ORDER]
-        return [
+        built = [
             {
                 "name": name,
                 "items": self.entries(groups[name], user, current_slug, creating),
@@ -474,6 +475,38 @@ class Registry:
             }
             for name in ordered
         ]
+        self.add_trash(built, user, path)
+        return built
+
+    @staticmethod
+    def add_trash(groups: list[dict], user, path: str) -> None:
+        """
+        Put Trash at the foot of Settings.
+
+        It belongs with the settings rather than above the menus: it is not a
+        place anybody works, it is where a mistake goes, and Green Spark asked
+        for it there. It is not a module -- there is no Trash record to list --
+        so it is added here rather than registered, and only for the people
+        who can act on it: a publisher restores, an administrator empties.
+        """
+        if not roles.has_rank(user, roles.PUBLISHER):
+            return
+        url = reverse("console:trash")
+        entry = {
+            "label": "Trash", "url": url, "icon": "trash",
+            "slug": "trash", "is_current": path == url,
+        }
+        for group in groups:
+            if group["name"] == "Settings":
+                group["items"].append(entry)
+                group["has_current"] = group["has_current"] or entry["is_current"]
+                return
+        # No Settings group for this user -- a publisher who may see nothing
+        # in it still needs the way back to a deleted record.
+        groups.append({
+            "name": "Settings", "items": [entry], "modules": [],
+            "icon": "settings", "has_current": entry["is_current"],
+        })
 
     @staticmethod
     def entries(modules, user, current_slug, creating: bool) -> list[dict]:

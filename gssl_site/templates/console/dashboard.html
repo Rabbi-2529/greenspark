@@ -6,10 +6,12 @@
   <header class="cns-welcome">
     <div class="cns-welcome__words">
       <p class="cns-eyebrow">{{ today|date:"l, j F Y" }}</p>
-      <h1 class="cns-h1">Welcome back, {{ user.get_username }}</h1>
+      <h1 class="cns-h1">
+        Welcome back, {{ user.get_username }}<span class="cns-welcome__role">{{ console_role }}</span>
+      </h1>
       <p class="cns-lede">
-        Signed in as {{ console_role|lower }}. Everything on the website and
-        every record the programme keeps is in the menu on the left.
+        Everything on the website and every record the programme keeps is in
+        the menu on the left.
       </p>
     </div>
     <a class="cns-btn cns-btn--primary" href="/" target="_blank" rel="noopener">

@@ -33,8 +33,10 @@ import math
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 
 from .. import photos
+from ..publishing import Schedulable, SchedulableQuerySet
 from ..richtext import ALLOWED_TAGS_HELP
 from ..richtext import render as render_inline
 from ..richtext import to_text
@@ -70,15 +72,13 @@ class PostCategory(models.Model):
         return self.name
 
 
-class PostQuerySet(models.QuerySet):
-    def published(self):
-        return self.filter(published=True)
+class PostQuerySet(SchedulableQuerySet):
 
     def live(self):
         return self.published().select_related("category")
 
 
-class Post(models.Model):
+class Post(Schedulable):
     """One article in News & Insights."""
 
     title = models.CharField(max_length=200)
@@ -134,6 +134,12 @@ class Post(models.Model):
         "on the site", default=False,
         help_text="Off until it is ready. The News section itself is offline until "
                   "the first real post is published — see Pages.",
+    )
+    publish_at = models.DateTimeField(
+        "go live at", null=True, blank=True,
+        help_text="Leave this empty and the switch above is all there is: on "
+                  "means on the site. Set a date and time and it stays off "
+                  "until then, and goes on by itself.",
     )
 
     objects = PostQuerySet.as_manager()
@@ -253,6 +259,13 @@ class PostSection(models.Model):
 
     def __str__(self) -> str:
         return self.heading or to_text(self.body)[:60]
+
+    # The one field on this model whose page prints it as markup rather than
+    # as words. The console reads this to decide where the rich-text editor
+    # belongs: a field that merely accepts <strong> through the limited-HTML
+    # validator and is then printed escaped must not get one, or an editor
+    # presses bold and the angle brackets come out on the website.
+    MARKUP_FIELDS = ("body",)
 
     @property
     def body_html(self):
