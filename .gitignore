@@ -37,6 +37,10 @@ venv/
 gssl_site/db.sqlite3
 gssl_site/staticfiles/
 gssl_site/media/
+# Files visitors attach to feedback and grievances, and signed survey forms.
+# Somebody's photograph or complaint: never in git, and nginx has no location
+# for it either. See apps/website/storage.py.
+gssl_site/private/
 *.pot
 *.mo
 

@@ -384,3 +384,38 @@ class FetchTests(TestCase):
         call_command("import_operations", str(folder), stdout=out)
         self.assertEqual(Division.objects.get().name, "Dhaka")
         self.assertEqual(HouseholdClient.objects.get().name, "A household")
+
+
+class PrivacyOfTheImportTests(TestCase):
+    """
+    What the importer writes is personal data, and it lands in a folder
+    somebody named on the command line -- quite possibly inside this
+    repository.
+    """
+
+    def test_the_folder_is_made_to_ignore_itself(self):
+        folder = Path(tempfile.mkdtemp(prefix="gssl-sealed-"))
+        write(folder, "divisions.json", [{"id": 1, "name": "Dhaka"}])
+        call_command("import_operations", str(folder), stdout=StringIO())
+        marker = folder / ".gitignore"
+        self.assertTrue(marker.is_file())
+        self.assertIn("*", marker.read_text(encoding="utf-8"))
+
+    def test_a_gitignore_that_is_already_there_is_left_alone(self):
+        folder = Path(tempfile.mkdtemp(prefix="gssl-sealed-"))
+        (folder / ".gitignore").write_text("mine\n", encoding="utf-8")
+        write(folder, "divisions.json", [])
+        call_command("import_operations", str(folder), stdout=StringIO())
+        self.assertEqual(
+            (folder / ".gitignore").read_text(encoding="utf-8"), "mine\n",
+        )
+
+    def test_the_private_upload_directory_is_not_in_git(self):
+        """Feedback attachments and signed survey forms live there."""
+        from django.conf import settings
+
+        rules = (Path(settings.BASE_DIR).parent / ".gitignore").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("gssl_site/private/", rules)
+        self.assertIn("gssl_site/media/", rules)

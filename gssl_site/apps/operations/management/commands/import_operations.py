@@ -126,6 +126,7 @@ class Command(BaseCommand):
             folder.mkdir(parents=True, exist_ok=True)
         if not folder.is_dir():
             raise CommandError(f"{folder} is not a directory.")
+        self.seal(folder)
 
         self.dry_run = options["dry_run"]
         if options["api"]:
@@ -156,6 +157,31 @@ class Command(BaseCommand):
             )
 
         self.report()
+
+    @staticmethod
+    def seal(folder: Path) -> None:
+        """
+        Make the folder ignore itself.
+
+        What lands in it is names, phone numbers, national IDs and the
+        locations of people's homes. The folder is wherever somebody typed,
+        which may well be inside this repository, and one `git add -A` later
+        it would be on a public remote for good. A .gitignore holding `*`
+        costs nothing and closes that off wherever the folder is.
+        """
+        marker = folder / ".gitignore"
+        if marker.exists():
+            return
+        try:
+            marker.write_text(
+                "# Written by manage.py import_operations.\n"
+                "# What is in here is personal data from the old panel: names,\n"
+                "# phone numbers, national IDs. It is never committed.\n"
+                "*\n",
+                encoding="utf-8",
+            )
+        except OSError:
+            pass          # a read-only folder is not a reason to refuse
 
     # --- fetching ---
 
