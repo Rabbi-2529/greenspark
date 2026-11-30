@@ -15,6 +15,7 @@ import tempfile
 from datetime import date
 from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -265,3 +266,121 @@ class ConsoleTests(TestCase):
         survey.pdf_file.name = "surveys/2026/11/form.pdf"
         with self.assertRaises(ValueError):
             survey.pdf_file.url
+
+
+class FetchTests(TestCase):
+    """
+    Signing in to the old panel and pulling what it holds.
+
+    The network is not touched here: `request` is the one place that reaches
+    out, so the tests replace it and check everything around it -- the token,
+    the paging, and the refusal that comes back as a sentence rather than a
+    stack trace.
+    """
+
+    def command(self, answers):
+        """The command with its one networking method replaced."""
+        from apps.operations.management.commands import import_operations
+
+        cmd = import_operations.Command()
+        cmd.stdout = StringIO()
+        calls = []
+
+        def fake_request(url, token="", data=None):
+            calls.append((url, token, data))
+            answer = answers[url]
+            return answer() if callable(answer) else answer
+
+        cmd.request = fake_request
+        cmd.calls = calls
+        return cmd
+
+    def test_it_reads_the_token_out_of_the_sign_in(self):
+        cmd = self.command({
+            "https://old.test/auth/login/": {
+                "access": "the-token", "refresh": "r", "user": {"username": "x"},
+            },
+        })
+        self.assertEqual(cmd.sign_in("https://old.test", "x", "pw"), "the-token")
+        url, token, data = cmd.calls[0]
+        self.assertIn(b'"username": "x"', data)
+
+    def test_a_sign_in_with_no_token_in_it_says_so(self):
+        cmd = self.command({"https://old.test/auth/login/": {"detail": "ok"}})
+        with self.assertRaises(CommandError):
+            cmd.sign_in("https://old.test", "x", "pw")
+
+    def test_it_follows_every_page_of_a_long_list(self):
+        cmd = self.command({
+            "https://old.test/api/clients/": {
+                "count": 3, "next": "https://old.test/api/clients/?page=2",
+                "results": [{"id": 1}, {"id": 2}],
+            },
+            "https://old.test/api/clients/?page=2": {
+                "count": 3, "next": None, "results": [{"id": 3}],
+            },
+        })
+        rows = cmd.get_all("https://old.test/api/clients/", "the-token")
+        self.assertEqual([row["id"] for row in rows], [1, 2, 3])
+
+    def test_a_list_that_is_not_paginated_is_read_as_it_comes(self):
+        cmd = self.command({"https://old.test/api/products/": [{"id": 5}]})
+        self.assertEqual(cmd.get_all("https://old.test/api/products/", "t"),
+                         [{"id": 5}])
+
+    def test_the_password_is_never_an_argument(self):
+        """It would be in the shell's history and in the process list."""
+        from apps.operations.management.commands import import_operations
+
+        parser = import_operations.Command().create_parser("manage.py",
+                                                           "import_operations")
+        flags = {flag for action in parser._actions
+                 for flag in action.option_strings}
+        self.assertIn("--username", flags)
+        self.assertNotIn("--password", flags)
+        self.assertNotIn("--token", flags)
+
+    def test_a_refusal_comes_back_as_a_sentence(self):
+        import urllib.error
+
+        from apps.operations.management.commands import import_operations
+
+        cmd = import_operations.Command()
+        cmd.stdout = StringIO()
+
+        def refuse(*args, **kwargs):
+            raise urllib.error.HTTPError(
+                "https://old.test/api/clients/", 401, "Unauthorized", {}, None,
+            )
+
+        with mock.patch("urllib.request.urlopen", refuse):
+            with self.assertRaises(CommandError) as caught:
+                cmd.request("https://old.test/api/clients/", token="t")
+        self.assertIn("sign-in was refused", str(caught.exception))
+
+    def test_what_it_fetches_is_what_it_imports(self):
+        cmd = self.command({
+            "https://old.test/auth/login/": {"access": "t"},
+            "https://old.test/api/divisions/": [{"id": 1, "name": "Dhaka"}],
+            "https://old.test/api/districts/": [],
+            "https://old.test/api/upazilas/": [],
+            "https://old.test/api/regions/": [],
+            "https://old.test/api/clients/": [{"id": 2, "name": "A household"}],
+            "https://old.test/api/products/": [],
+            "https://old.test/api/sales/": [],
+            "https://old.test/survey/survey-data/": [],
+        })
+        folder = Path(tempfile.mkdtemp(prefix="gssl-fetched-"))
+        with mock.patch.dict("os.environ", {"OLD_PANEL_PASSWORD": "pw"}):
+            cmd.fetch("https://old.test", "someone", folder)
+        self.assertEqual(
+            json.loads((folder / "divisions.json").read_text(encoding="utf-8")),
+            [{"id": 1, "name": "Dhaka"}],
+        )
+        # And it says what it has just written to disk.
+        self.assertIn("national IDs", cmd.stdout.getvalue())
+
+        out = StringIO()
+        call_command("import_operations", str(folder), stdout=out)
+        self.assertEqual(Division.objects.get().name, "Dhaka")
+        self.assertEqual(HouseholdClient.objects.get().name, "A household")

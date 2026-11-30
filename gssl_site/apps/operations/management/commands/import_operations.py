@@ -5,6 +5,18 @@ The programme's clients, stoves, sales and surveys live behind the Next.js
 admin's API, served by the Django app on the droplet. This command takes what
 those endpoints answer -- saved as files -- and loads it here.
 
+There are two ways to use it. The short one signs in and fetches everything
+itself -- the password is typed at the prompt, never passed as an argument,
+because an argument is in the shell's history and in the process list:
+
+    python manage.py import_operations old/ \\
+        --api https://ics.greensparksolutions.com --username NAME --dry-run
+    python manage.py import_operations old/ \\
+        --api https://ics.greensparksolutions.com --username NAME
+
+The long one is for when the server can only be reached from somewhere else:
+save each endpoint by hand and point the command at the folder.
+
     curl -H "Authorization: Bearer $TOKEN" https://HOST/api/divisions/  > old/divisions.json
     curl -H "Authorization: Bearer $TOKEN" https://HOST/api/districts/  > old/districts.json
     curl -H "Authorization: Bearer $TOKEN" https://HOST/api/upazilas/   > old/upazilas.json
@@ -32,7 +44,11 @@ Three things it is careful about:
 
 from __future__ import annotations
 
+import getpass
 import json
+import os
+import urllib.error
+import urllib.request
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -61,6 +77,20 @@ PLAN = [
     ("surveys.json", Survey, "same", {"region": Region, "client": Client}),
 ]
 
+# file name -> the path that answers it on the old server.
+ENDPOINTS = {
+    "divisions.json": "/api/divisions/",
+    "districts.json": "/api/districts/",
+    "upazilas.json": "/api/upazilas/",
+    "regions.json": "/api/regions/",
+    "clients.json": "/api/clients/",
+    "products.json": "/api/products/",
+    "sales.json": "/api/sales/",
+    "surveys.json": "/survey/survey-data/",
+}
+LOGIN_PATH = "/auth/login/"
+TIMEOUT = 60
+
 # Keys that are bookkeeping in the old system and mean nothing here.
 IGNORED = {"id", "created_at", "updated_at", "created", "modified", "url"}
 # Keys whose value is a file on the old server.
@@ -72,7 +102,19 @@ class Command(BaseCommand):
     help = "Load the old panel's clients, products, sales and surveys from its own JSON."
 
     def add_arguments(self, parser):
-        parser.add_argument("directory", help="Where the saved JSON files are.")
+        parser.add_argument(
+            "directory",
+            help="Where the JSON files are — or, with --api, where to save them.",
+        )
+        parser.add_argument(
+            "--api", metavar="URL",
+            help="Fetch from the old panel instead of reading files, e.g. "
+                 "--api https://ics.greensparksolutions.com. What comes back is "
+                 "saved into the directory as well as imported.",
+        )
+        parser.add_argument(
+            "--username", help="The account to sign in with, for --api.",
+        )
         parser.add_argument(
             "--dry-run", action="store_true",
             help="Read everything and report, without writing a row.",
@@ -80,10 +122,14 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         folder = Path(options["directory"])
+        if options["api"]:
+            folder.mkdir(parents=True, exist_ok=True)
         if not folder.is_dir():
             raise CommandError(f"{folder} is not a directory.")
 
         self.dry_run = options["dry_run"]
+        if options["api"]:
+            self.fetch(options["api"], options["username"], folder)
         self.unknown: dict[str, set[str]] = defaultdict(set)
         self.files: dict[str, int] = defaultdict(int)
         found_any = False
@@ -110,6 +156,94 @@ class Command(BaseCommand):
             )
 
         self.report()
+
+    # --- fetching ---
+
+    def fetch(self, base: str, username: str, folder: Path) -> None:
+        """
+        Sign in to the old panel and save what each endpoint answers.
+
+        The password is never an argument: it would be in the shell's history
+        and in the process list. It is typed at the prompt, or put in
+        OLD_PANEL_PASSWORD for a run nobody is watching.
+        """
+        base = base.rstrip("/")
+        if not username:
+            raise CommandError("--api needs --username as well.")
+        password = os.environ.get("OLD_PANEL_PASSWORD") or getpass.getpass(
+            f"Password for {username} on {base}: "
+        )
+        if not password:
+            raise CommandError("No password given.")
+
+        token = self.sign_in(base, username, password)
+        for name, path in ENDPOINTS.items():
+            try:
+                rows = self.get_all(f"{base}{path}", token)
+            except CommandError as exc:
+                self.stdout.write(self.style.WARNING(f"{name:16} {exc}"))
+                continue
+            (folder / name).write_text(json.dumps(rows, indent=1), encoding="utf-8")
+            self.stdout.write(f"{name:16} {len(rows):5} fetched")
+
+        self.stdout.write("")
+        self.stdout.write(self.style.WARNING(
+            f"{folder} now holds names, phone numbers and national IDs. Keep it "
+            "off version control and delete it when the import is done."
+        ))
+        self.stdout.write("")
+
+    def sign_in(self, base: str, username: str, password: str) -> str:
+        answer = self.post(f"{base}{LOGIN_PATH}",
+                           {"username": username, "password": password})
+        for key in ("access", "token", "accessToken", "access_token"):
+            if isinstance(answer.get(key), str):
+                return answer[key]
+        data = answer.get("data") or {}
+        for key in ("access", "token", "accessToken", "access_token"):
+            if isinstance(data.get(key), str):
+                return data[key]
+        raise CommandError(
+            "Signed in, but the answer carried no token. It was: "
+            + ", ".join(sorted(answer)[:8])
+        )
+
+    def get_all(self, url: str, token: str) -> list[dict]:
+        """Every page of one endpoint, following DRF's own "next"."""
+        rows: list[dict] = []
+        seen = 0
+        while url and seen < 500:          # a cap, not an expectation
+            answer = self.request(url, token=token)
+            if isinstance(answer, list):
+                rows += [row for row in answer if isinstance(row, dict)]
+                break
+            rows += [row for row in answer.get("results", []) if isinstance(row, dict)]
+            url = answer.get("next")
+            seen += 1
+        return rows
+
+    def post(self, url: str, payload: dict):
+        return self.request(url, data=json.dumps(payload).encode())
+
+    def request(self, url: str, token: str = "", data: bytes | None = None):
+        headers = {"Accept": "application/json", "User-Agent": "gssl-import/1.0"}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        request = urllib.request.Request(url, data=data, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
+                return json.loads(answer.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = {401: "the sign-in was refused", 403: "that account may not read this",
+                      404: "there is nothing at that address"}.get(
+                          exc.code, f"HTTP {exc.code}")
+            raise CommandError(f"{url}: {detail}.") from exc
+        except urllib.error.URLError as exc:
+            raise CommandError(f"{url}: could not be reached ({exc.reason}).") from exc
+        except json.JSONDecodeError as exc:
+            raise CommandError(f"{url}: did not answer with JSON.") from exc
 
     # --- reading ---
 
