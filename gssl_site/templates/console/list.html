@@ -129,6 +129,7 @@
         <p><a class="cns-link" href="{{ module.url }}">Clear the search</a></p>
       {% else %}
         <p>There are no {{ module.label_plural|lower }} yet.</p>
+        {% if module.extra.empty_hint %}<p class="cns-muted">{{ module.extra.empty_hint }}</p>{% endif %}
         {% if may_create %}
           <p><a class="cns-btn cns-btn--primary" href="{{ module.create_url }}">Add the first one</a></p>
         {% endif %}

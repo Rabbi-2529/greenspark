@@ -1258,6 +1258,14 @@ registry.register(Module(
 
 # --- The programme's own records --------------------------------------------
 #
+# What an empty one of these lists says. "Previous data not showing" was
+# asked of the Clients screen, so that is where the answer belongs.
+EMPTY_HINT = (
+    "These come from the old panel. The Overview says how to bring them over "
+    "- until then the list is empty because nothing has been imported, not "
+    "because nothing exists."
+)
+#
 # Clients, surveys, products and sales: the menus the panel Green Spark had
 # before carried, rebuilt here. These hold personal data -- a household's
 # name, their NID, their phone number and the location of their home -- so
@@ -1325,6 +1333,7 @@ registry.register(Module(
     select_related=("region",),
     extra={
         "exportable": True,
+        "empty_hint": EMPTY_HINT,
         "export_columns": [
             "legacy_id", "name", "date_of_birth", "sex", "national_id",
             "contact_no_mobile", "email", "address", "house_no", "village",
@@ -1394,6 +1403,7 @@ registry.register(Module(
     select_related=("region", "client"),
     extra={
         "exportable": True,
+        "empty_hint": EMPTY_HINT,
         "file_fields": ("pdf_file",),
     },
     view_rank=roles.PUBLISHER,
@@ -1430,7 +1440,7 @@ registry.register(Module(
     ),
     search_fields=("title", "description"),
     ordering=("title",),
-    extra={"exportable": True},
+    extra={"exportable": True, "empty_hint": EMPTY_HINT},
     view_rank=roles.EDITOR,
     edit_rank=roles.EDITOR,
     delete_rank=roles.ADMINISTRATOR,
@@ -1463,7 +1473,7 @@ registry.register(Module(
     ),
     ordering=("-sold_on", "-pk"),
     select_related=("client", "product", "region"),
-    extra={"exportable": True},
+    extra={"exportable": True, "empty_hint": EMPTY_HINT},
     view_rank=roles.PUBLISHER,
     edit_rank=roles.PUBLISHER,
     delete_rank=roles.ADMINISTRATOR,

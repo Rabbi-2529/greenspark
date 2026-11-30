@@ -3,48 +3,110 @@
 {% block title %}Overview{% endblock %}
 
 {% block content %}
-  <header class="cns-head">
-    <div>
-      <p class="cns-eyebrow">Console</p>
-      <h1 class="cns-h1">Overview</h1>
+  <header class="cns-welcome">
+    <div class="cns-welcome__words">
+      <p class="cns-eyebrow">{{ today|date:"l, j F Y" }}</p>
+      <h1 class="cns-h1">Welcome back, {{ user.get_username }}</h1>
       <p class="cns-lede">
-        Signed in as <strong>{{ user.get_username }}</strong> — {{ console_role|lower }}.
+        Signed in as {{ console_role|lower }}. Everything on the website and
+        every record the programme keeps is in the menu on the left.
       </p>
     </div>
+    <a class="cns-btn cns-btn--primary" href="/" target="_blank" rel="noopener">
+      <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-external"></use></svg>
+      View the website
+    </a>
   </header>
 
-  {% if waiting %}
+  {% if attention %}
     <section class="cns-section" aria-labelledby="cns-waiting">
       <h2 class="cns-h2" id="cns-waiting">Waiting for you</h2>
-      <div class="cns-stats">
-        {% for item in waiting %}
-          <a class="cns-stat cns-stat--{{ item.tone }}" href="{{ item.url }}">
-            <span class="cns-stat__value">{{ item.count }}</span>
-            <span class="cns-stat__label">{{ item.label }}</span>
-            {% if not item.count %}<span class="cns-stat__note">{{ item.empty }}</span>{% endif %}
+      <div class="cns-cards">
+        {% for item in attention %}
+          <a class="cns-card{% if item.count %} cns-card--warn{% endif %}" href="{{ item.url }}">
+            <span class="cns-card__icon">
+              <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-{{ item.icon }}"></use></svg>
+            </span>
+            <span class="cns-card__value">{{ item.count }}</span>
+            <span class="cns-card__label">{{ item.label }}</span>
+            {% if not item.count %}<span class="cns-card__note">{{ item.calm }}</span>{% endif %}
           </a>
         {% endfor %}
       </div>
     </section>
   {% endif %}
 
-  <section class="cns-section" aria-labelledby="cns-sections">
-    <h2 class="cns-h2" id="cns-sections">What you can edit</h2>
-    <div class="cns-tiles">
-      {% for tile in tiles %}
-        <a class="cns-tile" href="{{ tile.module.url }}">
-          <svg class="cns-icon cns-icon--lg" aria-hidden="true"><use href="#cns-i-{{ tile.module.icon }}"></use></svg>
-          <span class="cns-tile__title">{{ tile.module.label_plural }}</span>
-          <span class="cns-tile__count">{{ tile.count }} {% if tile.count == 1 %}row{% else %}rows{% endif %}</span>
-          {% if tile.module.blurb %}<span class="cns-tile__blurb">{{ tile.module.blurb }}</span>{% endif %}
-        </a>
-      {% empty %}
-        <p class="cns-empty">
-          Your account has no sections yet. An administrator needs to give it a role.
-        </p>
-      {% endfor %}
-    </div>
-  </section>
+  {% if needs_import %}
+    <section class="cns-section" aria-labelledby="cns-import">
+      <div class="cns-notice">
+        <span class="cns-notice__icon">
+          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-warn"></use></svg>
+        </span>
+        <div class="cns-notice__body">
+          <h2 class="cns-h3" id="cns-import">The programme's records are not here yet</h2>
+          <p>
+            Clients, surveys, products and sales are still in the old panel.
+            One command signs in, fetches them and loads them — run it from
+            the <code>gssl_site</code> folder, and it will ask for the password:
+          </p>
+          <p><code class="cns-code">manage.py import_operations old/ --api https://ics.greensparksolutions.com --username NAME</code></p>
+          <p class="cns-muted">
+            Add <code>--dry-run</code> first to see what it finds without
+            writing anything. Delete the <code>old/</code> folder afterwards:
+            it holds names, phone numbers and national IDs.
+          </p>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if programme %}
+    <section class="cns-section" aria-labelledby="cns-programme">
+      <h2 class="cns-h2" id="cns-programme">The programme</h2>
+      <div class="cns-figures">
+        {% for figure in programme %}
+          <a class="cns-figure" href="{{ figure.url }}">
+            <span class="cns-figure__value">{{ figure.value }}</span>
+            <span class="cns-figure__label">{{ figure.label }}</span>
+            {% if figure.note %}<span class="cns-figure__note">{{ figure.note }}</span>{% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if website %}
+    <section class="cns-section" aria-labelledby="cns-website">
+      <h2 class="cns-h2" id="cns-website">The website</h2>
+      <div class="cns-figures">
+        {% for figure in website %}
+          <a class="cns-figure" href="{{ figure.url }}">
+            <span class="cns-figure__value">{{ figure.value }}</span>
+            <span class="cns-figure__label">{{ figure.label }}</span>
+            {% if figure.note %}<span class="cns-figure__note">{{ figure.note }}</span>{% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if shortcuts %}
+    <section class="cns-section" aria-labelledby="cns-jump">
+      <h2 class="cns-h2" id="cns-jump">Jump to</h2>
+      <div class="cns-jump">
+        {% for item in shortcuts %}
+          <a class="cns-jump__item" href="{{ item.url }}">
+            <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-{{ item.module.icon }}"></use></svg>
+            {{ item.module.label_plural }}
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% else %}
+    <p class="cns-empty">
+      Your account has no sections yet. An administrator needs to give it a role.
+    </p>
+  {% endif %}
 
   {% if recent %}
     <section class="cns-section" aria-labelledby="cns-recent">

@@ -1173,3 +1173,73 @@ class PhotographUploadTests(TestCase):
         ).content.decode()
         self.assertIn('enctype="multipart/form-data"', body)
         self.assertIn('type="file"', body)
+
+
+class OverviewTests(TestCase):
+    """
+    The front page is a dashboard, not a list of every screen.
+
+    It used to be thirty-six tiles of equal weight. The menu lists them all
+    now, so this page says where things stand instead — and it answers, where
+    somebody is standing when they ask it, why the programme's lists are
+    empty.
+    """
+
+    def setUp(self):
+        self.admin = make_user("overview-admin", rank=roles.ADMINISTRATOR)
+        self.client.force_login(self.admin)
+
+    def body(self) -> str:
+        response = self.client.get(reverse("console:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_it_opens_and_greets_the_account(self):
+        body = self.body()
+        self.assertIn("Welcome back, overview-admin", body)
+        self.assertIn("Waiting for you", body)
+
+    def test_it_counts_the_website_as_it_stands(self):
+        from apps.content.models import Page
+        from apps.content.models.pages import LIVE
+
+        body = self.body()
+        self.assertIn("Pages live", body)
+        self.assertIn(f">{Page.objects.filter(status=LIVE).count()}<", body)
+        self.assertIn("Gallery albums", body)
+
+    def test_it_says_why_the_programmes_lists_are_empty(self):
+        body = self.body()
+        # Template text, not a variable, so the apostrophe is not escaped.
+        self.assertIn("records are not here yet", body)
+        self.assertIn("import_operations", body)
+
+    def test_and_stops_saying_it_once_they_are_there(self):
+        from apps.operations.models import Client as HouseholdClient
+
+        HouseholdClient.objects.create(name="A household")
+        body = self.body()
+        self.assertNotIn("records are not here yet", body)
+        self.assertIn("Households registered", body)
+
+    def test_an_empty_list_says_the_same_thing_on_its_own_screen(self):
+        body = self.client.get(registry.get("clients").url()).content.decode()
+        self.assertIn("nothing has been imported", body)
+
+    def test_a_website_editor_is_shown_no_household_figures(self):
+        """Their rank does not reach the records, so nor do the numbers."""
+        self.client.force_login(make_user("overview-editor", rank=roles.EDITOR))
+        body = self.body()
+        self.assertNotIn("Households registered", body)
+        self.assertNotIn("records are not here yet", body)
+        self.assertIn("Pages live", body)
+
+    def test_an_account_with_no_role_is_told_what_is_missing(self):
+        self.client.force_login(make_user("overview-nobody", rank=roles.VIEWER))
+        self.assertIn("needs to give it a role", self.body())
+
+    def test_the_page_carries_no_inline_style_or_script(self):
+        """The console runs under the site's CSP, like every other screen."""
+        body = self.body()
+        self.assertNotIn("style=", body)
+        self.assertNotIn("<script>", body)
