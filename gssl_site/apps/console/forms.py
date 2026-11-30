@@ -42,6 +42,22 @@ def theme(form: forms.BaseForm) -> None:
         existing = widget.attrs.get("class", "")
         widget.attrs["class"] = f"{existing} {css}".strip()
 
+        # A date field gets the browser's own calendar, and a time field its
+        # clock. Django renders both as a plain text box, which is a format
+        # to guess at -- is 06/07 June or July? -- and nothing to pick from.
+        # The value has to be in the one format these inputs read, so the
+        # widget's format is set as well as its type; Django's DateField
+        # already accepts that format back.
+        if isinstance(widget, forms.DateTimeInput):
+            widget.input_type = "datetime-local"
+            widget.format = "%Y-%m-%dT%H:%M"
+        elif isinstance(widget, forms.DateInput):
+            widget.input_type = "date"
+            widget.format = "%Y-%m-%d"
+        elif isinstance(widget, forms.TimeInput):
+            widget.input_type = "time"
+            widget.format = "%H:%M"
+
         if isinstance(widget, forms.Textarea):
             widget.attrs.setdefault("rows", 4)
             # A field that runs the limited-HTML validator is the one an editor

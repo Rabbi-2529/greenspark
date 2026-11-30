@@ -1,4 +1,4 @@
-<div class="cns-field{% if field.errors %} has-error{% endif %}{% if field.widget_type == 'checkbox' %} cns-field--check{% endif %}">
+<div class="cns-field{% if field.errors %} has-error{% endif %}{% if field.widget_type == 'checkbox' %} cns-field--check{% endif %}{% if field.widget_type == 'textarea' %} cns-field--wide{% endif %}">
   {% if field.widget_type == 'checkbox' %}
     <label class="cns-checkrow" for="{{ field.id_for_label }}">
       {{ field }}

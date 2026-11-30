@@ -475,23 +475,41 @@
 .cns-form { max-width: 46rem; }
 .cns-form--wide { max-width: 72rem; }
 
+/* A section of a form is a heading on a rule, not a box: the shape of the
+   panel Green Spark had before, and the shape they asked for. Boxes inside
+   boxes is what thirty fields in seven cards looked like. */
 .cns-fieldset {
-  margin: 0 0 var(--gs-space-6); padding: var(--gs-space-5);
-  border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-lg);
-  background: var(--gs-color-surface);
+  margin: 0 0 var(--gs-space-8); padding: 0;
+  border: 0; background: none; min-width: 0;
 }
 .cns-legend {
-  padding: 0 var(--gs-space-2);
+  display: flex; align-items: center; gap: var(--gs-space-4);
+  width: 100%; margin-bottom: var(--gs-space-5); padding: 0;
   font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
   letter-spacing: var(--gs-ls-caps); text-transform: uppercase;
-  color: var(--gs-color-text-muted);
+  color: var(--gs-leaf-700);
 }
-.cns-grid { display: grid; gap: var(--gs-space-5); grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
-.cns-grid--tight { gap: var(--gs-space-3); }
+.cns-legend::before, .cns-legend::after {
+  content: ""; flex: 1 1 auto; height: 1px; background: var(--gs-color-border);
+}
+
+/* Two columns, as theirs has, and one on a phone. */
+.cns-grid {
+  display: grid; gap: var(--gs-space-4) var(--gs-space-8);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 768px) {
+  .cns-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cns-field--wide { grid-column: 1 / -1; }
+}
+.cns-grid--tight { gap: var(--gs-space-3) var(--gs-space-5); }
 
 .cns-field { display: flex; flex-direction: column; gap: var(--gs-space-2); min-width: 0; }
 .cns-field--check { justify-content: center; }
-.cns-label { font-size: var(--gs-fs-small); font-weight: var(--gs-fw-medium); }
+.cns-label {
+  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-medium);
+  color: var(--gs-leaf-700);
+}
 .cns-req { color: var(--gs-danger-700); text-decoration: none; }
 .cns-help { font-size: var(--gs-fs-xs); color: var(--gs-color-text-muted); }
 .cns-help ul { margin: var(--gs-space-1) 0 0; padding-left: var(--gs-space-5); }
@@ -502,16 +520,17 @@
 }
 
 .cns-input, .cns-select, .cns-textarea, .cns-file {
-  width: 100%; padding: var(--gs-space-3) var(--gs-space-4);
-  border: 1px solid var(--gs-color-border-strong);
-  border-radius: var(--gs-radius-md);
+  width: 100%; padding: var(--gs-space-2) var(--gs-space-3);
+  border: 1px solid var(--gs-leaf-100);
+  border-radius: var(--gs-radius-sm);
   background: var(--gs-color-surface);
   color: var(--gs-color-text);
   font-family: inherit; font-size: var(--gs-fs-small); line-height: 1.4;
 }
 .cns-textarea { resize: vertical; min-height: 6rem; }
 .cns-select { appearance: none; padding-right: var(--gs-space-8); background-image: none; }
-.cns-input:hover, .cns-select:hover, .cns-textarea:hover { border-color: var(--gs-stone-500); }
+.cns-input:hover, .cns-select:hover, .cns-textarea:hover { border-color: var(--gs-leaf-500); }
+.cns-input:focus, .cns-select:focus, .cns-textarea:focus { border-color: var(--gs-leaf-600); }
 .cns-field.has-error .cns-input,
 .cns-field.has-error .cns-select,
 .cns-field.has-error .cns-textarea { border-color: var(--gs-danger-700); background: var(--gs-danger-100); }
@@ -922,3 +941,21 @@
     margin: 0 0 var(--gs-space-5); padding: 0 0 var(--gs-space-4);
   }
 }
+
+/* The foot of a form: one wide primary action, centred, as the panel Green
+   Spark had before ends its forms. The bar at the top is still there for
+   somebody halfway down a long one. */
+.cns-form .cns-actions {
+  justify-content: center;
+  margin-top: var(--gs-space-8);
+  padding-top: var(--gs-space-6);
+  border-top: 1px solid var(--gs-color-border);
+}
+.cns-form .cns-actions .cns-btn--primary {
+  min-width: min(26rem, 100%);
+  justify-content: center;
+}
+.cns-form .cns-actions__end { margin-left: auto; }
+
+/* An inline row keeps its card: those do need telling apart. */
+.cns-inline .cns-legend { color: var(--gs-color-text-muted); }

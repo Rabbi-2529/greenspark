@@ -139,24 +139,39 @@ class EditorRankTests(TestCase):
         people's information, so it ranks with the impact figures: a publisher
         changes it, an editor only reads it.
 
-        The list opens; the form answers 403. That is how the console has
-        behaved since Phase 1 for every module whose edit rank is above its
-        view rank -- the impact figures and all four settings records -- so
-        this test documents it rather than asking Phase 5 to change it. It is
-        a rough edge: an editor clicking a row in a list they are allowed to
-        see gets a refusal instead of a read-only view of it. Noted in
-        CMS-PLAN.md for Phase 9, which is where editorial safety lives.
+        Until Phase 9 the form answered 403 -- an editor clicking a row in a
+        list they are allowed to see got a refusal rather than a view of it,
+        which read as a fault in the console. They get the record now, and
+        no form to change it with.
         """
         module = registry.get("policy-sections")
         row = module.model.objects.first()
         self.assertEqual(self.client.get(module.url()).status_code, 200)
-        self.assertEqual(self.client.get(module.edit_url(row.pk)).status_code, 403)
+
+        response = self.client.get(module.edit_url(row.pk))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], module.view_url(row.pk))
+
+        read_only = self.client.get(module.view_url(row.pk))
+        self.assertEqual(read_only.status_code, 200)
+        self.assertFalse(read_only.context["may_edit"])
 
     def test_the_impact_figures_behave_the_same_way(self):
         module = registry.get("counters")
         row = module.model.objects.first()
         self.assertEqual(self.client.get(module.url()).status_code, 200)
-        self.assertEqual(self.client.get(module.edit_url(row.pk)).status_code, 403)
+        response = self.client.get(module.edit_url(row.pk))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.get(response["Location"]).status_code, 200)
+
+    def test_somebody_with_no_rank_at_all_is_still_refused(self):
+        """The read-only view is for people allowed to read it."""
+        nobody = User.objects.create_user(
+            username="nobody-at-all", password=self.password, is_staff=True,
+        )
+        self.client.force_login(nobody)
+        module = registry.get("staff")
+        self.assertEqual(self.client.get(module.url()).status_code, 403)
 
     def test_an_editor_can_open_an_ordinary_content_form(self):
         module = registry.get("faq-topics")

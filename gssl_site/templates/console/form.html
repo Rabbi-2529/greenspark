@@ -149,4 +149,35 @@
       {% endif %}
     </div>
   </form>
+
+  {% if revisions %}
+    <section class="cns-section" aria-labelledby="cns-revisions">
+      <h2 class="cns-h2" id="cns-revisions">Earlier versions</h2>
+      <p class="cns-lede">
+        Every save keeps a copy. Putting one back keeps what is here first,
+        so a restore can itself be undone. It puts back this record's own
+        fields — not the rows listed under it, which have their own history.
+      </p>
+      <ul class="cns-feed">
+        {% for revision in revisions %}
+          <li class="cns-feed__item">
+            <span class="cns-feed__when">{{ revision.at|date:"j M Y, H:i" }}</span>
+            <span class="cns-feed__what">
+              <strong>{{ revision.actor_label|default:"someone" }}</strong>
+              {{ revision.note|default:"saved it" }}
+            </span>
+            {% if may_edit %}
+              <form class="cns-inlineform" method="post"
+                    action="{% url 'console:restore' module.slug object.pk revision.pk %}">
+                {% csrf_token %}
+                <button class="cns-btn cns-btn--sm cns-btn--quiet" type="submit">
+                  Put this back
+                </button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
 {% endblock %}

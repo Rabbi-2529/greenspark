@@ -235,10 +235,26 @@ class ConsoleTests(TestCase):
         self.client.force_login(staff)
 
     def test_the_senders_words_cannot_be_edited_anywhere(self):
+        """
+        There is no form over them. Asking for the edit address gives the
+        record read-only, which is what Phase 9 did for every module whose
+        edit rank is above its view rank -- a refusal read as a fault.
+        """
+        from apps.console.registry import registry
+
+        module = registry.get("feedback")
         response = self.client.get(
             reverse("console:edit", args=["feedback", self.feedback.pk])
         )
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], module.view_url(self.feedback.pk))
+
+        detail = self.client.get(module.view_url(self.feedback.pk))
+        self.assertEqual(detail.status_code, 200)
+        body = detail.content.decode()
+        # The only form on that screen is the one for what Green Spark write.
+        self.assertIn("What we did about it", body)
+        self.assertNotIn('name="message"', body)
 
     def test_the_reply_and_the_note_are_written_on_the_detail_screen(self):
         detail = self.client.get(

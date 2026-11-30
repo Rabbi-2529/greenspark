@@ -1,0 +1,71 @@
+{% extends "console/base.html" %}
+
+{% block title %}Trash{% endblock %}
+
+{% block content %}
+  <header class="cns-head">
+    <div>
+      <p class="cns-eyebrow">Console</p>
+      <h1 class="cns-h1">Trash</h1>
+      <p class="cns-lede">
+        What has been deleted from the console, and the way back to it. Two
+        things worth knowing: putting a record back does not bring back the
+        rows that were deleted with it — an album's photographs went when the
+        album did — and emptying this is the one thing here that cannot be
+        undone.
+      </p>
+    </div>
+    {% if console_rank >= 3 and rows %}
+      <form class="cns-inlineform" method="post" action="{% url 'console:trash_empty' %}">
+        {% csrf_token %}
+        <button class="cns-btn cns-btn--danger" type="submit">
+          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-trash"></use></svg>
+          Empty the trash
+        </button>
+      </form>
+    {% endif %}
+  </header>
+
+  {% if rows %}
+    <div class="cns-tablewrap">
+      <table class="cns-table">
+        <thead>
+          <tr>
+            <th class="cns-th">Deleted</th>
+            <th class="cns-th">What</th>
+            <th class="cns-th">Which one</th>
+            <th class="cns-th">By</th>
+            <th class="cns-th cns-th--actions"><span class="cns-sr">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td class="cns-td">{{ row.revision.at|date:"j M Y, H:i" }}</td>
+              <td class="cns-td">
+                {% if row.module %}{{ row.module.label }}{% else %}{{ row.what }}{% endif %}
+              </td>
+              <td class="cns-td is-wrap">{{ row.revision.object_label }}</td>
+              <td class="cns-td"><span class="cns-muted">{{ row.revision.actor_label|default:"someone" }}</span></td>
+              <td class="cns-td cns-td--actions">
+                <form class="cns-inlineform" method="post"
+                      action="{% url 'console:trash_restore' row.revision.pk %}">
+                  {% csrf_token %}
+                  <button class="cns-btn cns-btn--sm" type="submit">Put it back</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="cns-empty">
+      <p>Nothing has been deleted.</p>
+      <p class="cns-muted">
+        Anything deleted in the console turns up here, with a button to put
+        it back.
+      </p>
+    </div>
+  {% endif %}
+{% endblock %}

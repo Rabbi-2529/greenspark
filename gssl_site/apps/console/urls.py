@@ -25,6 +25,13 @@ urlpatterns = [
     # routes on purpose: "web" would otherwise be read as a module slug.
     path("web/<slug:name>/", views.PageDetailView.as_view(), name="page"),
 
+    # What has been deleted, and the way back. Above the module routes for
+    # the same reason.
+    path("trash/", views.TrashView.as_view(), name="trash"),
+    path("trash/<int:revision>/restore/", views.TrashRestoreView.as_view(),
+         name="trash_restore"),
+    path("trash/empty/", views.TrashEmptyView.as_view(), name="trash_empty"),
+
     # Every module, through the same six views.
     path("<slug:slug>/", views.ModuleListView.as_view(), name="list"),
     path("<slug:slug>/data/", views.ModuleDataView.as_view(), name="data"),
@@ -37,4 +44,6 @@ urlpatterns = [
     path("<slug:slug>/<int:pk>/publish/", views.ModulePublishView.as_view(), name="publish"),
     path("<slug:slug>/<int:pk>/file/<slug:field>/", views.ModuleFileView.as_view(), name="file"),
     path("<slug:slug>/<int:pk>/note/", views.ModuleNoteView.as_view(), name="note"),
+    path("<slug:slug>/<int:pk>/restore/<int:revision>/",
+         views.ModuleRestoreView.as_view(), name="restore"),
 ]

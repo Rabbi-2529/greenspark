@@ -24,7 +24,7 @@ from django.shortcuts import redirect
 from django.utils import timezone
 from django.views import View
 
-from .. import audit
+from .. import audit, revisions
 from ..forms import ConsoleModelForm
 from .crud import ModuleQueryMixin
 
@@ -172,3 +172,43 @@ class ModuleNoteView(ModuleQueryMixin, View):
                          module=module.slug, changes=changed)
             messages.success(request, "Saved.")
         return redirect(module.view_url(obj.pk))
+
+
+class ModuleRestoreView(ModuleQueryMixin, View):
+    """
+    Put a record back the way one of its revisions has it.
+
+    POST only, like the publish switch: a link somebody can follow by
+    accident, or a crawler can follow on their behalf, must not rewrite a
+    record. What is there now is kept first, so this can be undone by
+    restoring the revision it writes.
+    """
+
+    action = "edit"
+
+    def post(self, request, *args, **kwargs):
+        from ..models import Revision
+
+        module = self.module
+        obj = self.get_object_or_404()
+        revision = Revision.objects.filter(
+            pk=kwargs.get("revision"),
+            model_label=module.model._meta.label_lower,
+            object_id=str(obj.pk),
+        ).first()
+        if revision is None:
+            raise Http404("No such revision of this record.")
+
+        if revisions.restore(revision, obj, user=request.user):
+            audit.record(
+                request, audit.AuditEntry.UPDATE, obj=obj, module=module.slug,
+                note=f"restored the version from {revision.at:%d %b %Y, %H:%M}",
+            )
+            messages.success(
+                request,
+                f"Put back as it was on {revision.at:%d %b %Y at %H:%M}. "
+                "The version you replaced is in the history, so this can be undone.",
+            )
+        else:
+            messages.error(request, "That version could not be read, so nothing changed.")
+        return redirect(module.edit_url(obj.pk))

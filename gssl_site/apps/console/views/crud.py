@@ -27,7 +27,7 @@ from django.utils.http import urlencode
 from django.views import View
 from django.views.generic import ListView
 
-from .. import audit
+from .. import audit, revisions
 from ..forms import ConsoleModelForm
 from ..mixins import ConsoleAccessMixin
 from ..models import AuditEntry
@@ -297,6 +297,18 @@ class ModuleEditView(ModuleMixin, View):
         return "pk" not in self.kwargs
 
     def check_access(self, request):
+        if self.module is None:
+            raise Http404("No such console module")
+        # Somebody allowed to read this list, but not to change it, used to
+        # get a refusal for clicking a row in it -- true since Phase 1 for
+        # the impact figures, the settings records and the privacy policy.
+        # They get the record, read-only, which is what they came for.
+        if (
+            not self.is_create
+            and self.module.may_view(request.user)
+            and not self.module.may_edit(request.user)
+        ):
+            return redirect(self.module.view_url(self.kwargs["pk"]))
         refused = super().check_access(request)
         if refused is not None:
             return refused
@@ -369,6 +381,12 @@ class ModuleEditView(ModuleMixin, View):
             module=self.module.slug,
             changes=audit.changes_from_form(form),
         )
+        # And a copy of the record as it now is, so there is a way back from
+        # the next change as well as a note of this one.
+        revisions.record(
+            obj, user=request.user,
+            note="created" if self.is_create else "saved",
+        )
         messages.success(
             request,
             f"{self.module.label} “{obj}” was {'created' if self.is_create else 'saved'}.",
@@ -383,6 +401,9 @@ class ModuleEditView(ModuleMixin, View):
             object=instance,
             is_create=self.is_create,
             cancel_url=self.module.url(),
+            revisions=(
+                [] if instance is None else list(revisions.history(instance)[:10])
+            ),
         )
         return render(self.request, self.template_name, context, status=status)
 
@@ -477,6 +498,10 @@ class ModuleDeleteView(ModuleMixin, View):
             request, AuditEntry.DELETE, obj=obj, module=self.module.slug,
             changes=audit.snapshot(obj, self.module.form_fields),
         )
+        # Kept before it goes, so Trash has something to put back. The copy
+        # is the record's own fields; rows that cascade with it are gone,
+        # which the confirmation page says and the trash repeats.
+        revisions.record(obj, user=request.user, note=revisions.DELETED)
         obj.delete()
         messages.success(request, f"{self.module.label} “{label}” was deleted.")
         return redirect(self.module.url())

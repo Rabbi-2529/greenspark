@@ -76,3 +76,39 @@ class AuditEntry(models.Model):
     @property
     def changed_fields(self) -> list[str]:
         return sorted(self.changes) if isinstance(self.changes, dict) else []
+
+
+class Revision(models.Model):
+    """
+    One record as it was at one moment.
+
+    Written on every save from the console, and read back by
+    apps/console/revisions.py. The data is Django's own serialisation of the
+    record, so restoring it is Django's own deserialisation rather than a
+    hand-written mapping that could put a value in the wrong column.
+    """
+
+    at = models.DateTimeField("saved", auto_now_add=True, db_index=True)
+    model_label = models.CharField(max_length=80, db_index=True)
+    object_id = models.CharField(max_length=50, db_index=True)
+    object_label = models.CharField("what", max_length=250, blank=True)
+
+    data = models.TextField("the record, as it was")
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="console_revisions",
+    )
+    # Kept as text, so history survives the account being deleted.
+    actor_label = models.CharField("who", max_length=150, blank=True)
+    note = models.CharField(max_length=120, blank=True)
+
+    class Meta:
+        ordering = ["-at", "-pk"]
+        verbose_name = "revision"
+        verbose_name_plural = "revisions"
+        indexes = [models.Index(fields=["model_label", "object_id", "-at"])]
+
+    def __str__(self) -> str:
+        return f"{self.object_label or self.model_label} — {self.at:%d %b %Y, %H:%M}"

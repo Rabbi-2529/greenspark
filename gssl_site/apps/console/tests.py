@@ -32,7 +32,7 @@ from apps.website.models import Enquiry
 
 from . import roles
 from .mixins import SEEN_KEY
-from .models import AuditEntry
+from .models import AuditEntry, Revision
 from .registry import registry
 
 User = get_user_model()
@@ -245,11 +245,24 @@ class RoleTests(TestCase):
         self.assertIn("Browser title", body)
 
     def test_an_enquiry_is_never_editable_through_a_form(self):
+        """
+        There is no form for one, and asking for the edit address gives the
+        record read-only rather than a refusal -- which is what Phase 9 did
+        for every module whose edit rank is above its view rank. The
+        guarantee is unchanged: nothing anywhere can rewrite what somebody
+        sent us.
+        """
         self.client.force_login(self.publisher)
+        module = registry.get("enquiries")
         response = self.client.get(
             reverse("console:edit", args=["enquiries", self.enquiry.pk])
         )
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], module.view_url(self.enquiry.pk))
+
+        read_only = self.client.get(module.view_url(self.enquiry.pk))
+        self.assertEqual(read_only.status_code, 200)
+        self.assertNotIn("<form", read_only.content.decode().split("cns-facts")[1])
 
     def test_an_enquiry_cannot_be_created_or_deleted_in_the_console(self):
         self.client.force_login(self.admin)
@@ -1321,3 +1334,244 @@ class EditScreenTests(TestCase):
         body = self.form()
         self.assertNotIn("<script>", body)
         self.assertNotIn(" style=", body)
+
+
+class RevisionTests(TestCase):
+    """
+    A way back.
+
+    The console is used by people who are not developers, on a live site,
+    with no staging. "Who changed this" the activity log already answered;
+    "put it back" it did not.
+    """
+
+    def setUp(self):
+        self.admin = make_user("reviser", rank=roles.ADMINISTRATOR)
+        self.client.force_login(self.admin)
+        self.album = Album.objects.create(
+            title="First title", slug="an-album", cover_photo="ics-phase-2",
+            cover_widths="480,960,1600", published=True, sort_order=60,
+        )
+
+    def save_the_album(self, title):
+        return self.client.post(
+            reverse("console:edit", args=["albums", self.album.pk]),
+            {
+                "title": title, "slug": "an-album", "lead": "",
+                "meta_description": "", "year": "", "cover_upload": "",
+                "cover_photo": "ics-phase-2", "cover_widths": "480,960,1600",
+                "published": "on", "sort_order": "60",
+                "albumimage-TOTAL_FORMS": "0", "albumimage-INITIAL_FORMS": "0",
+                "albumimage-MIN_NUM_FORMS": "0", "albumimage-MAX_NUM_FORMS": "1000",
+            },
+        )
+
+    def test_every_save_keeps_a_copy(self):
+        self.save_the_album("Second title")
+        self.save_the_album("Third title")
+        kept = Revision.objects.filter(
+            model_label="content.album", object_id=str(self.album.pk),
+        )
+        self.assertEqual(kept.count(), 2)
+        self.assertEqual(kept.first().actor_label, "reviser")
+
+    def test_the_form_offers_the_earlier_versions(self):
+        self.save_the_album("Second title")
+        body = self.client.get(
+            reverse("console:edit", args=["albums", self.album.pk])
+        ).content.decode()
+        self.assertIn("Earlier versions", body)
+        self.assertIn("Put this back", body)
+
+    def test_putting_one_back_restores_the_record(self):
+        self.save_the_album("Second title")
+        first = Revision.objects.filter(object_id=str(self.album.pk)).first()
+        self.save_the_album("Third title")
+        self.assertEqual(Album.objects.get(pk=self.album.pk).title, "Third title")
+
+        response = self.client.post(
+            reverse("console:restore", args=["albums", self.album.pk, first.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Album.objects.get(pk=self.album.pk).title, "Second title")
+
+    def test_a_restore_can_itself_be_undone(self):
+        """What was there is kept before it is replaced."""
+        self.save_the_album("Second title")
+        first = Revision.objects.filter(object_id=str(self.album.pk)).first()
+        self.save_the_album("Third title")
+        self.client.post(
+            reverse("console:restore", args=["albums", self.album.pk, first.pk])
+        )
+        before = Revision.objects.filter(
+            object_id=str(self.album.pk), note="before a restore",
+        ).first()
+        self.assertIsNotNone(before)
+        self.client.post(
+            reverse("console:restore", args=["albums", self.album.pk, before.pk])
+        )
+        self.assertEqual(Album.objects.get(pk=self.album.pk).title, "Third title")
+
+    def test_a_restore_is_post_only_and_logged(self):
+        self.save_the_album("Second title")
+        revision = Revision.objects.first()
+        url = reverse("console:restore", args=["albums", self.album.pk, revision.pk])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.client.post(url)
+        self.assertTrue(
+            AuditEntry.objects.filter(module="albums", note__contains="restored").exists()
+        )
+
+    def test_a_revision_of_another_record_is_not_offered(self):
+        """The id in the address is checked against the record, not trusted."""
+        other = Album.objects.create(
+            title="Another", slug="another", cover_photo="ics-phase-2", sort_order=61,
+        )
+        self.save_the_album("Second title")
+        mine = Revision.objects.first()
+        response = self.client.post(
+            reverse("console:restore", args=["albums", other.pk, mine.pk])
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_an_account_that_may_not_edit_cannot_restore(self):
+        self.client.force_login(make_user("reader-only", rank=roles.VIEWER))
+        self.save_the_album("Second title")        # refused anyway
+        revision = Revision.objects.create(
+            model_label="content.album", object_id=str(self.album.pk),
+            data="[]", object_label="x",
+        )
+        response = self.client.post(
+            reverse("console:restore", args=["albums", self.album.pk, revision.pk])
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_only_the_last_twenty_are_kept(self):
+        from apps.console import revisions as rev
+
+        for n in range(rev.KEEP + 5):
+            rev.record(self.album, user=self.admin, note=f"save {n}")
+        self.assertEqual(
+            Revision.objects.filter(object_id=str(self.album.pk)).count(), rev.KEEP,
+        )
+
+    def test_a_revision_that_cannot_be_read_changes_nothing(self):
+        from apps.console import revisions as rev
+
+        broken = Revision.objects.create(
+            model_label="content.album", object_id=str(self.album.pk),
+            data="not json at all", object_label="x",
+        )
+        self.assertFalse(rev.restore(broken, self.album, user=self.admin))
+        self.assertEqual(Album.objects.get(pk=self.album.pk).title, "First title")
+
+
+class DateFieldTests(TestCase):
+    """A date is picked from a calendar, not typed and hoped for."""
+
+    def setUp(self):
+        self.client.force_login(make_user("dates", rank=roles.ADMINISTRATOR))
+
+    def test_a_date_field_is_a_date_input_with_the_value_it_holds(self):
+        from apps.content.models import Event
+
+        event = Event.objects.first()
+        body = self.client.get(
+            reverse("console:edit", args=["events", event.pk])
+        ).content.decode()
+        self.assertIn('type="date" name="starts_on"', body)
+        self.assertIn(f'value="{event.starts_on:%Y-%m-%d}"', body)
+
+    def test_a_time_field_is_a_time_input(self):
+        from apps.content.models import Event
+
+        event = Event.objects.exclude(start_time=None).first()
+        body = self.client.get(
+            reverse("console:edit", args=["events", event.pk])
+        ).content.decode()
+        self.assertIn('type="time" name="start_time"', body)
+        self.assertIn(f'value="{event.start_time:%H:%M}"', body)
+
+    def test_what_the_calendar_posts_is_what_the_field_accepts(self):
+        """The input writes YYYY-MM-DD; the field has to read it back."""
+        from apps.content.models import Event
+
+        event = Event.objects.first()
+        response = self.client.post(
+            reverse("console:edit", args=["events", event.pk]),
+            {
+                "kind": event.kind, "title": event.title,
+                "notice_url": event.notice_url, "published_on": "2025-06-24",
+                "starts_on": "2026-02-01", "start_time": "14:30",
+                "ends_on": "", "feedback_starts_on": "", "feedback_ends_on": "",
+                "location": event.location, "published": "on",
+            },
+        )
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None))
+        after = Event.objects.get(pk=event.pk)
+        self.assertEqual(str(after.starts_on), "2026-02-01")
+        self.assertEqual(after.start_time.hour, 14)
+
+
+class TrashTests(TestCase):
+    """A delete used to be final. Now there is a way back from one."""
+
+    def setUp(self):
+        self.publisher = make_user("binner", rank=roles.PUBLISHER)
+        self.client.force_login(self.publisher)
+        self.album = Album.objects.create(
+            title="To be deleted", slug="to-be-deleted",
+            cover_photo="ics-phase-2", sort_order=70,
+        )
+
+    def delete_it(self):
+        return self.client.post(
+            reverse("console:delete", args=["albums", self.album.pk])
+        )
+
+    def test_a_deleted_record_turns_up_in_the_trash(self):
+        self.delete_it()
+        self.assertFalse(Album.objects.filter(pk=self.album.pk).exists())
+        body = self.client.get(reverse("console:trash")).content.decode()
+        self.assertIn("To be deleted", body)
+        self.assertIn("Put it back", body)
+
+    def test_putting_it_back_brings_the_record_back(self):
+        self.delete_it()
+        revision = Revision.objects.filter(note="deleted").first()
+        response = self.client.post(
+            reverse("console:trash_restore", args=[revision.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+        album = Album.objects.get(pk=self.album.pk)
+        self.assertEqual(album.title, "To be deleted")
+
+    def test_a_record_that_is_back_is_no_longer_in_the_trash(self):
+        self.delete_it()
+        revision = Revision.objects.filter(note="deleted").first()
+        self.client.post(reverse("console:trash_restore", args=[revision.pk]))
+        self.assertNotIn("Put it back", self.client.get(reverse("console:trash")).content.decode())
+
+    def test_an_editor_cannot_see_the_trash(self):
+        self.client.force_login(make_user("just-an-editor", rank=roles.EDITOR))
+        self.assertEqual(self.client.get(reverse("console:trash")).status_code, 403)
+
+    def test_only_an_administrator_can_empty_it(self):
+        self.delete_it()
+        response = self.client.post(reverse("console:trash_empty"))
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Revision.objects.filter(note="deleted").exists())
+
+        self.client.force_login(make_user("the-boss", rank=roles.ADMINISTRATOR))
+        response = self.client.post(reverse("console:trash_empty"))
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Revision.objects.filter(note="deleted").exists())
+
+    def test_emptying_it_is_post_only_and_logged(self):
+        self.client.force_login(make_user("the-other-boss", rank=roles.ADMINISTRATOR))
+        self.delete_it()
+        self.assertEqual(self.client.get(reverse("console:trash_empty")).status_code, 405)
+        self.client.post(reverse("console:trash_empty"))
+        self.assertTrue(
+            AuditEntry.objects.filter(module="trash", note__contains="emptied").exists()
+        )

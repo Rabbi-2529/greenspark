@@ -132,6 +132,7 @@ class ConsoleAccessMixin:
             "console_pages": site_pages(),
             "current_page": self.current_page(),
             "console_role": roles.label_of(self.request.user),
+            "trash_url": reverse("console:trash"),
             "console_rank": roles.rank_of(self.request.user),
             "breadcrumbs": self.breadcrumbs(),
         }
