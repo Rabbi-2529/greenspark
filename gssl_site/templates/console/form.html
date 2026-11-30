@@ -21,21 +21,35 @@
 {% endblock %}
 
 {% block content %}
-  <header class="cns-head">
-    <div>
-      <p class="cns-eyebrow">{{ module.label_plural }}</p>
-      <h1 class="cns-h1">{% if is_create %}New {{ module.label|lower }}{% else %}{{ object }}{% endif %}</h1>
-    </div>
-  </header>
-
-  {% if form.non_field_errors or form.errors %}
-    <p class="cns-note cns-note--danger">
-      {% for error in form.non_field_errors %}{{ error }}{% empty %}Nothing was saved. Please check the fields marked below.{% endfor %}
-    </p>
-  {% endif %}
-
   <form class="cns-form cns-form--wide" method="post" action="" enctype="multipart/form-data" data-guard novalidate>
     {% csrf_token %}
+
+    {% comment %}
+      The bar follows you down the page. These forms run to thirty fields and
+      seven sections; a Save button only at the foot of that is a scroll to
+      the bottom every time, and a reason not to save often.
+    {% endcomment %}
+    <div class="cns-formbar">
+      <div class="cns-formbar__words">
+        <p class="cns-eyebrow">{{ module.label_plural }}</p>
+        <h1 class="cns-h1">{% if is_create %}New {{ module.label|lower }}{% else %}{{ object }}{% endif %}</h1>
+      </div>
+      <div class="cns-formbar__actions">
+        <a class="cns-btn cns-btn--quiet" href="{{ cancel_url }}">Cancel</a>
+        {% if not is_create and may_delete %}
+          <a class="cns-btn cns-btn--danger cns-btn--sm" href="{% url 'console:delete' module.slug object.pk %}">Delete</a>
+        {% endif %}
+        <button class="cns-btn cns-btn--primary" type="submit">
+          {% if is_create %}Create{% else %}Save changes{% endif %}
+        </button>
+      </div>
+    </div>
+
+    {% if form.non_field_errors or form.errors %}
+      <p class="cns-note cns-note--danger">
+        {% for error in form.non_field_errors %}{{ error }}{% empty %}Nothing was saved. Please check the fields marked below.{% endfor %}
+      </p>
+    {% endif %}
 
     {% for heading, fields in groups %}
       <fieldset class="cns-fieldset">
@@ -57,18 +71,67 @@
             {% for error in block.formset.non_form_errors %}<li>{{ error }}</li>{% endfor %}
           </ul>
         {% endif %}
-        <div class="cns-inlines" data-inline="{{ block.inline.prefix }}">
+
+        <div class="cns-inlines" data-inline="{{ block.inline.prefix }}"
+             data-prefix="{{ block.formset.prefix }}" data-label="{{ block.inline.item_label }}">
           {% for subform in block.formset %}
-            <div class="cns-inline">
+            <div class="cns-inline" data-inline-row>
               {% for hidden in subform.hidden_fields %}{{ hidden }}{% endfor %}
+              <div class="cns-inline__head">
+                <span class="cns-inline__name">
+                  {{ block.inline.item_label }}
+                  <span class="cns-inline__n" data-inline-number>{{ forloop.counter }}</span>
+                </span>
+                {% if subform.DELETE %}
+                  <label class="cns-inline__remove" for="{{ subform.DELETE.id_for_label }}">
+                    {{ subform.DELETE }}
+                    <span>Remove when saved</span>
+                  </label>
+                {% endif %}
+              </div>
               <div class="cns-grid cns-grid--tight">
                 {% for field in subform.visible_fields %}
-                  {% include "console/partials/_field.html" with field=field %}
+                  {% if field.name != "DELETE" %}
+                    {% include "console/partials/_field.html" with field=field %}
+                  {% endif %}
                 {% endfor %}
               </div>
             </div>
           {% endfor %}
         </div>
+
+        {% comment %}
+          The blank row a new one is cloned from. Django's own empty_form,
+          with __prefix__ where the number goes; console.js swaps it and
+          counts the management form up. Without it, adding a tenth
+          photograph means saving nine times.
+        {% endcomment %}
+        <template data-inline-template="{{ block.formset.prefix }}">
+          <div class="cns-inline" data-inline-row>
+            {% for hidden in block.formset.empty_form.hidden_fields %}{{ hidden }}{% endfor %}
+            <div class="cns-inline__head">
+              <span class="cns-inline__name">
+                {{ block.inline.item_label }}
+                <span class="cns-inline__n" data-inline-number></span>
+              </span>
+            </div>
+            <div class="cns-grid cns-grid--tight">
+              {% for field in block.formset.empty_form.visible_fields %}
+                {% if field.name != "DELETE" %}
+                  {% include "console/partials/_field.html" with field=field %}
+                {% endif %}
+              {% endfor %}
+            </div>
+          </div>
+        </template>
+
+        <p class="cns-inlines__add">
+          <button class="cns-btn cns-btn--quiet" type="button"
+                  data-inline-add="{{ block.formset.prefix }}">
+            <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-plus"></use></svg>
+            Add another {{ block.inline.item_label|lower }}
+          </button>
+        </p>
       </fieldset>
     {% endfor %}
 

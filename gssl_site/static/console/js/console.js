@@ -113,12 +113,67 @@
     });
   }
 
+
+  /* ---- Another row on an inline ------------------------------------------
+     Django gives every formset an empty_form with __prefix__ where the
+     number goes. Cloning it and counting TOTAL_FORMS up is all "add
+     another" is. Without it, a tenth photograph means saving the album
+     nine times.
+
+     With JavaScript off the form still works: the server always renders one
+     blank row, so a row can still be added, one save at a time. */
+
+  function renumber(group) {
+    var n = 0;
+    group.querySelectorAll("[data-inline-row]").forEach(function (row) {
+      n += 1;
+      var badge = row.querySelector("[data-inline-number]");
+      if (badge) badge.textContent = String(n);
+    });
+  }
+
+  function wireInlineAdd() {
+    document.querySelectorAll("[data-inline-add]").forEach(function (button) {
+      var prefix = button.getAttribute("data-inline-add");
+      var group = document.querySelector('[data-prefix="' + prefix + '"]');
+      var template = document.querySelector(
+        '[data-inline-template="' + prefix + '"]'
+      );
+      var total = document.querySelector('input[name="' + prefix + '-TOTAL_FORMS"]');
+      if (!group || !template || !total) {
+        button.hidden = true;        /* nothing to clone: do not pretend */
+        return;
+      }
+
+      button.addEventListener("click", function () {
+        var index = parseInt(total.value, 10) || 0;
+        var markup = template.innerHTML.split("__prefix__").join(String(index));
+        var holder = document.createElement("div");
+        holder.innerHTML = markup;
+        var row = holder.firstElementChild;
+        if (!row) return;
+
+        group.appendChild(row);
+        total.value = String(index + 1);
+        renumber(group);
+
+        /* Select2 and the rich-text editor attach on load; tell them. */
+        document.dispatchEvent(
+          new CustomEvent("cns:rowadded", { detail: { row: row } })
+        );
+        var first = row.querySelector("input, select, textarea");
+        if (first) first.focus();
+      });
+    });
+  }
+
   /* ---- Go ---------------------------------------------------------------- */
 
   function start() {
     wireAutoSubmit();
     wireUnsavedGuard();
     wireReorder();
+    wireInlineAdd();
   }
 
   if (document.readyState === "loading") {

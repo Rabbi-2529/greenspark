@@ -1243,3 +1243,81 @@ class OverviewTests(TestCase):
         body = self.body()
         self.assertNotIn("style=", body)
         self.assertNotIn("<script>", body)
+
+
+class EditScreenTests(TestCase):
+    """
+    The form screen.
+
+    Two things it has to do that it did not: let somebody save without
+    scrolling past thirty fields to find the button, and let them add a
+    tenth photograph to an album without saving nine times.
+    """
+
+    def setUp(self):
+        self.client.force_login(make_user("form-admin", rank=roles.ADMINISTRATOR))
+        self.album = Album.objects.create(
+            title="A new album", slug="a-new-album", cover_photo="ics-phase-2",
+            published=False, sort_order=50,
+        )
+
+    def form(self) -> str:
+        response = self.client.get(
+            reverse("console:edit", args=["albums", self.album.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_save_is_at_the_top_as_well_as_the_bottom(self):
+        body = self.form()
+        self.assertIn("cns-formbar", body)
+        self.assertEqual(body.count("Save changes"), 2)
+
+    def test_an_inline_row_says_which_one_it_is(self):
+        AlbumImage.objects.create(
+            album=self.album, photo="gallery-1", widths="600,1600", alt="One.",
+        )
+        body = self.form()
+        self.assertIn("cns-inline__head", body)
+        self.assertIn("Photograph", body)
+        self.assertIn("Remove when saved", body)
+
+    def test_there_is_a_blank_row_to_clone_and_a_button_to_clone_it(self):
+        body = self.form()
+        self.assertIn('data-inline-template="albumimage"', body)
+        self.assertIn('data-inline-add="albumimage"', body)
+        self.assertIn("__prefix__", body)
+        self.assertIn("Add another photograph", body)
+
+    def test_a_row_added_on_the_page_saves(self):
+        """
+        The button clones Django's empty form and counts TOTAL_FORMS up.
+        This posts what that produces.
+        """
+        response = self.client.post(
+            reverse("console:edit", args=["albums", self.album.pk]),
+            {
+                "title": "A new album", "slug": "a-new-album", "lead": "",
+                "meta_description": "", "year": "", "cover_upload": "",
+                "cover_photo": "ics-phase-2", "cover_widths": "480,960,1600",
+                "sort_order": "50",
+                "albumimage-TOTAL_FORMS": "1", "albumimage-INITIAL_FORMS": "0",
+                "albumimage-MIN_NUM_FORMS": "0", "albumimage-MAX_NUM_FORMS": "1000",
+                "albumimage-0-id": "", "albumimage-0-album": str(self.album.pk),
+                "albumimage-0-upload": "", "albumimage-0-photo": "gallery-2",
+                "albumimage-0-widths": "600,1600",
+                "albumimage-0-alt": "Added from the form.",
+                "albumimage-0-caption": "", "albumimage-0-width": "",
+                "albumimage-0-height": "", "albumimage-0-sort_order": "1",
+            },
+        )
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None))
+        photo = AlbumImage.objects.get(album=self.album)
+        self.assertEqual(photo.alt, "Added from the form.")
+        # And the size was measured off the file, as it is anywhere else.
+        self.assertEqual((photo.width, photo.height), (600, 400))
+
+    def test_the_page_carries_no_inline_style_or_script(self):
+        body = self.form()
+        self.assertNotIn("<script>", body)
+        self.assertNotIn(" style=", body)

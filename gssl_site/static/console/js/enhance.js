@@ -92,6 +92,8 @@
 
   /* Inline formsets add rows after load; pick those up too. */
   document.addEventListener("cns:rowadded", function (event) {
-    enhanceSelects(event.target || document);
+    var row = (event.detail && event.detail.row) || event.target || document;
+    enhanceSelects(row);
+    enhanceEditors();
   });
 })();

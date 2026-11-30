@@ -123,6 +123,11 @@ class Inline:
         return self.label_plural or self.label or self.model._meta.verbose_name_plural.capitalize()
 
     @property
+    def item_label(self) -> str:
+        """What one of these is called, for the heading on a single row."""
+        return (self.label or str(self.model._meta.verbose_name)).capitalize()
+
+    @property
     def prefix(self) -> str:
         return self.model._meta.model_name
 

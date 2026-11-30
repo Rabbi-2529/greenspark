@@ -860,3 +860,65 @@
   .cns-card { grid-template-columns: 1fr; }
   .cns-card__icon { grid-row: auto; margin-bottom: var(--gs-space-2); }
 }
+
+/* --------------------------------------------------------------------------
+   The edit screen
+   These forms run to thirty fields, seven sections and nine inline rows, so
+   the two things that matter are knowing where you are and being able to
+   save without scrolling to the bottom.
+   -------------------------------------------------------------------------- */
+
+.cns-formbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; flex-wrap: wrap; gap: var(--gs-space-3);
+  align-items: center; justify-content: space-between;
+  margin: calc(var(--gs-space-6) * -1) calc(var(--gs-space-6) * -1) var(--gs-space-6);
+  padding: var(--gs-space-4) var(--gs-space-6);
+  background: var(--gs-color-bg);
+  border-bottom: 1px solid var(--gs-color-border);
+}
+.cns-formbar__words { min-width: 0; }
+.cns-formbar__words .cns-h1 { margin: 0; font-size: var(--gs-fs-h3); }
+.cns-formbar__words .cns-eyebrow { margin: 0; }
+.cns-formbar__actions { display: flex; flex-wrap: wrap; gap: var(--gs-space-2); align-items: center; }
+
+/* An inline row is a thing, not a run of fields. */
+.cns-inline {
+  padding: var(--gs-space-4);
+  background: var(--gs-color-bg);
+  border: 1px solid var(--gs-color-border);
+  border-radius: var(--gs-radius-sm);
+}
+.cns-inline + .cns-inline { margin-top: var(--gs-space-4); }
+.cns-inline__head {
+  display: flex; flex-wrap: wrap; gap: var(--gs-space-3);
+  align-items: center; justify-content: space-between;
+  margin-bottom: var(--gs-space-3);
+  padding-bottom: var(--gs-space-2);
+  border-bottom: 1px solid var(--gs-color-border);
+}
+.cns-inline__name {
+  font-size: var(--gs-fs-xs); text-transform: uppercase;
+  letter-spacing: var(--gs-ls-caps); color: var(--gs-color-text-muted);
+}
+.cns-inline__n {
+  display: inline-grid; place-items: center;
+  min-width: 1.5rem; height: 1.5rem; margin-left: var(--gs-space-1);
+  padding: 0 var(--gs-space-1);
+  border-radius: var(--gs-radius-pill);
+  background: var(--gs-leaf-100); color: var(--gs-leaf-700);
+  font-variant-numeric: tabular-nums; letter-spacing: 0;
+}
+.cns-inline__remove {
+  display: inline-flex; align-items: center; gap: var(--gs-space-2);
+  font-size: var(--gs-fs-small); color: var(--gs-color-text-muted);
+}
+.cns-inline__remove input { margin: 0; }
+.cns-inlines__add { margin: var(--gs-space-4) 0 0; }
+
+@media (max-width: 767.98px) {
+  .cns-formbar {
+    position: static;
+    margin: 0 0 var(--gs-space-5); padding: 0 0 var(--gs-space-4);
+  }
+}
