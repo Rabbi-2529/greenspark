@@ -15,6 +15,23 @@ export DJANGO_SETTINGS_MODULE=config.settings.prod
 
 cd "$(dirname "$0")/.."
 
+# The settings read DJANGO_ENV_FILE with python-dotenv, as whoever is running
+# this. systemd reads the same file as root before dropping to gssl, so the
+# service can be running happily while this script cannot see a single
+# variable -- and what you get then is "DJANGO_SECRET_KEY must be set in
+# production", which reads like the key is missing rather than unreadable.
+# Say which it is.
+if [ ! -e "$DJANGO_ENV_FILE" ]; then
+  echo "No environment file at $DJANGO_ENV_FILE." >&2
+  echo "Copy gssl_site/.env.example to it and fill it in -- RUNBOOK.md step 5." >&2
+  exit 1
+fi
+if [ ! -r "$DJANGO_ENV_FILE" ]; then
+  echo "$DJANGO_ENV_FILE is not readable by $(id -un)." >&2
+  echo "Fix it with: chown root:gssl $DJANGO_ENV_FILE && chmod 640 $DJANGO_ENV_FILE" >&2
+  exit 1
+fi
+
 "$VENV/bin/pip" install --quiet -r requirements.txt
 "$VENV/bin/python" manage.py check --deploy --fail-level WARNING
 "$VENV/bin/python" manage.py migrate --noinput
