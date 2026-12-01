@@ -665,20 +665,27 @@ design page. It is a narrow list on purpose: Green Spark's own operations base
 is in Manikganj and its map link is in the footer of every page, so the bare
 word proves nothing.
 
-**The two design pages are still served, UNLISTED, at their original
-addresses, and that is now the one thing holding the real pages back.**
-Nothing links to them any more, but they share the `event_detail` Page
-record with the real event pages -- the row that decides whether all of them
-are indexed. While two fabricated consultation notices are reachable, that
-row has to stay UNLISTED, so Green Spark's own notices carry `noindex` and
-stay out of `sitemap.xml` with them.
+**The two design pages are gone**, on Green Spark's say-so, and that is what
+let the real ones go live. They were UNLISTED rather than deleted, which
+looked harmless and was not: they shared the `event_detail` Page record with
+the real event pages -- the row that decides whether any of them are indexed
+-- so while two fabricated consultation notices were reachable, that row had
+to stay UNLISTED, and Green Spark's own notices carried `noindex` and stayed
+out of `sitemap.xml` with the fiction.
 
-Taking the two rows out of `PAGES`, adding `event_detail` to
-`TEMPLATE_PAGES`, and deleting their two golden files frees it. That drops
-the harness from 26 pages to 24, which is a deliberate reduction and wants
-saying out loud rather than doing quietly, so it is left for Green Spark to
-agree. The sitemap is already written for the day they do: published events
-go in as soon as that row is live.
+So: both rows out of `PAGES`, `event_detail` into `TEMPLATE_PAGES` where it
+belongs beside `gallery_album`, both templates and both golden files deleted,
+`event_feedback_round`'s row dropped because there is nothing left for it to
+switch, and `event_detail` set LIVE. The harness is 24 pages now, down from
+26, which is the deliberate part. The design itself is not lost: it is in
+`green-spark-website/website/`, and the two live templates were built from
+it.
+
+**The home page's events band came with it.** It is hidden, and it held the
+same three invented events in the template, each linking to a page that no
+longer exists -- so switching it on in the console would have published
+fiction *and* raised `NoReverseMatch`. It reads the `Event` table now, with
+the card markup lifted from the events page so the two cannot drift.
 
 #### The one re-recording
 

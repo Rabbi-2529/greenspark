@@ -103,7 +103,7 @@ added one.
 Run all four from `gssl_site/` with the venv's python. They are the contract:
 
     python manage.py test                       # 562 tests
-    python manage.py snapshot_pages --check     # 26 pages, byte for byte
+    python manage.py snapshot_pages --check     # 24 pages, byte for byte
     python tools/check_static_refs.py           # 263 static references
     python manage.py makemigrations --check --dry-run
 
@@ -179,7 +179,7 @@ against the plan.
 | 3 Programmes and Projects | built |
 | 4 Home page and impact data | done |
 | 5 About, Why GSSL, Team, FAQ, Careers, Privacy | **done** |
-| 6 Events and Gallery | **done**. Every event has a page of its own at `events/<slug>/`, in one of two layouts (consultation notice or feedback round) chosen by its `layout` field. The agenda and "how to take part" tables ship empty and each page leaves out every band it has no rows for. **The real pages are `noindex` until the two invented design pages come out of `pages.py`** — they share the `event_detail` row |
+| 6 Events and Gallery | **done**. Every event has a page of its own at `events/<slug>/`, in one of two layouts (consultation notice or feedback round) chosen by its `layout` field. The agenda and "how to take part" tables ship empty and each page leaves out every band it has no rows for. The design build's two event pages were **deleted** — they shared the `event_detail` row and kept the real notices out of search — so the harness is 24 pages, not 26 |
 | 7 News & Insights | **done**. The section is still offline: no real post exists |
 | 8 Enquiries and feedback | **done**. The feedback page is still offline |
 | 9 Editorial safety | **done**: revisions and restore, a trash, the read-only view, signed preview links, scheduled publishing |
@@ -551,6 +551,28 @@ code:
   project's `stage` one row at a time, 332 queries across the 26 pages, now
   150 with the rendered bytes identical. **The site map is not cached**, on
   purpose — that file's second class says why.
+
+### When the golden check "fails" and nothing is wrong
+
+`snapshot_pages --check` renders against whatever database is configured, and
+several of the 24 pages are content-driven. Add a real event in the console
+and `/events/` legitimately changes: a fourth card, and "4 items shown"
+instead of three. That is the harness doing its job, not a bug — the whole
+point is that a change to what a page says has to be seen and agreed rather
+than slipping through.
+
+So when it reports a difference, read the diff before anything else.
+
+- **Content you meant to add** → re-record with `manage.py snapshot_pages`
+  and let the diff be the review. That is the one legitimate reason.
+- **Markup you did not mean to change** → the change is the bug. Never
+  re-record to make it go away.
+
+If you want to check the code alone, run it against a fresh database, which
+is what the test suite does anyway:
+
+    DJANGO_DB_PATH=/tmp/parity.sqlite3 python manage.py migrate
+    DJANGO_DB_PATH=/tmp/parity.sqlite3 python manage.py snapshot_pages --check
 
 ## Conventions worth knowing before you touch anything
 

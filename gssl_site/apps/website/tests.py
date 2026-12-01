@@ -194,12 +194,17 @@ class PublishingTests(RenderedPages, TestCase):
         These still carry the design build's invented content. OFFLINE or
         UNLISTED are both acceptable -- unlisted keeps a page reachable for
         review while no menu links to it and nothing indexes it -- but LIVE
-        would put invented posts and consultation notices on the site as fact.
+        would put invented posts on the site as fact.
+
+        The two event pages used to be on this list and are not any more:
+        they were deleted rather than held down, and ``event_detail`` is now
+        the switch for the real per-event pages, which are Green Spark's own
+        notices and belong in search.
         """
         from apps.content.models import Page as PageRecord
 
         in_code = {page.name: page for page in PAGES}
-        for name in ("news", "news_article", "event_detail", "event_feedback_round", "feedback"):
+        for name in ("news", "news_article", "feedback"):
             with self.subTest(page=name):
                 if name in in_code:
                     self.assertNotEqual(in_code[name].status, LIVE)

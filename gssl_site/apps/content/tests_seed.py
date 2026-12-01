@@ -33,7 +33,12 @@ class AMigratedDatabaseTests(TestCase):
         before = (Group.objects.count(), Page.objects.count())
         output = run("--check")
         self.assertIn("all three groups are there", output)
-        self.assertIn("23 rows", output)
+        # Counted rather than written down, so deleting a page -- as Phase 6
+        # did with the design build's two event pages -- does not leave this
+        # asserting a number the site stopped having.
+        self.assertIn(f"{Page.objects.count()} rows", output)
+        self.assertIn(f"{len(PAGES)} of the site's own pages", output)
+        self.assertIn(f"{len(TEMPLATE_PAGES)} standing for a slug route", output)
         self.assertEqual((Group.objects.count(), Page.objects.count()), before)
 
     def test_it_counts_what_is_actually_in_the_tables(self):

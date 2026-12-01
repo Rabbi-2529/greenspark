@@ -100,6 +100,10 @@ class HomeView(ImpactBandMixin, StaticPageView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        # The same rows the events page shows, newest first, for the
+        # band that is hidden today. It used to carry three invented
+        # events in the template.
+        context["events"] = Event.objects.published()
         # filter().first() rather than load(): rendering a page must not write
         # a row, and an unsaved instance carries the same defaults.
         context["home"] = HomePage.objects.filter(pk=1).first() or HomePage()

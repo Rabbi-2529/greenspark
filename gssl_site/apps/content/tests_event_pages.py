@@ -385,3 +385,85 @@ class SitemapTests(TestCase):
         body = self.client.get(reverse("website:sitemap")).content.decode()
         self.assertNotIn(event.get_absolute_url(), body)
 
+
+
+class TheDesignPagesAreGoneTests(TestCase):
+    """
+    The design build's two event pages were deleted, not hidden.
+
+    Every word on them was invented -- a consultation in Manikganj on
+    14 January 2027, a feedback round, a partners' briefing -- and holding
+    them UNLISTED had a cost that was easy to miss: they shared the
+    ``event_detail`` row with the real per-event pages, so that row could not
+    go live, and Green Spark's own consultation notices carried ``noindex``
+    and stayed out of sitemap.xml with the fiction.
+    """
+
+    OLD = ("/events/lsc-manikganj-2027/", "/events/feedback-round-ics-2026/")
+
+    def test_their_addresses_answer_404(self):
+        for path in self.OLD:
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_they_are_out_of_the_site_map(self):
+        from apps.website.pages import PAGES
+
+        names = {page.name for page in PAGES}
+        self.assertNotIn("event_detail", names)
+        self.assertNotIn("event_feedback_round", names)
+
+    def test_their_templates_are_deleted(self):
+        from django.conf import settings
+
+        for name in ("event_detail.html", "event_feedback_round.html"):
+            with self.subTest(template=name):
+                self.assertFalse(
+                    (settings.BASE_DIR / "templates" / "pages" / name).exists(),
+                )
+
+    def test_the_feedback_round_row_went_with_its_page(self):
+        """There is nothing left for it to switch."""
+        self.assertFalse(Page.objects.filter(name="event_feedback_round").exists())
+
+    def test_event_detail_is_now_the_switch_for_the_real_pages_and_is_live(self):
+        row = Page.objects.get(name="event_detail")
+        self.assertEqual(row.status, LIVE)
+
+    def test_a_real_notice_is_indexed_and_in_the_sitemap(self):
+        event = an_event()
+        page = self.client.get(event.get_absolute_url()).content.decode()
+        self.assertNotIn('name="robots" content="noindex', page)
+        self.assertIn(
+            event.get_absolute_url(),
+            self.client.get(reverse("website:sitemap")).content.decode(),
+        )
+
+    def test_the_home_page_band_no_longer_names_an_invented_event(self):
+        """
+        It is hidden, and it used to hold those three events in the template,
+        each linking to a page that no longer exists. Switching it on in the
+        console would have published fiction and raised NoReverseMatch.
+        """
+        from django.conf import settings
+
+        home = (settings.BASE_DIR / "templates" / "pages" / "home.html").read_text(
+            encoding="utf-8",
+        )
+        self.assertNotIn("website:event_detail", home)
+        self.assertIn("{% for event in events", home)
+        # The invented three, by what only they said. Manikganj itself is a
+        # district the programme really runs in and is named elsewhere on
+        # this page.
+        for invented in ("Partner briefing", "2027-01-14", "2027-02-18"):
+            with self.subTest(invented=invented):
+                self.assertNotIn(invented, home)
+
+    def test_the_home_band_renders_real_events_when_it_is_switched_on(self):
+        from apps.content.models import Section
+
+        event = an_event()
+        Section.objects.filter(page__name="home", key="events").update(visible=True)
+        body = self.client.get(reverse("website:home")).content.decode()
+        self.assertIn(event.title, body)
+        self.assertIn(event.get_absolute_url(), body)

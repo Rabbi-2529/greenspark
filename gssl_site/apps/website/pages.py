@@ -78,17 +78,19 @@ PAGES: tuple[Page, ...] = (
     # news_article is slug-driven; see urls.py and models/news.py. Its row in
     # the Page table is the switch every article page shares.
 
-    # Events. The listing carries the three real consultation notices. The two
-    # detail templates still hold the design build's invented events (a 2027
-    # Manikganj LSC and a feedback round to January 2027), so they are
-    # UNLISTED, not LIVE: the design is reachable for review and nothing
-    # indexes a consultation notice that never happened. Make them LIVE from
-    # the console once the wording is Green Spark's own.
+    # Events. The listing carries the three real consultation notices, and
+    # each of them has a page of its own at events/<slug>/ -- a slug route in
+    # urls.py, like a project or an album.
+    #
+    # The design build's two event pages used to be routed here as well, at
+    # the addresses of the invented events they described. They are gone:
+    # every word on them was made up, they shared the event_detail row with
+    # the real pages, and that row had to stay UNLISTED while they were
+    # reachable -- which kept Green Spark's own consultation notices out of
+    # search and out of sitemap.xml. The design itself is not lost: it is in
+    # green-spark-website/website/, and the two live templates were built
+    # from it.
     Page("events", "events/", "events.html", nav="events"),
-    Page("event_detail", "events/lsc-manikganj-2027/", "event_detail.html",
-         nav="events", status=UNLISTED),
-    Page("event_feedback_round", "events/feedback-round-ics-2026/",
-         "event_feedback_round.html", nav="events", status=UNLISTED),
     # Feedback — GSSL asked for no feedback page. Its form was never wired to
     # a server; wire it (see EnquireView) before bringing it back.
     Page("feedback", "feedback/", "feedback.html", nav="events", status=OFFLINE),
@@ -114,4 +116,6 @@ PAGES_BY_NAME = {page.name: page for page in PAGES}
 #
 # They are listed because something has to be able to tell them from a row
 # left behind by a route that has gone: seed_content does exactly that.
-TEMPLATE_PAGES = ("project_detail", "gallery_album", "news_article")
+TEMPLATE_PAGES = (
+    "project_detail", "gallery_album", "news_article", "event_detail",
+)

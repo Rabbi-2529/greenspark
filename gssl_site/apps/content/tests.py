@@ -44,8 +44,28 @@ class SeedTests(TestCase):
         self.assertTrue(Page.objects.filter(name="gallery_album").exists())
 
     def test_every_seeded_section_landed(self):
-        expected = sum(len(row["sections"]) for row in PAGES_SEED)
+        """
+        Every band the Phase 2 seed described is in the database, for the
+        pages that still exist.
+
+        The design build's two event pages were deleted in Phase 6 -- every
+        word on them was invented -- and their rows went with them, so the
+        seed file now describes two pages more than the site has. It is the
+        record of what was converted and does not get edited; what matters
+        is that nothing else went missing.
+        """
+        here = set(Page.objects.values_list("name", flat=True))
+        expected = sum(
+            len(row["sections"]) for row in PAGES_SEED if row["name"] in here
+        )
         self.assertEqual(Section.objects.count(), expected)
+        # And the only page the seed describes that the site no longer has
+        # is the one that was deleted, rather than something lost by
+        # accident.
+        self.assertEqual(
+            {row["name"] for row in PAGES_SEED} - here,
+            {"event_feedback_round"},
+        )
 
     def test_only_the_bands_green_spark_asked_to_hide_start_hidden(self):
         hidden = set(
@@ -154,12 +174,49 @@ class HidingASectionTests(TestCase):
         Section.objects.filter(page__name="home", key="approach").update(visible=True)
         self.assertEqual(self.client.get(self.url).content.decode(), self.before)
 
+    def an_address_for(self, name):
+        """
+        A URL that renders this page, or None to skip it.
+
+        Most pages are a route of their own. The rest are slug-driven -- one
+        template and many addresses -- so the test picks a real row's
+        address, and skips when there is none, which is the case for an
+        article while News is empty.
+        """
+        from apps.content.models import Album, Event, Post, Project
+
+        slug_driven = {
+            "project_detail": (
+                "website:project_detail", Project.objects.first,
+            ),
+            "gallery_album": (
+                "website:gallery_album",
+                lambda: Album.objects.filter(published=True).first(),
+            ),
+            "news_article": (
+                "website:news_article", lambda: Post.objects.published().first(),
+            ),
+            "event_detail": (
+                "website:event", lambda: Event.objects.published().first(),
+            ),
+        }
+        if name in slug_driven:
+            route, pick = slug_driven[name]
+            row = pick()
+            return reverse(route, args=[row.slug]) if row is not None else None
+        return reverse(f"website:{name}")
+
     def test_every_section_on_every_page_can_be_hidden_without_breaking_it(self):
         for row in PAGES_SEED:
-            page = Page.objects.get(name=row["name"])
-            if page.status == OFFLINE or row["name"] in {"project_detail", "gallery_album"}:
+            page = Page.objects.filter(name=row["name"]).first()
+            # The design build's two event pages were deleted in Phase 6;
+            # the seed file is the record of the conversion and still names
+            # them.
+            if page is None or page.status == OFFLINE:
                 continue
-            url = reverse(f"website:{row['name']}")
+            url = self.an_address_for(row["name"])
+            if url is None:
+                continue
             for key, _label, _blurb in row["sections"]:
                 with self.subTest(page=row["name"], section=key):
                     Section.objects.filter(page=page, key=key).update(visible=False)
