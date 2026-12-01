@@ -574,6 +574,17 @@ class EventDetailView(PreviewableView):
             ContactDetails.objects.filter(pk=1).first() or ContactDetails()
         )
         context["social"] = SocialLinks.objects.filter(pk=1).first() or SocialLinks()
+        # Where "Give feedback" goes. The feedback page is live, and this is
+        # what it falls back to if somebody switches it off in the console:
+        # a grievance channel that leads to a 404 is the one failure this
+        # button must not have, and the contact form still receives what is
+        # typed into it.
+        feedback = PageRecord.by_name("feedback")
+        context["feedback_url"] = reverse(
+            "website:feedback"
+            if feedback is None or feedback.is_published
+            else "website:enquire"
+        )
         context["nav_active"] = "events"
         context["page_name"] = "event_detail"
         context["noindex"] = not (record.in_sitemap if record else True)

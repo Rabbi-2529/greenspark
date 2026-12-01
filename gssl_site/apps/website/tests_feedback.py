@@ -41,7 +41,12 @@ User = get_user_model()
 
 
 def open_the_page():
-    """What Green Spark will do in the console on the day they want it."""
+    """
+    Make sure the page is on and the throttle is not holding a grudge.
+
+    It ships live now. This stays because the status is read per request and
+    any test may take it offline, and because of the cache below.
+    """
     Page.objects.filter(name="feedback").update(status=LIVE)
     # The throttle counts posts per visitor and every test here is the same
     # visitor, so one test's submissions must not be held against the next.
@@ -63,21 +68,52 @@ def a_submission(**kwargs):
     return {k: v for k, v in values.items() if v is not None}
 
 
-class ShutTests(TestCase):
-    def test_the_page_answers_404(self):
-        self.assertEqual(self.client.get(reverse("website:feedback")).status_code, 404)
+class OpenTests(TestCase):
+    """
+    The page is on the site, and the switch that put it there still works.
 
-    def test_so_does_posting_to_it(self):
+    It used to be OFFLINE, and this class used to hold it shut. The reason it
+    was shut stopped being true: the design build's form posted to "#" and
+    thanked the visitor without sending anything, so a page that looked like
+    a grievance channel and swallowed grievances was worse than none, and
+    every "give feedback" button pointed at the contact form instead. Phase 8
+    built the real one, and Green Spark asked for it to be switched on.
+    """
+
+    def setUp(self):
+        # The throttle counts posts per visitor and every test here is the
+        # same visitor, so one test's submissions must not be held against
+        # the next.
+        cache.clear()
+
+    def test_the_page_answers(self):
+        self.assertEqual(self.client.get(reverse("website:feedback")).status_code, 200)
+
+    def test_posting_to_it_records_the_feedback(self):
+        response = self.client.post(reverse("website:feedback"), a_submission())
+        self.assertIn(response.status_code, (200, 302))
+        self.assertEqual(Feedback.objects.count(), 1)
+
+    def test_taking_it_offline_in_the_console_still_shuts_it(self):
+        """The status is read per request, so this is one click, not a deploy."""
+        Page.objects.filter(name="feedback").update(status=OFFLINE)
+        self.assertEqual(self.client.get(reverse("website:feedback")).status_code, 404)
         response = self.client.post(reverse("website:feedback"), a_submission())
         self.assertEqual(response.status_code, 404)
         self.assertEqual(Feedback.objects.count(), 0)
 
-    def test_nothing_on_the_site_links_to_it(self):
-        """It is commented out of the footer and the events page on purpose."""
+    def test_it_is_still_out_of_the_navigation(self):
+        """
+        GSSL asked for "Give feedback" to come out of the header, the mobile
+        menu and the events hero, keeping events and consultation rounds.
+        Switching the page on did not undo that: it is reached from an
+        event's own page.
+        """
         for url in (reverse("website:home"), reverse("website:events")):
             with self.subTest(url=url):
                 body = self.client.get(url).content.decode()
-                self.assertNotIn('href="/feedback/"', body)
+                header = body[body.index("<header"):body.index("</header>")]
+                self.assertNotIn('href="/feedback/"', header)
 
 
 class FormTests(TestCase):

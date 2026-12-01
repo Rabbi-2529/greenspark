@@ -471,12 +471,15 @@ class TheDesignPagesAreGoneTests(TestCase):
 
 class WhereTheButtonsGoTests(TestCase):
     """
-    Green Spark asked that "Give feedback" lands on the contact page.
+    "Give feedback" lands on the feedback page.
 
-    There is no feedback page: GSSL asked for it to come down, and its form
-    was never wired to anything. The contact form is wired, throttled and
-    saves what it receives, so every "give feedback" on an event page goes
-    there rather than to a form that would swallow a grievance.
+    It used to land on the contact page, and the reason was sound at the
+    time: the feedback page was offline because its form posted nowhere, so
+    sending a grievance there would have swallowed it. Phase 8 built the real
+    form -- a record with a reference the sender can quote, attachments kept
+    off the public web, a throttle and a reply screen in the console -- and
+    Green Spark asked for the page to be switched on. So the buttons go to
+    the thing that was built for them.
     """
 
     def setUp(self):
@@ -485,15 +488,25 @@ class WhereTheButtonsGoTests(TestCase):
     def body(self, event):
         return self.client.get(event.get_absolute_url()).content.decode()
 
-    def test_give_feedback_goes_to_the_contact_page_on_both_layouts(self):
+    def test_give_feedback_goes_to_the_feedback_page_on_both_layouts(self):
         for layout in ("consultation", "feedback_round"):
             with self.subTest(layout=layout):
                 event = an_event(title=f"An event drawn as {layout}", layout=layout)
                 body = self.body(event)
                 self.assertIn("Give feedback", body)
-                self.assertIn(f'href="{reverse("website:enquire")}"', body)
-                # And not at the page that is offline and was never wired.
-                self.assertNotIn('href="/feedback/"', body)
+                self.assertIn(f'href="{reverse("website:feedback")}"', body)
+
+    def test_it_falls_back_to_the_contact_page_if_feedback_is_taken_down(self):
+        """
+        A grievance must never be sent at a page answering 404. If somebody
+        switches the feedback page off in the console, the buttons have to
+        lead somewhere that still receives what is typed into it.
+        """
+        Page.objects.filter(name="feedback").update(status="offline")
+        event = an_event(title="An event while feedback is off")
+        body = self.body(event)
+        self.assertIn(f'href="{reverse("website:enquire")}"', body)
+        self.assertNotIn('href="/feedback/"', body)
 
     def test_neither_page_has_the_number_typed_into_it(self):
         """

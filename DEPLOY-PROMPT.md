@@ -40,7 +40,7 @@ a prototype.
 byte for byte under `gssl_site/apps/website/golden/`. Content moved into the
 database without the markup moving, and that is proved on every run:
 
-    python manage.py snapshot_pages --check     # 24 pages, byte for byte
+    python manage.py snapshot_pages --check     # 25 pages, byte for byte
 
 **Never re-record a golden file to make a failure go away.** If a page no
 longer matches, the change is the bug. `manage.py snapshot_pages` (without
@@ -58,7 +58,7 @@ and do not turn a section on to make a page look fuller.
 Run all four from `gssl_site/`, with that project's own virtualenv:
 
     python manage.py test                        # 608 tests
-    python manage.py snapshot_pages --check      # 24 pages, byte for byte
+    python manage.py snapshot_pages --check      # 25 pages, byte for byte
     python tools/check_static_refs.py            # every /static/ reference exists
     python manage.py makemigrations --check --dry-run
 

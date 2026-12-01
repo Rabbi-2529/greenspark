@@ -103,7 +103,7 @@ added one.
 Run all four from `gssl_site/` with the venv's python. They are the contract:
 
     python manage.py test                       # 562 tests
-    python manage.py snapshot_pages --check     # 24 pages, byte for byte
+    python manage.py snapshot_pages --check     # 25 pages, byte for byte
     python tools/check_static_refs.py           # 263 static references
     python manage.py makemigrations --check --dry-run
 
@@ -181,7 +181,7 @@ against the plan.
 | 5 About, Why GSSL, Team, FAQ, Careers, Privacy | **done** |
 | 6 Events and Gallery | **done**. Every event has a page of its own at `events/<slug>/`, in one of two layouts (consultation notice or feedback round) chosen by its `layout` field. The agenda and "how to take part" tables ship empty and each page leaves out every band it has no rows for. The design build's two event pages were **deleted** — they shared the `event_detail` row and kept the real notices out of search — so the harness is 24 pages, not 26 |
 | 7 News & Insights | **done**. The section is still offline: no real post exists |
-| 8 Enquiries and feedback | **done**. The feedback page is still offline |
+| 8 Enquiries and feedback | **done**, and the feedback page is **live** since Green Spark asked for it. Still out of the menus at their earlier request — it is reached from an event's own page |
 | 9 Editorial safety | **done**: revisions and restore, a trash, the read-only view, signed preview links, scheduled publishing |
 | 10 Cut over and harden | **done**: no django.contrib.admin, no `'unsafe-inline'`, backups, `seed_content`, the query-count pass |
 

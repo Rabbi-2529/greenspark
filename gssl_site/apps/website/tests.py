@@ -196,15 +196,17 @@ class PublishingTests(RenderedPages, TestCase):
         review while no menu links to it and nothing indexes it -- but LIVE
         would put invented posts on the site as fact.
 
-        The two event pages used to be on this list and are not any more:
-        they were deleted rather than held down, and ``event_detail`` is now
-        the switch for the real per-event pages, which are Green Spark's own
-        notices and belong in search.
+        Two sets of pages used to be on this list and are not any more. The
+        design build's event pages were deleted rather than held down, and
+        ``event_detail`` is now the switch for the real per-event pages,
+        which are Green Spark's own notices and belong in search. And the
+        feedback page is live: it was held off because its form was a dead
+        end, and Phase 8 built the real one.
         """
         from apps.content.models import Page as PageRecord
 
         in_code = {page.name: page for page in PAGES}
-        for name in ("news", "news_article", "feedback"):
+        for name in ("news", "news_article"):
             with self.subTest(page=name):
                 if name in in_code:
                     self.assertNotEqual(in_code[name].status, LIVE)
@@ -302,7 +304,10 @@ class NavigationTests(RenderedPages, TestCase):
                 self.assertIn(f'href="{events}"', header)
                 self.assertNotIn("News &amp; Insights", header)
                 self.assertNotIn(f'href="{reverse("website:news")}"', body)
-                self.assertNotIn(f'href="{reverse("website:feedback")}"', body)
+                # "Give feedback" came out of the navigation at GSSL's
+                # request. The page itself is live and is reached from an
+                # event's own page, which is not one of these.
+                self.assertNotIn(f'href="{reverse("website:feedback")}"', header)
 
 
 class ScriptOrderTests(RenderedPages, TestCase):

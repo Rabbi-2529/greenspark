@@ -91,9 +91,19 @@ PAGES: tuple[Page, ...] = (
     # green-spark-website/website/, and the two live templates were built
     # from it.
     Page("events", "events/", "events.html", nav="events"),
-    # Feedback — GSSL asked for no feedback page. Its form was never wired to
-    # a server; wire it (see EnquireView) before bringing it back.
-    Page("feedback", "feedback/", "feedback.html", nav="events", status=OFFLINE),
+    # Feedback and grievances. It was OFFLINE because its form was a dead end
+    # -- the design build posted to "#" and thanked the visitor without
+    # sending anything -- so every "give feedback" button pointed at the
+    # contact form, which at least delivered. Phase 8 built the real thing:
+    # a Feedback record with a reference the sender can quote, attachments
+    # kept off the public web, a throttle, an email, and a read-only screen
+    # in the console where staff answer it. It is LIVE now.
+    #
+    # It is still out of the menus. GSSL asked for "Give feedback" to come
+    # out of the header, the mobile menu and the events hero, keeping events
+    # and consultation rounds, and nothing has said otherwise -- so the page
+    # is reached from an event's own page, not from the navigation.
+    Page("feedback", "feedback/", "feedback.html", nav="events"),
 
     # About Us
     Page("about", "about-us/", "about.html", nav="about"),

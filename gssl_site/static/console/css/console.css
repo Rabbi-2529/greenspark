@@ -525,9 +525,29 @@
 /* A section of a form is a heading on a rule, not a box: the shape of the
    panel Green Spark had before, and the shape they asked for. Boxes inside
    boxes is what thirty fields in seven cards looked like. */
+/* Each section of a form is a card.
+   It was flat -- a heading on a rule over the page background -- which is
+   how the panel Green Spark had before draws the headings, but theirs has
+   them inside a white card. Without one, a form running the full width of a
+   wide screen is white fields floating on near-white with nothing to say
+   where one group of them ends and the next begins. The card gives each
+   group an edge; the green divider heading stays, inside it. */
 .cns-fieldset {
-  margin: 0 0 var(--gs-space-8); padding: 0;
-  border: 0; background: none; min-width: 0;
+  margin: 0 0 var(--gs-space-5); padding: var(--gs-space-6);
+  border: 1px solid var(--gs-color-border);
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-color-surface);
+  box-shadow: var(--gs-shadow-sm);
+  min-width: 0;
+}
+/* A legend is not a grid item, and in a padded card it would otherwise sit
+   on the padding edge rather than across the card. */
+.cns-fieldset > .cns-legend { float: none; margin-top: 0; }
+
+/* An inline row is a card already; one inside another is a box in a box. */
+.cns-fieldset .cns-fieldset,
+.cns-inline .cns-fieldset {
+  padding: 0; border: 0; background: none; box-shadow: none;
 }
 /* Their section heading is a DaisyUI "divider divider-accent" with the rule
    in the primary green -- centred words with a green line either side. */

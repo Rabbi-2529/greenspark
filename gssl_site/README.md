@@ -32,7 +32,7 @@ Run all four checks before and after every change:
 
 ```bash
 ../.venv/bin/python manage.py test                   # the whole suite
-../.venv/bin/python manage.py snapshot_pages --check  # 24 pages, byte for byte
+../.venv/bin/python manage.py snapshot_pages --check  # 25 pages, byte for byte
 ../.venv/bin/python tools/check_static_refs.py        # every /static/ reference exists
 ../.venv/bin/python manage.py makemigrations --check --dry-run
 ```
