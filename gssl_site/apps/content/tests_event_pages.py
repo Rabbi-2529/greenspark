@@ -467,3 +467,61 @@ class TheDesignPagesAreGoneTests(TestCase):
         body = self.client.get(reverse("website:home")).content.decode()
         self.assertIn(event.title, body)
         self.assertIn(event.get_absolute_url(), body)
+
+
+class WhereTheButtonsGoTests(TestCase):
+    """
+    Green Spark asked that "Give feedback" lands on the contact page.
+
+    There is no feedback page: GSSL asked for it to come down, and its form
+    was never wired to anything. The contact form is wired, throttled and
+    saves what it receives, so every "give feedback" on an event page goes
+    there rather than to a form that would swallow a grievance.
+    """
+
+    def setUp(self):
+        Page.objects.filter(name="event_detail").update(status=LIVE)
+
+    def body(self, event):
+        return self.client.get(event.get_absolute_url()).content.decode()
+
+    def test_give_feedback_goes_to_the_contact_page_on_both_layouts(self):
+        for layout in ("consultation", "feedback_round"):
+            with self.subTest(layout=layout):
+                event = an_event(title=f"An event drawn as {layout}", layout=layout)
+                body = self.body(event)
+                self.assertIn("Give feedback", body)
+                self.assertIn(f'href="{reverse("website:enquire")}"', body)
+                # And not at the page that is offline and was never wired.
+                self.assertNotIn('href="/feedback/"', body)
+
+    def test_neither_page_has_the_number_typed_into_it(self):
+        """
+        It was baked into the markup in two places on the notice page.
+        Changing it in the console has to change it here.
+        """
+        from django.conf import settings
+
+        for name in ("event_page.html", "event_feedback_page.html"):
+            with self.subTest(template=name):
+                text = (settings.BASE_DIR / "templates" / "pages" / name).read_text(
+                    encoding="utf-8",
+                )
+                self.assertNotIn("wa.me/61402832972", text)
+                self.assertNotIn("+61 402 832 972", text)
+                self.assertNotIn("info@greensparksolutions.com", text)
+
+    def test_the_whatsapp_button_follows_the_settings(self):
+        from apps.content.models import ContactDetails, SocialLinks
+
+        SocialLinks.objects.update_or_create(
+            pk=1, defaults={"whatsapp": "https://wa.me/123456"},
+        )
+        ContactDetails.objects.update_or_create(
+            pk=1, defaults={"phone_display": "+00 000 000"},
+        )
+        for layout in ("consultation", "feedback_round"):
+            with self.subTest(layout=layout):
+                event = an_event(title=f"A {layout} with buttons", layout=layout)
+                body = self.body(event)
+                self.assertIn("https://wa.me/123456", body)

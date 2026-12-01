@@ -514,8 +514,13 @@
 
 /* ---- Fields -------------------------------------------------------------- */
 
+/* A form of a few fields -- signing in, changing a password, confirming a
+   delete -- is easier to read narrow. A record's own form is not: Green
+   Spark's panel runs edge to edge and so does this one, because a 72rem cap
+   on a 1600px screen left a third of the window empty beside a form whose
+   fields were then too short for the wording that goes in them. */
 .cns-form { max-width: 46rem; }
-.cns-form--wide { max-width: 72rem; }
+.cns-form--wide { max-width: none; }
 
 /* A section of a form is a heading on a rule, not a box: the shape of the
    panel Green Spark had before, and the shape they asked for. Boxes inside
@@ -873,7 +878,7 @@
 /* Cards for the things somebody has to act on. */
 .cns-cards {
   display: grid; gap: var(--gs-space-4);
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
 }
 .cns-card {
   display: grid; gap: var(--gs-space-1);
@@ -908,7 +913,7 @@
 /* Figures: smaller than a card, read as a row. */
 .cns-figures {
   display: grid; gap: var(--gs-space-3);
-  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
 }
 .cns-figure {
   display: flex; flex-direction: column; gap: var(--gs-space-1);
