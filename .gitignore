@@ -53,3 +53,18 @@ yarn-error.log*
 dist/
 build/
 *.log
+
+# Archives. Nothing in this project ships as one, and the one that turned up
+# here was a 196 MB zip of the whole working tree with db.sqlite3 inside it --
+# 200 clients' names, phone numbers and national IDs, one `git add -A` away
+# from a public repository and permanent in its history.
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+
+# A database copied aside before a migration, under any name.
+*.sqlite3.*
+db.sqlite3.*

@@ -1540,6 +1540,19 @@ class DateFieldTests(TestCase):
                 "starts_on": "2026-02-01", "start_time": "14:30",
                 "ends_on": "", "feedback_starts_on": "", "feedback_ends_on": "",
                 "location": event.location, "published": "on",
+                "slug": event.slug, "layout": event.layout,
+                # An event's form carries two inline tables now -- its agenda
+                # and its ways to take part -- and a formset without its
+                # management form is invalid, so the save never happens and
+                # the screen comes back 200 instead of redirecting.
+                "eventagendaitem-TOTAL_FORMS": "0",
+                "eventagendaitem-INITIAL_FORMS": "0",
+                "eventagendaitem-MIN_NUM_FORMS": "0",
+                "eventagendaitem-MAX_NUM_FORMS": "1000",
+                "eventstep-TOTAL_FORMS": "0",
+                "eventstep-INITIAL_FORMS": "0",
+                "eventstep-MIN_NUM_FORMS": "0",
+                "eventstep-MAX_NUM_FORMS": "1000",
             },
         )
         self.assertEqual(response.status_code, 302, getattr(response, "context", None))

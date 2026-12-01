@@ -593,72 +593,136 @@ eventually have come apart.
    markup; it belongs in an accessibility pass with the golden files
    re-recorded deliberately.
 
-### Phase 6 — Events and Gallery — **built, except the two event detail pages**
+### Phase 6 — Events and Gallery — **done**
 
-The Events page and both Gallery pages read from the database. 26 pages still
-match the golden HTML; one file was re-recorded, deliberately, and "the one
-re-recording" below says what changed in it and how that was checked.
+The Events page and both Gallery pages read from the database, and since
+Green Spark asked for it, every event has a page of its own as well.
 
-**Models built**: `Event`, `Album`, `AlbumImage`. Two console modules, taking
-the console to 34. Plus `apps/content/photos.py`, which is where a
-photograph's renditions are resolved.
+**Models built**: `Event`, `Album`, `AlbumImage`, and later
+`EventAgendaItem` and `EventStep`. Plus `apps/content/photos.py`, which is
+where a photograph's renditions are resolved.
 
-**Not built: `EventAgendaItem` and `EventStep`, and the event detail pages.**
-Every word on `event_detail.html` and `event_feedback_round.html` is invented —
-a local stakeholder consultation in Manikganj on 14 January 2027, a feedback
-round running to 9 January 2027, a partners' briefing in Dhaka, an agenda, a
-venue, an organiser (README §11 lists all six of the design build's events as
-sample data). Both pages stay UNLISTED, as they were.
+#### Every event has an address of its own
 
-Three reasons, in order of weight:
+The cards used to link out to wherever the notice happened to be published
+elsewhere, so an event with no such address had no link at all and nothing on
+this site said more about it than the card did. Now each event has
+`events/<slug>/`.
+
+**There are two pages, because the design has two**, and they are not a long
+and a short version of one another. `pages/event_page.html` is the
+consultation notice: agenda, how to take part, venue, a countdown to the
+start. `pages/event_feedback_page.html` is the feedback round: a dark sticky
+panel that counts down to the closing date, the window and how to comment,
+and the ways to take part drawn as a numbered process rather than as cards.
+Both were derived from the design templates by substitution, so the markup --
+every class, every icon, every SVG -- is the design's own and none of it was
+retyped.
+
+Which one an event gets is its own `layout` field, two choices, set in the
+console. The three notices already here had it set from Green Spark's own
+`kind`: "Stakeholder Feedback Round" went to the feedback page and the
+consultations to the notice page, so nobody had to go through them by hand.
+
+The same `EventStep` rows serve both, drawn the way each design draws them.
+That is one model and two presentations, chosen by the page, rather than two
+models saying the same thing.
+
+**The address is made from the title once, and then it is a fact.** These
+titles are compliance headings — *Local Stakeholder Consultations (online &
+physical) for Bagerhat, Bangladesh — Gold Standard Project Activity "GREEN ICS
+BANGLADESH PART 3"* — which slugify to 130 characters nobody can read, type or
+quote, so it is cut at the last whole word inside 70. That keeps the district,
+which is the part that says which consultation this is, and drops the registry
+boilerplate every one of them shares. It is **not** regenerated when the title
+is edited: an address that followed the title would break every shared link
+the moment somebody fixed a typo in a heading, and a consultation notice is
+exactly the kind of link that gets shared and cited.
+
+`notice_url` stays, renamed "notice elsewhere". The three published notices
+still point at the addresses the world was given, and those three paths still
+redirect — the slug route is registered **after** them on purpose, because
+Django matches in order and an event whose address happened to equal one of
+them would otherwise turn a published compliance record into a 404.
+
+#### What the page refuses to invent
+
+This is why the phase stopped here the first time, and the reasoning holds —
+it just turned out to be a reason to build the models rather than not to.
+
+Every word on `event_detail.html` and `event_feedback_round.html` is invented:
+a consultation in Manikganj on 14 January 2027, an agenda, a venue, a phone
+number, an organiser (README §11 lists all six of the design build's events as
+sample data). **None of it is seeded, and none of it is left hard-coded in the
+template.** `EventAgendaItem` and `EventStep` ship with no rows at all, and
+the page leaves out every band it has nothing for: no agenda rows, no agenda
+band; no ways to take part, no such band; no wording, no "about" band; no map
+search, no directions button. With none of them the left column is dropped
+entirely and the key details stand on their own rather than beside a hole.
+
+A test holds that, listing the strings that could only have come from the
+design page. It is a narrow list on purpose: Green Spark's own operations base
+is in Manikganj and its map link is in the footer of every page, so the bare
+word proves nothing.
+
+**The two design pages are still served, UNLISTED, at their original
+addresses, and that is now the one thing holding the real pages back.**
+Nothing links to them any more, but they share the `event_detail` Page
+record with the real event pages -- the row that decides whether all of them
+are indexed. While two fabricated consultation notices are reachable, that
+row has to stay UNLISTED, so Green Spark's own notices carry `noindex` and
+stay out of `sitemap.xml` with them.
+
+Taking the two rows out of `PAGES`, adding `event_detail` to
+`TEMPLATE_PAGES`, and deleting their two golden files frees it. That drops
+the harness from 26 pages to 24, which is a deliberate reduction and wants
+saying out loud rather than doing quietly, so it is left for Green Spark to
+agree. The sitemap is already written for the day they do: published events
+go in as soon as that row is live.
+
+#### The one re-recording
+
+`golden/events.html`, deliberately: six lines, the three cards' two links
+each, from an external notice address to the event's own page. Nothing else in
+that file moved and the other 25 pages are untouched.
+
+Three reasons were given for stopping there, and they are worth keeping
+because two of them shaped what was eventually built:
 
 1. **Seeding a fabricated Gold Standard consultation notice is the one thing
-   this phase must not do.** A consultation notice is a compliance record. As
-   a console row it is two clicks from being published as fact by somebody who
-   does not know it was invented; today publishing it means a developer editing
-   `pages.py` and deploying. Making fiction easier to publish is the opposite
-   of what moving content into the database is for.
+   this phase must not do.** That still holds, and it is why the agenda and
+   "how to take part" tables ship with no rows and the page leaves out every
+   band it has nothing for.
 2. **`EventAgendaItem` and `EventStep` would have no real rows.** A model for
-   rows that nothing renders is a worse thing to hand Green Spark than none —
-   the reason Phase 5 dropped `TeamMember` and Phase 4 dropped `HeroSlide`.
-3. **The badge on those two pages is already wrong, and wiring them would make
-   the harness clock-dependent.** Both say "Upcoming" because that was true
-   when the design build was written; the feedback round's window opened on
-   10 November 2026, so by its own dates it is open now. Deriving the badge
-   there would change those two golden files, and change them again on
-   10 January 2027 with nobody touching the code — a failure whoever is here
-   then would have to diagnose from nothing. The three real notices are all in
-   the past, so the Events page's HTML does not move with the clock and the
-   harness holds it exactly.
+   rows that nothing renders is a worse thing to hand Green Spark than none.
+   What changed is that Green Spark asked for the pages, so the rows now have
+   somewhere to go and somebody to write them.
+3. **The badge on those two pages is already wrong, and wiring them would
+   make the harness clock-dependent.** This is why `event_page.html` is a new
+   file rather than a rewrite of the two design pages, and why it is not in
+   the harness: the three real notices are all in the past, so the Events
+   page's HTML does not move with the clock and the harness still holds it
+   exactly. **If an upcoming event is ever added to the harness**, its status
+   badge changes with the date and the comparison needs a mask for it next to
+   the `data-now` one in `apps/website/parity.py` — narrow, matching only the
+   class and the label on an element carrying `data-event-status`, so the
+   dates it is derived from stay visible.
 
-**What it takes to bring an event's own page back**, when Green Spark has a
-real consultation to announce:
+**The three real consultation notices still have no text.** Each row now
+carries the type, the full title, the dates, the feedback window, the venue,
+the published date and an address of its own, and has a page at that address.
+What is missing is the notices themselves — the wording was on the old site
+(HANDOFF.md, "Broken right now", item 4). Each page therefore shows its key
+details and no body, which is honest and visibly incomplete, which is the
+point. Entering it means recovering the text and pasting it into "About this
+event" in the console; there is nothing left to build for it.
 
-- `Event` gains `slug`, `summary`, `body`, and the organiser, language and
-  time-zone lines the "Key details" panel lists; `EventAgendaItem` (time,
-  title, text) and `EventStep` (kind, title, text) arrive with it.
-- A slug route, `events/<slug>/`, and a detail view — the way albums are done
-  here and projects were done in Phase 3. The route stays in code.
-- The two templates are rewritten to read the row, and their golden files are
-  re-recorded once. That re-recording *is* the content change, and the diff in
-  it is the review.
-- The status badge is then clock-dependent on any page showing an upcoming
-  event, so the harness needs a mask for it next to the `data-now` one in
-  `apps/website/parity.py`: narrow, matching only the class and the label on an
-  element carrying `data-event-status`, so the dates it is derived from stay
-  visible to the comparison.
-
-**The three real consultation notices still have no text.** `Event` is now
-their natural home: each row carries the type, the full title, the dates, the
-feedback window, the venue, the published date and the address the notice lives
-at. What is missing is the notices themselves — the wording was on the old site
-(HANDOFF.md, "Broken right now", item 4). Entering it means: recover the text,
-add the fields and the route above, then replace each `RedirectView` in
-`apps/website/urls.py` with the real page at the same path and point that row's
-`notice_url` at it instead of the apex. Until then the three redirects stay and
-the cards link out to the paths where the notices belong. **Do not write
-replacements**: a consultation notice records a meeting that happened, and
-inventing one is a false compliance claim.
+The three `RedirectView`s in `apps/website/urls.py` stay: those paths were
+published to the world and still have to resolve. Once a real notice is on
+this site, point each one at the event's own page instead of at the events
+listing, or give that event the old path as its address and delete the
+redirect. **Do not write replacements**: a consultation notice records a
+meeting that happened, and inventing one is a false compliance claim.
 
 **Decisions on the Events page**
 

@@ -5,7 +5,8 @@ from django.views.generic import RedirectView
 
 from .pages import PAGES
 from .views import (
-    AboutView, AlbumDetailView, EnquireView, EventsView, FaqView, FeedbackView,
+    AboutView, AlbumDetailView, EnquireView, EventDetailView, EventsView,
+    FaqView, FeedbackView,
     GalleryView, HomeView, ImprovedCookstoveView, NewsView, PostDetailView,
     PrivacyView, ProjectDetailView, ProjectsView, StaticPageView, TeamView,
     WhyGsslView, robots_txt, sitemap_xml,
@@ -59,6 +60,11 @@ urlpatterns = [
             "green-ics-bangladesh-part-three",
         )
     ],
+    # One page per event, driven by the Event table. **After** those three on
+    # purpose: Django matches in order, so an event whose address happened to
+    # equal one of the old notice paths would otherwise shadow the redirect,
+    # and that redirect is the one that was published to the world.
+    path("events/<slug:slug>/", EventDetailView.as_view(), name="event"),
     path("robots.txt", robots_txt, name="robots"),
     path("sitemap.xml", sitemap_xml, name="sitemap"),
 ]

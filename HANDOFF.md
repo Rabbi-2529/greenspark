@@ -179,7 +179,7 @@ against the plan.
 | 3 Programmes and Projects | built |
 | 4 Home page and impact data | done |
 | 5 About, Why GSSL, Team, FAQ, Careers, Privacy | **done** |
-| 6 Events and Gallery | **done**, bar the two event detail pages — see below |
+| 6 Events and Gallery | **done**. Every event has a page of its own at `events/<slug>/`, in one of two layouts (consultation notice or feedback round) chosen by its `layout` field. The agenda and "how to take part" tables ship empty and each page leaves out every band it has no rows for. **The real pages are `noindex` until the two invented design pages come out of `pages.py`** — they share the `event_detail` row |
 | 7 News & Insights | **done**. The section is still offline: no real post exists |
 | 8 Enquiries and feedback | **done**. The feedback page is still offline |
 | 9 Editorial safety | **done**: revisions and restore, a trash, the read-only view, signed preview links, scheduled publishing |

@@ -28,10 +28,19 @@ consultation, which is also the only thing that can supply the wording. See
 CMS-PLAN.md §6 Phase 6.
 """
 
-from django.db import models
-from django.utils import timezone
+from urllib.parse import quote_plus
 
+from django.db import models
+from django.urls import reverse
+from django.utils import formats, timezone
+from django.utils.text import slugify
+
+from ..icons import CHOICES as ICON_CHOICES
+from ..icons import IconMixin
 from ..publishing import Schedulable, SchedulableQuerySet
+from ..richtext import ALLOWED_TAGS_HELP
+from ..richtext import render as render_inline
+from ..richtext import validate as validate_inline
 
 # The four states, as static/js/components/events.js names them. "today" draws
 # in the "upcoming" colour, which is the one difference between the key and the
@@ -41,12 +50,60 @@ FEEDBACK = "feedback"
 TODAY = "today"
 CLOSED = "closed"
 
+# Which of the two designs an event's page is drawn in. They are genuinely
+# different pages, not a long and a short version of one: a consultation
+# notice leads with an agenda and a venue, and a feedback round leads with
+# how long is left to comment and how to do it.
+CONSULTATION = "consultation"
+FEEDBACK_ROUND = "feedback_round"
+
+LAYOUT_CHOICES = [
+    (CONSULTATION, "Consultation notice — agenda, venue, how to take part"),
+    (FEEDBACK_ROUND, "Feedback round — time left to comment, and how"),
+]
+
+LAYOUTS = {
+    CONSULTATION: "pages/event_page.html",
+    FEEDBACK_ROUND: "pages/event_feedback_page.html",
+}
+
 LABELS = {
     UPCOMING: "Upcoming",
     FEEDBACK: "Open for feedback",
     TODAY: "Happening today",
     CLOSED: "Closed",
 }
+
+
+# How long an event's address may be before it is cut at a word. 70 keeps
+# the district in all three of the notices Green Spark has published, which
+# is the part that says which consultation this is.
+LONGEST = 70
+
+
+def address_from(title: str) -> str:
+    """
+    A readable address from a heading that may be a paragraph long.
+
+    These titles are compliance headings -- "Local Stakeholder Consultations
+    (online & physical) for Bagerhat, Bangladesh - Gold Standard Project
+    Activity GREEN ICS BANGLADESH PART 2" -- and slugifying one whole gives a
+    110-character address nobody can read, type or quote. So it is cut at the
+    last whole word inside 60 characters, which keeps the part that says
+    which event this is and drops the registry boilerplate that every one of
+    them shares.
+    """
+    full = slugify(title)
+    if not full:
+        return "event"
+    if len(full) <= LONGEST:
+        return full
+    cut = full[:LONGEST]
+    # Cutting exactly on a hyphen already ended on a whole word; otherwise
+    # drop the half word the cut made.
+    if full[LONGEST] == "-":
+        return cut
+    return cut.rsplit("-", 1)[0] if "-" in cut else cut
 
 
 class EventQuerySet(SchedulableQuerySet):
@@ -56,6 +113,14 @@ class EventQuerySet(SchedulableQuerySet):
 class Event(Schedulable):
     """One event on the Events page."""
 
+    layout = models.CharField(
+        "page layout", max_length=20,
+        choices=LAYOUT_CHOICES, default=CONSULTATION,
+        help_text="Which of the two event pages this one is drawn in. A "
+                  "feedback round gets the page that counts down to the "
+                  "closing date and says how to comment; everything else "
+                  "gets the notice page with the agenda and the venue.",
+    )
     kind = models.CharField(
         "type", max_length=90,
         help_text="The chip on the card, in Green Spark's own words — e.g. “Local "
@@ -65,6 +130,23 @@ class Event(Schedulable):
         max_length=300,
         help_text="The notice's own heading, in full. A consultation notice is a "
                   "compliance record, so it is written out rather than shortened.",
+    )
+    slug = models.SlugField(
+        "web address", max_length=120, unique=True, blank=True,
+        help_text="The last part of this event's own address, made from the "
+                  "title when you save. Change it only if you have to: "
+                  "anyone who has shared a link to this page is relying on it.",
+    )
+    summary = models.TextField(
+        "standfirst", blank=True,
+        help_text="The sentence or two under the heading on the event's own "
+                  "page. Left empty, the page goes straight from the heading "
+                  "to the details.",
+    )
+    about = models.TextField(
+        "about this event", blank=True, validators=[validate_inline],
+        help_text="The main wording of the notice, in paragraphs. "
+                  + ALLOWED_TAGS_HELP,
     )
 
     starts_on = models.DateField(
@@ -89,10 +171,33 @@ class Event(Schedulable):
     )
     feedback_ends_on = models.DateField("feedback closes", null=True, blank=True)
 
+    end_time = models.TimeField(
+        "finishes", null=True, blank=True,
+        help_text="Shown as a range with the time above, e.g. “10:00 – 13:30”. "
+                  "Only on the event's own page.",
+    )
+
     location = models.CharField(
         max_length=250, blank=True,
         help_text="The venue in full, or how else to take part — e.g. “Open round — by "
                   "email, WhatsApp or in person”.",
+    )
+    map_query = models.CharField(
+        "map search", max_length=250, blank=True,
+        help_text="What to search for on a map, if the venue can be found on "
+                  "one — e.g. “Upazila Parishad, Manikganj Sadar”. Left empty, "
+                  "the page shows the venue without a map link.",
+    )
+    language = models.CharField(
+        max_length=120, blank=True,
+        help_text="What the event is held in, e.g. “Bangla, with an English "
+                  "summary”. Gold Standard expects a consultation to be in the "
+                  "language the people affected actually speak.",
+    )
+    organiser = models.CharField(
+        max_length=160, blank=True,
+        help_text="Who is holding it. Left empty, the page says nothing about "
+                  "an organiser rather than guessing at one.",
     )
     published_on = models.DateField(
         "notice published", null=True, blank=True,
@@ -101,9 +206,12 @@ class Event(Schedulable):
                   "earlier than the date above.",
     )
     notice_url = models.URLField(
-        "notice address", max_length=300, blank=True,
-        help_text="Where the full notice is published. Left empty, the card carries "
-                  "the details and no link.",
+        "notice elsewhere", max_length=300, blank=True,
+        help_text="Only if the full notice is also published somewhere else — "
+                  "a registry, a partner's site. This event already has a page "
+                  "of its own, shown above, and that is what the card links to; "
+                  "an address here is an extra link on that page, not a "
+                  "replacement for it.",
     )
 
     published = models.BooleanField(
@@ -130,8 +238,116 @@ class Event(Schedulable):
         ordering = ["-starts_on", "-published_on", "-pk"]
 
 
+    MARKUP_FIELDS = ("about",)
+
     def __str__(self) -> str:
         return self.title
+
+    def save(self, *args, **kwargs):
+        """
+        Make the address from the title the first time, and then leave it.
+
+        An address that followed the title would break every link anyone had
+        shared the moment somebody fixed a typo in a heading -- and these are
+        consultation notices, which is exactly the kind of link that gets
+        shared and cited. So it is made once, from the title, and after that
+        it is a field somebody has to change on purpose.
+        """
+        if not self.slug:
+            self.slug = self.unique_slug(address_from(self.title))
+        super().save(*args, **kwargs)
+
+    def unique_slug(self, base: str) -> str:
+        """``base``, or base-2, base-3 … if something already has it."""
+        taken = Event.objects.exclude(pk=self.pk).values_list("slug", flat=True)
+        taken = set(taken)
+        if base not in taken:
+            return base
+        for n in range(2, 200):
+            candidate = f"{base}-{n}"
+            if candidate not in taken:
+                return candidate
+        raise ValueError(f"cannot find a free address starting {base!r}")
+
+    def get_absolute_url(self) -> str:
+        return reverse("website:event", args=[self.slug])
+
+    @property
+    def about_html(self):
+        return render_inline(self.about)
+
+    @property
+    def agenda(self):
+        """The agenda rows, in order. Empty is the normal case."""
+        return list(self.agenda_items.all())
+
+    @property
+    def steps(self):
+        """The "how to take part" cards. Empty is the normal case."""
+        return list(self.take_part.all())
+
+    @property
+    def map_url(self) -> str:
+        """A search on the venue, or "" when there is nothing to search for."""
+        if not self.map_query:
+            return ""
+        return (
+            "https://www.google.com/maps/search/?api=1&query="
+            + quote_plus(self.map_query)
+        )
+
+    @property
+    def meta_description(self) -> str:
+        """
+        One sentence for the search result and the share card.
+
+        The standfirst if there is one, else the opening of the notice with
+        its markup taken off, else the date and place -- which is the least
+        this page can honestly say about itself.
+        """
+        from ..richtext import to_text
+
+        if self.summary:
+            words = self.summary
+        elif self.about:
+            words = to_text(self.about)
+        else:
+            where = f" in {self.location}" if self.location else ""
+            # Django's own date formatting, not strftime: "%-d" is a GNU
+            # extension and this has to render on Windows as well.
+            when = formats.date_format(self.starts_on, "j F Y")
+            return f"{self.kind} on {when}{where}."[:300]
+        words = " ".join(words.split())
+        return words if len(words) <= 300 else words[:297].rsplit(" ", 1)[0] + "…"
+
+    @property
+    def template_name(self) -> str:
+        """The page this event is drawn in. The view asks for this."""
+        return LAYOUTS.get(self.layout, LAYOUTS[CONSULTATION])
+
+    @property
+    def is_feedback_round(self) -> bool:
+        return self.layout == FEEDBACK_ROUND
+
+    @property
+    def feedback_still_open(self) -> bool:
+        """
+        Whether there is still time to comment, so a countdown means
+        something.
+
+        Not the same as ``is_open_for_feedback``, which is "the window is
+        current". A round that opens next month has not opened yet, and
+        "closes in six weeks" is still a true and useful thing to show. What
+        is useless is a counter reading 00:00:00:00 on a round that closed
+        last year, which is what the page did before this.
+        """
+        return bool(
+            self.feedback_ends_on and self.feedback_ends_on >= timezone.localdate()
+        )
+
+    @property
+    def has_feedback_window(self) -> bool:
+        return bool(self.feedback_starts_on or self.feedback_ends_on)
 
     # --- status, worked out from the dates ---
 
@@ -175,3 +391,78 @@ class Event(Schedulable):
     @property
     def is_range(self) -> bool:
         return bool(self.ends_on and self.ends_on != self.starts_on)
+
+
+class EventAgendaItem(models.Model):
+    """
+    One row of an event's agenda: a time, what happens, and who is doing it.
+
+    A table rather than a block of text because the design draws it as a
+    timeline with the time on a rail, and because an agenda is the part of a
+    consultation notice most likely to be edited the week before.
+
+    **Nothing is seeded here.** The design build's agenda -- six rows for a
+    consultation in Manikganj in January 2027 -- is invented, and a fabricated
+    Gold Standard consultation notice is the one thing this must not ship.
+    Green Spark fill these in for a real event, and the page leaves the
+    section out entirely until they do.
+    """
+
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, related_name="agenda_items",
+    )
+    at = models.TimeField(
+        "time", null=True, blank=True,
+        help_text="When this part starts. Left empty, the row shows without a "
+                  "time, which suits “throughout the day”.",
+    )
+    title = models.CharField(
+        max_length=200, help_text="What happens, in a few words.",
+    )
+    detail = models.CharField(
+        max_length=300, blank=True,
+        help_text="The line under it — who is speaking, or what it covers.",
+    )
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "at", "pk"]
+        verbose_name = "agenda item"
+        verbose_name_plural = "agenda"
+
+    def __str__(self) -> str:
+        return self.title
+
+
+class EventStep(IconMixin, models.Model):
+    """
+    One "how to take part" card: in person, by WhatsApp, online.
+
+    Also unseeded, for the same reason, and left out of the page when there
+    are no rows. The three cards in the design build name a phone number and
+    a venue that belong to an event that never happened.
+    """
+
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, related_name="take_part",
+    )
+    icon = models.CharField(
+        max_length=40, blank=True, choices=ICON_CHOICES,
+        help_text="The picture on the card. Leave it empty for a card with "
+                  "no icon.",
+    )
+    title = models.CharField(
+        max_length=160, help_text="The way in, e.g. “In person”.",
+    )
+    text = models.TextField(
+        help_text="What somebody taking part that way needs to know.",
+    )
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "pk"]
+        verbose_name = "way to take part"
+        verbose_name_plural = "ways to take part"
+
+    def __str__(self) -> str:
+        return self.title

@@ -167,18 +167,27 @@ class PageTests(TestCase):
         self.assertIn('data-filter-empty>', body)
         self.assertIn("No events here right now", body)
 
-    def test_an_event_with_no_notice_to_link_to_still_renders(self):
-        """An editor saves the details before the notice is published. The card
-        carries them and simply has no link, rather than pointing nowhere."""
+    def test_an_event_with_no_notice_published_elsewhere_still_links(self):
+        """
+        It used to have no link at all: the card pointed at wherever the
+        notice happened to be published, so an event with no such address
+        was a dead card. Every event has a page here now, so the card always
+        has somewhere to go, and what the site itself says about an event no
+        longer depends on somebody else having published it.
+        """
         Event.objects.update(published=False)
-        Event.objects.create(
+        event = Event.objects.create(
             kind="Partner briefing", title="A briefing with no notice yet",
             starts_on=date(2026, 12, 1), published=True,
         )
         body = self.body()
         self.assertIn("A briefing with no notice yet", body)
-        self.assertNotIn("View the notice", body)
-        self.assertNotIn('class="stretched"', body)
+        self.assertIn(f'href="{event.get_absolute_url()}"', body)
+        self.assertIn('class="stretched"', body)
+        # And it is this site's own page, so it does not open in a new tab.
+        self.assertNotIn(
+            f'href="{event.get_absolute_url()}" target="_blank"', body,
+        )
 
     def test_the_date_reads_as_a_range_a_time_or_neither(self):
         Event.objects.update(published=False)

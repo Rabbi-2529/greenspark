@@ -23,9 +23,11 @@ from django.views.generic import TemplateView
 from apps.content.models import Page as PageRecord
 from apps.content.models import (
     AboutPage, AboutStat, Album, ApproachItem, Audience, CareerArea,
-    CarouselSlide, Counter, District, Event, FaqGroup, FaqItem, FaqPage,
+    CarouselSlide, ContactDetails, Counter, District, Event, FaqGroup,
+    FaqItem, FaqPage,
     HomePage, JobOpening, PolicySection, Post, PostCategory, PrivacyPage,
-    Project, TeamGroup, TeamLeader, TeamPage, VisionAttribute, WhyGsslPage,
+    Project, SocialLinks, TeamGroup, TeamLeader, TeamPage, VisionAttribute,
+    WhyGsslPage,
     WhyItem,
 )
 from apps.content.models.faq import number_questions
@@ -507,6 +509,74 @@ class PostDetailView(PreviewableView):
         return context
 
 
+class EventDetailView(PreviewableView):
+    """
+    One event's own page, from the database.
+
+    Every event page is this one template, so they share the ``event_detail``
+    row in the site map for their status and section switches -- the same
+    arrangement the project, album and article pages use.
+
+    There are **two** pages, because the design has two and they are
+    genuinely different: a consultation notice leads with an agenda and a
+    venue, a feedback round leads with how long is left to comment and how to
+    do it, in a dark panel that counts down. Which one an event gets is its
+    own ``layout`` field, set from its type when it was first imported and
+    changeable in the console.
+
+    Either page shows what the record has and leaves out what it has not. An
+    event with no agenda rows has no agenda band; one with no ways to take
+    part has no such band. That is deliberate rather than tidy: the design
+    build's agenda, venue and phone number belong to a consultation in
+    Manikganj that never happened, and a half-filled notice that says nothing
+    is better than one that says something invented.
+    """
+
+    # Replaced per event in get_context_data; this is the fallback for a
+    # layout name that is no longer one of the two.
+    template_name = "pages/event_page.html"
+
+    def get_template_names(self):
+        event = getattr(self, "event", None)
+        return [event.template_name] if event is not None else [self.template_name]
+
+    def get_context_data(self, **kwargs):
+        record = PageRecord.by_name("event_detail")
+        event = (
+            Event.objects.published()
+            .filter(slug=kwargs.get("slug"))
+            .prefetch_related("agenda_items", "take_part")
+            .first()
+        )
+        if event is None:
+            event = preview.draft(self.request, Event, slug=kwargs.get("slug"))
+            self.previewing = event is not None
+        if event is None:
+            raise Http404("No such event")
+        if not self.previewing and record is not None and not record.is_published:
+            raise Http404("This page is not published.")
+
+        self.event = event
+        context = super().get_context_data(**kwargs)
+        context["event"] = event
+        context["previewing"] = self.previewing
+        context["related"] = (
+            Event.objects.published().exclude(pk=event.pk)[:2]
+        )
+        # The feedback page offers WhatsApp and an email address. They come
+        # from the settings records rather than from the template, so that
+        # changing the number in the console changes it here too.
+        context["contact"] = (
+            ContactDetails.objects.filter(pk=1).first() or ContactDetails()
+        )
+        context["social"] = SocialLinks.objects.filter(pk=1).first() or SocialLinks()
+        context["nav_active"] = "events"
+        context["page_name"] = "event_detail"
+        context["noindex"] = not (record.in_sitemap if record else True)
+        context["sections"] = PageRecord.visibility_for("event_detail")
+        return context
+
+
 # --- Gallery albums ---------------------------------------------------------
 
 class AlbumDetailView(PreviewableView):
@@ -589,6 +659,14 @@ def sitemap_xml(request):
         urls += [
             reverse("website:news_article", args=[slug])
             for slug in Post.objects.published().values_list("slug", flat=True)
+        ]
+    # Each event has a page now, and a consultation notice is a public
+    # compliance record, so a published one belongs in here -- on the same
+    # terms as the rest: only while the row they all share is live.
+    if records.get("event_detail") is not None and records["event_detail"].in_sitemap:
+        urls += [
+            reverse("website:event", args=[slug])
+            for slug in Event.objects.published().values_list("slug", flat=True)
         ]
     body = render_to_string("sitemap.xml", {"urls": urls, "site_url": settings.SITE_URL})
     return HttpResponse(body, content_type="application/xml; charset=utf-8")

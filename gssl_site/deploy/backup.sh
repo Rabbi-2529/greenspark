@@ -32,15 +32,43 @@ cd "$(dirname "$0")/.."
 
 # The paths come from the settings, not from this file: one place decides
 # where things live, and a backup that guessed would quietly copy nothing.
-read -r DB_PATH MEDIA_ROOT PRIVATE_ROOT <<EOF
-$("$VENV/bin/python" - <<'PY'
+#
+# Checked, not assumed. This used to read the command's output straight into
+# `read`, which succeeds on an empty line -- so when the settings would not
+# load, DB_PATH was "", sqlite3 created a 4 KB empty database at the
+# destination, integrity_check called it "ok", and the script printed a
+# successful backup. A backup that claims success and holds nothing is worse
+# than one that fails, because nobody looks at it again until the day they
+# need it.
+if ! PATHS="$("$VENV/bin/python" - <<'SETTINGS'
 import django
 django.setup()
 from django.conf import settings
-print(settings.DATABASES["default"]["NAME"], settings.MEDIA_ROOT, settings.PRIVATE_ROOT)
-PY
-)
-EOF
+print(settings.DATABASES["default"]["NAME"])
+print(settings.MEDIA_ROOT)
+print(settings.PRIVATE_ROOT)
+SETTINGS
+)"; then
+  echo "Could not read the settings, so this script does not know what to" >&2
+  echo "back up. Nothing was written. Fix the error above first." >&2
+  exit 1
+fi
+
+DB_PATH="$(printf '%s\n' "$PATHS" | sed -n 1p)"
+MEDIA_ROOT="$(printf '%s\n' "$PATHS" | sed -n 2p)"
+PRIVATE_ROOT="$(printf '%s\n' "$PATHS" | sed -n 3p)"
+
+for pair in "the database:$DB_PATH" "the uploads:$MEDIA_ROOT" "the attachments:$PRIVATE_ROOT"; do
+  if [ -z "${pair#*:}" ]; then
+    echo "The settings gave no path for ${pair%%:*}. Nothing was written." >&2
+    exit 1
+  fi
+done
+
+if [ ! -f "$DB_PATH" ]; then
+  echo "There is no database at $DB_PATH. Nothing was written." >&2
+  exit 1
+fi
 
 # 0700: this directory ends up holding national IDs and photographs of people.
 mkdir -p "$DEST"
@@ -55,6 +83,16 @@ sqlite3 "$DB_PATH" ".backup '$DB_OUT'"
 CHECK="$(sqlite3 "$DB_OUT" 'PRAGMA integrity_check;')"
 if [ "$CHECK" != "ok" ]; then
   echo "The database copy did not pass integrity_check: $CHECK" >&2
+  rm -f "$DB_OUT"
+  exit 1
+fi
+# integrity_check says "ok" about an empty file too, so look for the tables
+# as well. A copy with nothing in it is the failure that looks like success.
+TABLES="$(sqlite3 "$DB_OUT" "SELECT count(*) FROM sqlite_master WHERE type='table';")"
+if [ "${TABLES:-0}" -lt 10 ]; then
+  echo "The copy at $DB_OUT holds ${TABLES:-0} table(s), so it is not this" >&2
+  echo "site's database. It has been deleted rather than left to be trusted." >&2
+  rm -f "$DB_OUT"
   exit 1
 fi
 chmod 600 "$DB_OUT"
