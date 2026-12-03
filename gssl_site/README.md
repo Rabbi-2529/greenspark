@@ -5,10 +5,10 @@ static (templates plus a little data in `apps/website/content.py`); the
 database holds only the admin login, sessions and the enquiries visitors send
 through the contact form.
 
-The original static design build lives in
-[`../green-spark-website/`](../green-spark-website/). It is **frozen**: the
-templates here are now the source of truth, and the converter that first
-generated them is retired.
+The templates here are the source of truth. The original static design build
+they were converted from was removed on 3 December 2026 and is in git history
+at `aa3a2c5`; its README, with the colour, licence and photo-credit notes, is
+[`../docs/design-build-README.md`](../docs/design-build-README.md).
 
 ---
 
@@ -82,8 +82,6 @@ gssl_site/
   tools/
     check_static_refs.py        ACTIVE  every /static/ reference exists
     self_host_photos.py         ACTIVE  re-download the stock photos (already done)
-    convert_design_build.py     RETIRED would overwrite the templates. Do not run.
-    check_parity.py             RETIRED the site has diverged from the design build
 ```
 
 ### Where to change things
@@ -97,7 +95,7 @@ gssl_site/
 | Adding or moving a URL | `apps/website/pages.py` |
 | Where enquiries are emailed | `DJANGO_ENQUIRY_RECIPIENTS` |
 | The live domain | `DJANGO_SITE_URL` — never a template |
-| Colours, spacing, type | `static/css/tokens.css` (see the design build README) |
+| Colours, spacing, type | `static/css/tokens.css` (see `docs/design-build-README.md`) |
 
 To **hide** a block of markup, wrap it in `{% comment %} HIDDEN: why … {% endcomment %}`
 so it can come back by deleting the wrapper. Comments do not nest: dissolve any
@@ -159,7 +157,7 @@ than five messages in ten minutes from one visitor get a polite 429.
   (tests enforce it). Enforced in production, report-only in development.
 - No third-party requests: fonts, scripts, photos and video are all served
   from the site itself. The six stock photos were self-hosted with
-  `tools/self_host_photos.py`; credits are in the design build README §1b.
+  `tools/self_host_photos.py`; credits are in `docs/design-build-README.md` §1b.
 - HSTS (one year, subdomains), secure cookies, `X-Frame-Options: DENY`,
   `nosniff`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy`.
 - The console path is set by `DJANGO_CONSOLE_URL`; choose something other than

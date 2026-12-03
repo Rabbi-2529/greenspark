@@ -36,9 +36,11 @@ production work, not a prototype.
 ## 2. Repository layout
 
 ```
-green-spark-website/     ORIGINAL static design build. FROZEN — never edit.
-                         Its README.md is excellent: colour tokens, CSP policy,
-                         CMS field map, photo credits (§1b), sample-data list (§11).
+docs/design-build-README.md
+                         README of the ORIGINAL static design build: colour tokens,
+                         CSP policy, CMS field map, photo credits (§1b), sample-data
+                         list (§11). The build itself was removed on 3 Dec 2026;
+                         it is in git history at aa3a2c5.
 
 gssl_site/               The Django project. This is the live codebase.
   manage.py              defaults to config.settings.dev
@@ -58,8 +60,6 @@ gssl_site/               The Django project. This is the live codebase.
   tools/
     check_static_refs.py      ACTIVE. Proves every /static/ reference exists.
     self_host_photos.py       ACTIVE. Already run; re-run only to refresh stock photos.
-    convert_design_build.py   RETIRED. Would overwrite the templates. Do not run.
-    check_parity.py           RETIRED. The site has diverged deliberately.
 .github/workflows/ci.yml      tests on 3.12 + 3.13; prod job runs check --deploy,
                               migrate and collectstatic
 ```

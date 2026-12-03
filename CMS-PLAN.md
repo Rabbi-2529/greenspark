@@ -22,8 +22,9 @@ What must not change is the **output**. So the rule for every phase is:
 This is enforced mechanically, not by eye — see Phase 0's parity harness. If a
 phase changes one byte of rendered HTML that was not meant to change, CI fails.
 
-The design build in `green-spark-website/` stays **frozen**. It is the reference
-for what the output must look like.
+The design build that was in `green-spark-website/` was the reference for what
+the output must look like. It was removed on 3 December 2026 and is in git
+history at `aa3a2c5`; its README is `docs/design-build-README.md`.
 
 ---
 
@@ -41,7 +42,7 @@ for what the output must look like.
 
 The design build already did the hard part of the analysis for us: every
 repeatable block in the templates is wrapped in `<!-- loop:start NAME -->` /
-`<!-- loop:end NAME -->`, and `green-spark-website/README.md` §7–§8 is a CMS
+`<!-- loop:end NAME -->`, and `docs/design-build-README.md` §7–§8 is a CMS
 field map naming the fields each one needs. There are **35 distinct loops**
 across 20 templates. That inventory is the content model, and it is reproduced
 in §4 below.
@@ -421,7 +422,8 @@ never needed them:
   "echo" path the CSS fades behind it — so an icon is a *pair* of paths. All 35
   used across the site are keyed by the design build's own names (`users`,
   `handshake`, `flask`, …), matched one for one against
-  `green-spark-website/assets/img/icons`; the echo paths are not in those files
+  `green-spark-website/assets/img/icons` (in git history at `aa3a2c5`); the
+  echo paths are not in those files
   and were read off the templates. A content row stores the name and the
   template asks it for `icon_path` / `icon_echo`. An empty or unknown name
   yields empty strings and the icon wrapper drops out, rather than an empty
@@ -678,8 +680,8 @@ belongs beside `gallery_album`, both templates and both golden files deleted,
 `event_feedback_round`'s row dropped because there is nothing left for it to
 switch, and `event_detail` set LIVE. The harness is 24 pages now, down from
 26, which is the deliberate part. The design itself is not lost: it is in
-`green-spark-website/website/`, and the two live templates were built from
-it.
+`green-spark-website/website/` in git history at `aa3a2c5`, and the two live
+templates were built from it.
 
 **The home page's events band came with it.** It is hidden, and it held the
 same three invented events in the template, each linking to a page that no
@@ -1211,7 +1213,8 @@ says so.
 
 ## 7. Constraints to hold throughout
 
-- **`green-spark-website/` is frozen.** Never edit it. It is the reference build.
+- **The design build is out of the tree.** It is in git history at `aa3a2c5`;
+  its README is `docs/design-build-README.md`.
 - **No third-party requests.** CSP is `default-src 'self'`. Every library the
   panel uses is vendored into `static/console/vendor/` with its licence, the
   way `bootstrap-grid` already is.

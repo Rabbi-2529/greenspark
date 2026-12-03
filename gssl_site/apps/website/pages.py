@@ -88,8 +88,8 @@ PAGES: tuple[Page, ...] = (
     # the real pages, and that row had to stay UNLISTED while they were
     # reachable -- which kept Green Spark's own consultation notices out of
     # search and out of sitemap.xml. The design itself is not lost: it is in
-    # green-spark-website/website/, and the two live templates were built
-    # from it.
+    # green-spark-website/website/ in git history (aa3a2c5), and the two
+    # live templates were built from it.
     Page("events", "events/", "events.html", nav="events"),
     # Feedback and grievances. It was OFFLINE because its form was a dead end
     # -- the design build posted to "#" and thanked the visitor without

@@ -1,5 +1,12 @@
 # Green Spark Solutions Australia — website design (v1.0)
 
+> **The design build this README describes was removed from the repository on
+> 3 December 2026.** Nothing in the live site used it. It is in git history:
+> `git checkout aa3a2c5 -- green-spark-website` brings it back. Paths below are
+> relative to that folder. This file stays as the reference for the photo
+> credits (§1b), font licences (§4), the sample data to replace (§11) and the
+> open questions for GSSL (§14).
+
 Static design build for the new greensparksolutions.com, prepared by **ThingBD** to be converted into Django templates. Plain HTML5, CSS and vanilla JavaScript. Bootstrap 5.3.3 is used **for the grid only**; every visual style is our own.
 
 - **Open it:** double-click `website/index.html` (relative paths, works from `file://`). The component library is `components/index.html`.

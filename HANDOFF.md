@@ -11,8 +11,9 @@ This file is the operational state on top of them.
     branch: claude/loving-hopper-gc5fhq     the Django site; HEAD 01a930c
     branch: main                            the frozen static design build only
 
-`green-spark-website/` is that frozen build and is never edited. `gssl_site/`
-is the Django project. Pushes go to the `rabbi` remote, not `origin`: the
+That frozen build was removed on 3 December 2026; its README is
+`docs/design-build-README.md` and the build is in git history at `aa3a2c5`.
+`gssl_site/` is the Django project. Pushes go to the `rabbi` remote, not `origin`: the
 stored credential is `Rabbi-2529`, which has no write access to the original
 `Deep-RB/Green-Spark-Solutions-LTD-Main-site`.
 

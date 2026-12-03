@@ -6,7 +6,8 @@ second, slightly offset "echo" path that the CSS fades behind it. The echo is
 what gives the set its hand-drawn look, and it is unique per icon, so an icon
 is a *pair* of paths rather than a single shape.
 
-The names are the design build's own (``green-spark-website/assets/img/icons``),
+The names are the design build's own (``green-spark-website/assets/img/icons``,
+in git history at ``aa3a2c5``),
 so a developer looking for the handshake can find it by that name in both
 places. The echo path is not in those files — it was only ever in the page
 markup — so these pairs are read off the templates, which are what the golden
