@@ -58,7 +58,7 @@ def main() -> int:
     urls = [reverse(f"website:{p.name}") for p in PAGES if p.is_published]
     urls += [
         reverse("website:project_detail", args=[slug])
-        for slug in Project.objects.values_list("slug", flat=True)
+        for slug in Project.objects.on_website().values_list("slug", flat=True)
     ]
     urls += [
         reverse("website:gallery_album", args=[slug])

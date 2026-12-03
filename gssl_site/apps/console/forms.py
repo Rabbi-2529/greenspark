@@ -213,6 +213,7 @@ class ProjectForm(ConsoleModelForm):
         model = Project
         fields = (
             "title", "summary", "card_summary", "location", "stage",
+            "show_on_website", "in_pipeline",
             "programme", "gs_id", "standard", "tags",
             "photo", "photo_has_large", "stock_photo",
             "proponent", "status_label", "status_note", "card_badge",
@@ -222,6 +223,7 @@ class ProjectForm(ConsoleModelForm):
 
     fieldsets = (
         ("The project", ("title", "summary", "card_summary", "location", "stage")),
+        ("Where it shows", ("show_on_website", "in_pipeline")),
         ("Programme and standard", ("programme", "gs_id", "standard", "tags")),
         ("Photo", ("photo", "photo_has_large", "stock_photo")),
         ("Key details", ("proponent", "status_label", "status_note", "card_badge", "stove_detail")),

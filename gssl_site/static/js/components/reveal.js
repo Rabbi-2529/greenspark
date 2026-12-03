@@ -55,13 +55,17 @@
   GS.register("collageRoute", function (ctx) {
     GS.qsa("[data-route]", ctx).forEach(function (wrap) {
       if (wrap._gs) return; wrap._gs = true;
-      var mask = GS.qs(".route-mask", wrap), pins = GS.qsa(".collage__pin", wrap);
-      if (GS.reducedMotion()) { if (mask) mask.style.strokeDashoffset = "0"; pins.forEach(function (p) { p.classList.add("is-on"); }); return; }
+      var pins = GS.qsa(".collage__pin", wrap), last = pins.length - 1;
+      function draw(p) {
+        wrap.style.setProperty("--route-p", p.toFixed(3));
+        // A pin lights when the line reaches it: the first at the start, the last at the end.
+        pins.forEach(function (pin, k) { pin.classList.toggle("is-on", p >= (last ? k / last : 0) * 0.98); });
+        wrap.classList.toggle("is-drawn", p >= 1);
+      }
+      if (GS.reducedMotion()) { draw(1); return; }
       GS.onScroll(function () {
         var r = wrap.getBoundingClientRect(), vh = w.innerHeight;
-        var p = GS.clamp((vh * 0.75 - r.top) / (r.height * 0.95), 0, 1);
-        if (mask) mask.style.strokeDashoffset = String(1 - p);
-        pins.forEach(function (pin, k) { pin.classList.toggle("is-on", p > 0.12 + k * 0.32); });
+        draw(GS.clamp((vh * 0.85 - r.top) / (vh * 0.45), 0, 1));
       });
     });
   });

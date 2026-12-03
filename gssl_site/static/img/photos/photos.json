@@ -52,5 +52,23 @@
     "shows": "Green hills and villages in Nepal",
     "licence": "Pexels License (https://www.pexels.com/license/)",
     "download": "https://images.pexels.com/photos/34766893/pexels-photo-34766893.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1920&h=1440"
+  },
+  "child-water": {
+    "provider": "Wikimedia Commons",
+    "id": "Boy drinks from a tap at a NEWAH WASH water project in Puware Shikhar, Udayapur District, Nepal. (10677936093).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Boy_drinks_from_a_tap_at_a_NEWAH_WASH_water_project_in_Puware_Shikhar,_Udayapur_District,_Nepal._(10677936093).jpg",
+    "photographer": "AusAID / Jim Holmes",
+    "shows": "A boy drinking clean water from a village tap in the hills",
+    "licence": "CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/)",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/5/52/Boy_drinks_from_a_tap_at_a_NEWAH_WASH_water_project_in_Puware_Shikhar%2C_Udayapur_District%2C_Nepal._%2810677936093%29.jpg"
+  },
+  "water-filter": {
+    "provider": "Wikimedia Commons",
+    "id": "Ceramic Water Filter Unit (12173382024).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ceramic_Water_Filter_Unit_(12173382024).jpg",
+    "photographer": "Shree Krishna Dhital",
+    "shows": "A ceramic household water filter in a village",
+    "licence": "CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/)",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/6/63/Ceramic_Water_Filter_Unit_%2812173382024%29.jpg"
   }
 }

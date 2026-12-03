@@ -14,7 +14,9 @@
       if (sec._gs) return; sec._gs = true;
       var scene = GS.qs(".xcards__scene", sec), bg = GS.qs(".xcards__bg", sec);
       var cards = GS.qsa(".xcard", sec), imgs = GS.qsa(".xcards__img", sec), status = GS.qs(".xcards__progress", sec);
-      var active = -1, scroll = !GS.reducedMotion();
+      // GROW is the share of the scroll spent opening the image; the rest is
+      // split evenly, so every card is on screen for the same distance.
+      var GROW = 0.12, active = -1, target = 0, stepTimer = 0, scroll = !GS.reducedMotion();
       if (scroll) sec.classList.add("xcards--scroll");
       function set(n) {
         if (n === active) return; active = n;
@@ -25,13 +27,24 @@
         imgs.forEach(function (im, k) { im.classList.toggle("is-active", k === n); });
         if (status) status.textContent = String(n + 1).padStart(2, "0") + " / " + String(cards.length).padStart(2, "0");
       }
+      // A fast scroll never skips a card: it walks through each one in turn.
+      function stepTo(n) {
+        target = n;
+        if (stepTimer || n === active) return;
+        (function walk() {
+          stepTimer = 0;
+          if (active === target) return;
+          set(active + (target > active ? 1 : -1));
+          if (active !== target) stepTimer = w.setTimeout(walk, 260);
+        })();
+      }
       cards.forEach(function (c, k) {
         var b = GS.qs(".xcard__btn", c);
         if (b) b.addEventListener("click", function () {
           if (scroll && GS.isDesktop()) {
             var top = scene.getBoundingClientRect().top + w.pageYOffset;
             var span = scene.offsetHeight - w.innerHeight;
-            w.scrollTo({ top: top + span * (0.25 + (k + 0.5) * 0.75 / cards.length), behavior: "smooth" });
+            w.scrollTo({ top: top + span * (GROW + (k + 0.5) * (1 - GROW) / cards.length), behavior: "smooth" });
           } else set(k);
         });
       });
@@ -40,13 +53,13 @@
       GS.onScroll(function () {
         if (!GS.isDesktop()) { bg.style.setProperty("--clip-y", "0%"); bg.style.setProperty("--clip-x", "0%"); bg.style.setProperty("--clip-r", "0px"); return; }
         var p = GS.progress(scene);
-        var grow = GS.clamp(p / 0.22, 0, 1), e = 1 - Math.pow(1 - grow, 3);
+        var grow = GS.clamp(p / GROW, 0, 1), e = 1 - Math.pow(1 - grow, 3);
         bg.style.setProperty("--clip-y", ((1 - e) * 14).toFixed(2) + "%");
         bg.style.setProperty("--clip-x", ((1 - e) * 22).toFixed(2) + "%");
         bg.style.setProperty("--clip-r", ((1 - e) * 14).toFixed(1) + "px");
         bg.style.setProperty("--p", p.toFixed(3));
-        var q = GS.clamp((p - 0.22) / 0.78, 0, 0.999);
-        set(Math.floor(q * cards.length));
+        var q = GS.clamp((p - GROW) / (1 - GROW), 0, 0.999);
+        stepTo(Math.floor(q * cards.length));
       });
     });
   });

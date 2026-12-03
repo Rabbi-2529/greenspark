@@ -17,6 +17,7 @@ they are marked as such in the console.
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from ..icons import IconMixin
 from ..richtext import validate as validate_inline
 
 from .programmes import Programme
@@ -29,11 +30,26 @@ BADGE_CLASSES = {
     "certification": "badge--certification",
 }
 
+# The icon a project carries in the menu, from the programme it belongs to.
+PROGRAMME_ICONS = {
+    "cookstove": "flame",
+    "rooftop": "solar-panel",
+    "water": "droplet",
+    "irrigation": "pump",
+    "rural": "sun",
+    "rice": "sprout",
+}
+
 # Every chip the project grid knows how to filter by.
 KNOWN_TAGS = set(BADGE_CLASSES) | {"cookstove", "rooftop", "water", "irrigation", "rural", "rice"}
 
 
-class Project(models.Model):
+class ProjectQuerySet(models.QuerySet):
+    def on_website(self):
+        return self.filter(show_on_website=True)
+
+
+class Project(IconMixin, models.Model):
     slug = models.SlugField(max_length=80, unique=True)
     title = models.CharField(max_length=160)
     summary = models.TextField(help_text="The sentence or two describing the project.", validators=[validate_inline])
@@ -76,6 +92,16 @@ class Project(models.Model):
         max_length=60, blank=True,
         help_text="Shown on the card when there is no Gold Standard registration.",
     )
+    show_on_website = models.BooleanField(
+        "on the website", default=True,
+        help_text="Turn off to take the project off the site everywhere: the Projects "
+                  "page, the menu, the home page carousel and its own page. Nothing is deleted.",
+    )
+    in_pipeline = models.BooleanField(
+        "in the pipeline", default=False,
+        help_text="Shows the project under “Projects in pipeline” on the Projects page "
+                  "instead of in the project grid.",
+    )
     stove_detail = models.BooleanField(
         "show the Green ICS detail", default=False,
         help_text="Adds the stove attributes, how-it-works and field photos to the page.",
@@ -102,6 +128,8 @@ class Project(models.Model):
     sort_order = models.PositiveIntegerField("order", default=0)
     grid_order = models.PositiveIntegerField("order on the Projects page", default=0)
 
+    objects = ProjectQuerySet.as_manager()
+
     class Meta:
         ordering = ["sort_order", "pk"]
 
@@ -116,6 +144,12 @@ class Project(models.Model):
             raise ValidationError({"gs_id": "A Gold Standard ID looks like GS13141."})
 
     # --- the interface the templates already read -------------------------
+
+    @property
+    def icon(self) -> str:
+        """Derived, not stored: a project wears its programme's icon."""
+        key = self.programme.key if self.programme_id and self.programme else ""
+        return PROGRAMME_ICONS.get(key, "leaf")
 
     @property
     def filters(self) -> list[str]:
@@ -169,7 +203,7 @@ class Project(models.Model):
 
     def related(self, count: int = 3) -> list["Project"]:
         """Other projects, same programme first, in site order."""
-        others = [p for p in Project.objects.exclude(pk=self.pk).select_related("programme")]
+        others = [p for p in Project.objects.on_website().exclude(pk=self.pk).select_related("programme")]
         others.sort(key=lambda p: p.programme_id != self.programme_id)  # stable
         return others[:count]
 

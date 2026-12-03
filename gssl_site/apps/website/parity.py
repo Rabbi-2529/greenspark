@@ -49,7 +49,7 @@ def targets() -> list[tuple[str, str]]:
     rows += [
         (f"project_{slug.replace('-', '_')}",
          reverse("website:project_detail", args=[slug]))
-        for slug in Project.objects.values_list("slug", flat=True)
+        for slug in Project.objects.on_website().values_list("slug", flat=True)
     ]
     rows += [
         (f"album_{slug.replace('-', '_')}",

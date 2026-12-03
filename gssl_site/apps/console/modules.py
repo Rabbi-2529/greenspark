@@ -131,7 +131,8 @@ registry.register(Module(
     label_plural="Projects",
     group="Projects",
     icon="layers",
-    blurb="The seven projects: what each page says, and how its card looks on the Projects page.",
+    blurb="The projects: what each page says, how its card looks on the Projects page, "
+          "and whether it is on the site or in the pipeline.",
 
     form_class=ProjectForm,
     inlines=(
@@ -163,12 +164,16 @@ registry.register(Module(
         Column("location", "Where", truncate=40),
         Column("stage", "Stage", kind="badge"),
         Column("gs_id", "Gold Standard", kind="muted"),
+        Column("show_on_website", "On the site", kind="bool", align="center"),
+        Column("in_pipeline", "Pipeline", kind="bool", align="center"),
         Column("sort_order", "Order", align="center"),
     ),
     search_fields=("title", "summary", "location", "stage", "gs_id", "slug"),
     filters=(
         Filter("programme", "Programme", lookup="programme__key", choices=programme_choices),
         Filter("stove_detail", "Green ICS detail", kind="bool"),
+        Filter("show_on_website", "On the site", kind="bool"),
+        Filter("in_pipeline", "In the pipeline", kind="bool"),
     ),
     ordering=("sort_order", "pk"),
     select_related=("programme",),
@@ -1085,11 +1090,12 @@ registry.register(Module(
     label_plural="Site settings",
     group="Settings",
     icon="page",
-    blurb="The site's name and the picture used when a page is shared.",
+    blurb="The site's name, the picture used when a page is shared, and how many "
+          "projects the Projects page shows per page.",
     singleton=True,
     can_create=False,
     can_delete=False,
-    fields=("site_name", "legal_name", "abn", "default_og_image", "show_topbar"),
+    fields=("site_name", "legal_name", "abn", "default_og_image", "show_topbar", "projects_per_page"),
     columns=(Column("site_name", "Site name", link=True),),
     view_rank=roles.EDITOR,
     edit_rank=roles.PUBLISHER,

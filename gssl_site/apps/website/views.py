@@ -12,6 +12,7 @@ import hashlib
 
 from django.conf import settings
 from django.core.cache import cache
+from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
@@ -26,7 +27,7 @@ from apps.content.models import (
     CarouselSlide, ContactDetails, Counter, District, Event, FaqGroup,
     FaqItem, FaqPage,
     HomePage, JobOpening, PolicySection, Post, PostCategory, PrivacyPage,
-    Project, SocialLinks, TeamGroup, TeamLeader, TeamPage, VisionAttribute,
+    Project, SiteSettings, SocialLinks, TeamGroup, TeamLeader, TeamPage, VisionAttribute,
     WhyGsslPage,
     WhyItem,
 )
@@ -107,9 +108,10 @@ class HomeView(ImpactBandMixin, StaticPageView):
         # filter().first() rather than load(): rendering a page must not write
         # a row, and an unsaved instance carries the same defaults.
         context["home"] = HomePage.objects.filter(pk=1).first() or HomePage()
+        # A slide about a project that has come off the site goes with it.
         context["carousel_slides"] = CarouselSlide.objects.prefetch_related(
             "badges", "facts"
-        ).select_related("project", "programme")
+        ).select_related("project", "programme").exclude(project__show_on_website=False)
         context["approach_highlights"] = ApproachItem.objects.filter(
             kind=ApproachItem.HIGHLIGHT
         )
@@ -271,6 +273,14 @@ class ImprovedCookstoveView(ImpactBandMixin, StaticPageView):
         return context
 
 
+# The Projects page's filter chips, in the order they are offered.
+PROJECT_FILTERS = (
+    ("registered", "Gold Standard registered"),
+    ("active", "Active"),
+    ("development", "In development"),
+)
+
+
 class ProjectsView(StaticPageView):
     """
     The Projects page.
@@ -282,9 +292,22 @@ class ProjectsView(StaticPageView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["projects"] = (
-            Project.objects.select_related("programme").order_by("grid_order", "pk")
+        projects = (
+            Project.objects.on_website().select_related("programme").order_by("grid_order", "pk")
         )
+        grid = [project for project in projects if not project.in_pipeline]
+        # One column, not the row: the header has already read the settings row.
+        per_page = SiteSettings.objects.filter(pk=1).values_list("projects_per_page", flat=True).first()
+        paginator = Paginator(grid, max(1, per_page or SiteSettings._meta.get_field("projects_per_page").default))
+        page = paginator.get_page(self.request.GET.get("page"))
+        context["projects"] = page.object_list
+        context["projects_page"] = page
+        context["projects_total"] = len(grid)
+        context["pipeline_projects"] = [project for project in projects if project.in_pipeline]
+        # A chip is offered only while a project on this page carries it, so
+        # taking a project off the site cannot leave a filter that finds nothing.
+        present = {tag for project in page.object_list for tag in project.filters}
+        context["project_filters"] = [chip for chip in PROJECT_FILTERS if chip[0] in present]
         return context
 
 
@@ -430,7 +453,7 @@ class ProjectDetailView(TemplateView):
 
     def get_context_data(self, **kwargs):
         project = (
-            Project.objects.select_related("programme")
+            Project.objects.on_website().select_related("programme")
             .filter(slug=kwargs.get("slug"))
             .first()
         )
@@ -661,7 +684,7 @@ def sitemap_xml(request):
     ]
     urls += [
         reverse("website:project_detail", args=[slug])
-        for slug in Project.objects.values_list("slug", flat=True)
+        for slug in Project.objects.on_website().values_list("slug", flat=True)
     ]
     # A slug-driven page is in the sitemap only while the row it shares is
     # live: with News offline, no article belongs in there.

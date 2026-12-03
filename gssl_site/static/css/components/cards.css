@@ -161,3 +161,51 @@
 .team-group__title { margin: 0; font-size: 1.125rem; font-weight: var(--gs-fw-medium); }
 .team-group p { margin: 0; color: var(--gs-color-text-muted); }
 @media (max-width: 575.98px) { .team-card--lead { grid-template-columns: 1fr; } .team-card--lead .team-card__avatar { grid-row: auto; margin-bottom: .9rem; } }
+
+/* ---- Clickable images ------------------------------------------------------
+   Every photograph that opens a page says so on hover, the way the gallery's
+   zoom button does: the photo eases in and an arrow chip slides into the
+   corner. Pseudo-elements only, so no template carries extra markup; the
+   arrow is the site's own arrow-up-right icon. */
+.collage__card::after, .project-card__media::after, .prog-card__media::before, .mega__feature::after, .album-card__stack::after {
+  content: ""; position: absolute; top: 1rem; right: 1rem; z-index: 3; width: 2.75rem; height: 2.75rem; border-radius: 50%; pointer-events: none;
+  background: var(--gs-spark-400) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306130F' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7M8.5 7H17v8.5'/%3E%3C/svg%3E") center / 1.15rem no-repeat;
+  box-shadow: 0 10px 24px -10px rgba(6, 19, 15, .55);
+  opacity: 0; transform: translate(-.5rem, .5rem) scale(.6); transition: opacity .3s var(--gs-ease-out), transform .45s var(--gs-ease-out);
+}
+.prog-card__media::before { left: auto; bottom: auto; }
+.collage__card:hover::after, .collage__card:focus-visible::after,
+.project-card:hover .project-card__media::after, .project-card:focus-within .project-card__media::after,
+.prog-card:hover .prog-card__media::before, .prog-card:focus-visible .prog-card__media::before,
+.mega__feature:hover::after, .mega__feature:focus-visible::after,
+.album-card:hover .album-card__stack::after, .album-card:focus-visible .album-card__stack::after { opacity: 1; transform: none; }
+.collage__card:hover img, .project-card:hover .project-card__media img, .prog-card:hover .prog-card__media img, .mega__feature:hover picture img { transform: scale(1.07); }
+.album-card__stack::after { z-index: 4; }
+.album-card__count { right: auto; left: .75rem; }
+@media (prefers-reduced-motion: reduce) {
+  .collage__card::after, .project-card__media::after, .prog-card__media::before, .mega__feature::after, .album-card__stack::after { transition: opacity .2s; transform: none; }
+}
+
+/* ---- Careers: open roles ---------------------------------------------------
+   A published role stands out: a lime "Open roles" pill whose dot blinks, and
+   each role in a card with a soft glowing edge. */
+.open-roles { display: inline-flex; align-items: center; gap: .6rem; padding: .45rem .95rem .45rem .75rem; border-radius: var(--gs-radius-pill); background: var(--gs-spark-400); color: var(--gs-ink-900); font-size: 1rem; font-weight: var(--gs-fw-medium); }
+.open-roles__dot { position: relative; width: .6rem; height: .6rem; border-radius: 50%; background: var(--gs-leaf-700, #0B6B2B); }
+.open-roles__count { display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; padding: 0 .4rem; border-radius: var(--gs-radius-pill); background: var(--gs-ink-900); color: var(--gs-spark-400); font-size: var(--gs-fs-xs); }
+.role-card { position: relative; padding: 1.4rem 1.5rem; border-radius: var(--gs-radius-md); background: var(--gs-color-surface, #fff); box-shadow: inset 0 0 0 1.5px var(--gs-spark-400); }
+.role-card .attr-card__title { margin: .6rem 0 .35rem; }
+.role-card .attr-card__text + .attr-card__text { margin-top: .4rem; }
+.role-card__flag { display: inline-flex; align-items: center; gap: .4rem; font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-medium); letter-spacing: var(--gs-ls-caps); text-transform: uppercase; color: var(--gs-leaf-700, #0B6B2B); }
+.role-card__flag::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: var(--gs-leaf-500); }
+@media (prefers-reduced-motion: no-preference) {
+  .open-roles__dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: roles-ping 1.4s ease-out infinite; }
+  .open-roles__dot, .role-card__flag::before { animation: badge-pulse 1.2s ease-in-out infinite; }
+  .role-card { animation: role-glow 2.4s ease-in-out infinite; }
+}
+@keyframes roles-ping { from { transform: scale(1); opacity: .8; } to { transform: scale(2.8); opacity: 0; } }
+@keyframes role-glow { 0%, 100% { box-shadow: inset 0 0 0 1.5px var(--gs-spark-400), 0 0 0 0 rgba(196, 238, 90, 0); } 50% { box-shadow: inset 0 0 0 1.5px var(--gs-spark-400), 0 0 0 6px rgba(196, 238, 90, .35); } }
+
+/* A photograph beside a numbered list (the What We Do programme pages). */
+.feature-figure { margin: 0; border-radius: var(--gs-radius-md); overflow: hidden; background: var(--gs-linen-200); box-shadow: var(--gs-shadow-md); }
+.feature-figure picture, .feature-figure img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.feature-figure figcaption { padding: .8rem 1.1rem; font-size: var(--gs-fs-xs); color: var(--gs-color-text-muted); background: var(--gs-color-surface); }

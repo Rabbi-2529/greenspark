@@ -33,8 +33,13 @@ OFFLINE_PAGES = [p for p in PAGES if p.status == OFFLINE]
 
 def all_projects() -> list:
     """The projects, from the database. Not a module constant: there is no
-    database yet when this module is imported."""
-    return list(Project.objects.select_related("programme"))
+    database yet when this module is imported. Only those on the website:
+    a project switched off in the console has no page."""
+    return list(Project.objects.on_website().select_related("programme"))
+
+
+def hidden_projects() -> list:
+    return list(Project.objects.filter(show_on_website=False))
 
 
 def all_albums() -> list:
@@ -245,6 +250,8 @@ class PublishingTests(RenderedPages, TestCase):
                 self.assertEqual(loc in body, page.status == LIVE)
         for project in all_projects():
             self.assertIn(reverse("website:project_detail", args=[project.slug]), body)
+        for project in hidden_projects():
+            self.assertNotIn(reverse("website:project_detail", args=[project.slug]), body)
         for album in all_albums():
             self.assertIn(reverse("website:gallery_album", args=[album.slug]), body)
 
@@ -558,6 +565,32 @@ class ProjectPageTests(RenderedPages, TestCase):
     def page(self, slug):
         return self.body(reverse("website:project_detail", args=[slug]))
 
+    def test_a_project_taken_off_the_site_is_gone_everywhere(self):
+        hidden = hidden_projects()
+        self.assertEqual(
+            sorted(p.slug for p in hidden),
+            ["clean-cooking-scoping-nepal", "community-monitoring", "stove-design-and-manufacturing"],
+        )
+        projects_page = self.body(reverse("website:projects"))
+        for project in hidden:
+            with self.subTest(project=project.slug):
+                url = reverse("website:project_detail", args=[project.slug])
+                self.assertEqual(self.client.get(url).status_code, 404)
+                self.assertNotIn(f'href="{url}"', projects_page)
+                self.assertNotIn(project.title, projects_page)
+
+    def test_pipeline_projects_sit_beside_the_pipeline_programmes(self):
+        body = self.body(reverse("website:projects"))
+        # The grid is the main content before the pipeline; the menu is left out.
+        grid = body[body.index("<main"):body.index('id="pipeline"')]
+        pipeline = body[body.index('id="pipeline"'):]
+        phase_3 = reverse("website:project_detail", args=["green-ics-phase-3"])
+        mrv = reverse("website:project_detail", args=["rooftop-solar-mrv"])
+        self.assertIn(f'href="{phase_3}"', pipeline)
+        self.assertNotIn(f'href="{phase_3}"', grid)
+        self.assertIn(f'href="{mrv}"', grid)
+        self.assertNotIn(f'href="{mrv}"', pipeline)
+
     @staticmethod
     def section(body, start, end):
         i = body.index(start)
@@ -589,7 +622,7 @@ class ProjectPageTests(RenderedPages, TestCase):
         self.assertNotIn("How the Green ICS works", body)
 
     def test_phase_pages_are_not_phase_1(self):
-        for slug in ("green-ics-phase-2", "green-ics-phase-3", "rooftop-solar-mrv", "clean-cooking-scoping-nepal"):
+        for slug in ("green-ics-phase-2", "green-ics-phase-3", "rooftop-solar-mrv"):
             with self.subTest(project=slug):
                 main = self.section(self.page(slug), "<main", "Other project activities")
                 self.assertNotIn("Phase 1 brought", main)

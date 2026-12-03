@@ -50,3 +50,9 @@
 .fcard__cert { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .project-card__cert { margin-top: .9rem; }
 .project-card__foot.gs-reg { padding-top: 1rem; }
+
+/* Research and development under way: an info tint, and a flask in place of the dot. */
+.badge--rnd { --b-bg: var(--gs-info-100); --b-fg: var(--gs-info-700); }
+.badge--rnd::before { width: .8rem; height: .8rem; border-radius: 0; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* On a dark page hero the outlined badge needs a light outline to be seen. */
+.page-hero:not(.page-hero--light) .badge--development { --b-fg: var(--gs-linen-50); box-shadow: inset 0 0 0 1px rgba(251, 250, 246, .55); }

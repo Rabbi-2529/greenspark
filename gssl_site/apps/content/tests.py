@@ -9,6 +9,7 @@ hidden; these prove the first half, and that the default is always "shown".
 
 import re
 from datetime import timedelta
+from importlib import import_module
 
 from django.conf import settings
 from django.test import TestCase
@@ -57,6 +58,14 @@ class SeedTests(TestCase):
         here = set(Page.objects.values_list("name", flat=True))
         expected = sum(
             len(row["sections"]) for row in PAGES_SEED if row["name"] in here
+        )
+        # Plus the bands added when Rooftop Solar MRV and Safe Drinking Water
+        # became What We Do pages (migration 0045).
+        rebuilt = import_module("apps.content.migrations.0045_what_we_do_pages").PAGES
+        seeded = {row["name"]: {key for key, *_ in row["sections"]} for row in PAGES_SEED}
+        expected += sum(
+            len({key for key, _ in spec["sections"]} - seeded.get(name, set()))
+            for name, spec in rebuilt.items() if name in here
         )
         self.assertEqual(Section.objects.count(), expected)
         # And the only page the seed describes that the site no longer has
@@ -337,8 +346,12 @@ class SocialLinksTests(TestCase):
         self.assertIn("linkedin", shown)
         self.assertNotIn("facebook", shown)
 
-    def test_only_whatsapp_is_set_to_begin_with(self):
-        self.assertEqual([item["key"] for item in SocialLinks.load().active()], ["whatsapp"])
+    def test_nothing_is_set_to_begin_with(self):
+        """
+        WhatsApp came out of the footer at GSSL's request; Facebook and
+        LinkedIn show once their page addresses are entered in the console.
+        """
+        self.assertEqual([item["key"] for item in SocialLinks.load().active()], [])
 
 
 class NoticeBarTests(TestCase):
@@ -544,11 +557,14 @@ class NavProjectTests(TestCase):
         from .models import Project
 
         body = self.client.get(reverse("website:enquire")).content.decode()
-        titles = list(Project.objects.values_list("title", flat=True))
+        titles = list(Project.objects.on_website().values_list("title", flat=True))
         self.assertTrue(titles, "no projects to check")
         for title in titles:
             with self.subTest(project=title):
                 self.assertIn(f"<strong>{title}</strong>", body)
+        for title in Project.objects.filter(show_on_website=False).values_list("title", flat=True):
+            with self.subTest(hidden=title):
+                self.assertNotIn(f"<strong>{title}</strong>", body)
 
     def test_a_new_project_appears_without_touching_a_template(self):
         from .models import Programme, Project
@@ -711,7 +727,8 @@ class HomePageHeroTests(TestCase):
 
 class CarouselTests(TestCase):
     """
-    The home page carousel. Five cards, in an order someone chose, with their
+    The home page carousel. Five cards (four shown: one is about a project
+    taken off the site), in an order someone chose, with their
     own shorter copy — not the Projects grid with different styling.
     """
 
@@ -719,8 +736,9 @@ class CarouselTests(TestCase):
         return self.client.get(reverse("website:home")).content.decode()
 
     def test_the_seeded_cards_are_there_in_order(self):
-        titles = list(CarouselSlide.objects.values_list("title", flat=True))
-        self.assertEqual(len(titles), 5)
+        self.assertEqual(CarouselSlide.objects.count(), 5)
+        titles = list(CarouselSlide.objects.exclude(project__show_on_website=False).values_list("title", flat=True))
+        self.assertEqual(len(titles), 4)
         body = self.body()
         positions = [body.index(f'<h3 class="fcard__title">{t}</h3>') for t in titles]
         self.assertEqual(positions, sorted(positions))
@@ -729,13 +747,19 @@ class CarouselTests(TestCase):
         """Nothing stores "3 of 5": reordering cannot put the labels out of step."""
         body = self.body()
         labels = re.findall(r'aria-label="(\d+ of \d+)"', body)
-        self.assertEqual(labels[:5], ["1 of 5", "2 of 5", "3 of 5", "4 of 5", "5 of 5"])
+        shown = CarouselSlide.objects.exclude(project__show_on_website=False).count()
+        self.assertEqual(labels[:shown], [f"{n} of {shown}" for n in range(1, shown + 1)])
+
+    def test_a_slide_about_a_project_taken_off_the_site_goes_with_it(self):
+        slide = CarouselSlide.objects.get(project__slug="community-monitoring")
+        self.assertFalse(slide.project.show_on_website)
+        self.assertNotIn(f'<h3 class="fcard__title">{slide.title}</h3>', self.body())
 
     def test_only_the_first_card_is_active(self):
         self.assertEqual(self.body().count("fcarousel__slide is-active"), 1)
 
     def test_reordering_moves_the_active_card_with_it(self):
-        last = CarouselSlide.objects.order_by("-sort_order").first()
+        last = CarouselSlide.objects.exclude(project__show_on_website=False).order_by("-sort_order").first()
         last.sort_order = 0
         last.save()
         body = self.body()

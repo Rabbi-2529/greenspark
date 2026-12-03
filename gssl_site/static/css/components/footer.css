@@ -3,10 +3,10 @@
    ========================================================================== */
 .site-footer { position: relative; overflow: hidden; background: var(--gs-ink-950); color: var(--gs-color-inverse-text); font-size: var(--gs-fs-small); }
 .site-footer a { color: inherit; text-decoration: none; }
-.site-footer__top { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); gap: 2.5rem var(--gs-gutter); padding-block: clamp(3.5rem, 6vw, 5.5rem) 3rem; }
+.site-footer__top { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 2.5rem var(--gs-gutter); padding-block: clamp(3.5rem, 6vw, 5.5rem) 3rem; }
 .site-footer__brand .logo { height: 54px; width: auto; color: var(--gs-linen-50); }
 .site-footer__brand .logo .logo__mark { fill: var(--gs-leaf-500); }
-.site-footer__blurb { margin-top: 1.5rem; color: var(--gs-color-inverse-muted); max-width: 24rem; line-height: 1.6; }
+.site-footer__blurb { margin-top: 1.5rem; color: var(--gs-color-inverse-muted); max-width: 26rem; line-height: 1.65; }
 .site-footer__heading { font-size: var(--gs-fs-xs); text-transform: uppercase; letter-spacing: var(--gs-ls-caps); color: #A9ADA6; margin-bottom: 1rem; font-weight: var(--gs-fw-regular); }
 .site-footer__links { display: grid; gap: .55rem; }
 .site-footer__links a { color: #D9D7CF; transition: color var(--gs-dur-fast); display: inline-flex; gap: .4rem; align-items: center; }
@@ -56,8 +56,8 @@
 .contact-details__links .icon { width: 1rem; height: 1rem; }
 .contact-details__hours { display: inline-flex; align-items: center; gap: .4rem; }
 .contact-details__office { display: grid; gap: .3rem; align-content: start; }
-.contact-details__wa { font-weight: var(--gs-fw-medium); }
-.site-footer .contact-details__wa { color: var(--gs-spark-400); }
+.contact-details__wa, .contact-details__mail { font-weight: var(--gs-fw-medium); }
+.site-footer .contact-details__mail { color: var(--gs-spark-400); }
 .contact-details__wa .icon { color: currentColor; }
 
 /* Giant wordmark at the foot of the page: solid, low-contrast (no outlined or see-through text) */

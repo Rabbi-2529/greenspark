@@ -27,9 +27,15 @@ class SiteSettings(Singleton):
     )
     show_topbar = models.BooleanField(
         "show the top bar", default=True,
-        help_text="The thin dark strip above the menu, with WhatsApp, the email "
-                  "address, opening hours and the language switch. Turn it off to "
+        help_text="The thin dark strip above the menu, with the email address, "
+                  "WhatsApp, opening hours and the language switch. Turn it off to "
                   "start the page at the logo instead.",
+    )
+
+    projects_per_page = models.PositiveSmallIntegerField(
+        "projects per page", default=9,
+        help_text="How many project cards the Projects page shows before it starts a "
+                  "second page. The page numbers below the grid follow from this.",
     )
 
     class Meta:
