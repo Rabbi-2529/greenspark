@@ -27,8 +27,6 @@ $RECYCLE.BIN/
 # Python
 __pycache__/
 *.py[cod]
-# Screenshots from the senior-frontend skill's browser checker
-.ui-check/
 .venv/
 venv/
 .env
