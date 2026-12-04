@@ -10,8 +10,8 @@ Resolving the URLs here rather than with ``{% static %}`` in the template means
 one place decides what happens when the file is not there. Under production's
 hashed static files ``{% static %}`` **raises** for a name that is not in the
 manifest, so a photo name with a typo in it would take the page down rather
-than leave a gap -- the latent risk ``HomePage.video_name`` already carries,
-and one an editable gallery would hand to whoever mistypes first. Here a
+than leave a gap, a risk an editable gallery would hand to whoever mistypes
+first. Here a
 missing rendition is dropped from the markup instead.
 
 Reading and resizing happen here too, for an upload: ``validate_upload`` and

@@ -3,10 +3,10 @@
 
 {% block head_meta %}{% include "partials/page_meta.html" with title="Green Spark Solutions Australia | Carbon projects & clean energy in Bangladesh" description="Green Spark Solutions Australia develops carbon projects and clean-energy programmes with communities in Bangladesh, Nepal and Cambodia, including cookstove projects registered with Gold Standard." og_image="img/illustrations/dawn-paddy-1280.jpg" %}{% endblock %}
 {% block body_class %}has-dark-hero page-home{% endblock %}
-{% block head_preload %}
-  <link rel="preload" as="image" href="{% static home.poster_wide|add:'.webp' %}" type="image/webp" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
-  <link rel="preload" as="image" href="{% static home.poster_tall|add:'.webp' %}" type="image/webp" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
-{% endblock %}
+{% block head_preload %}{% with hero=home.hero_media %}
+  <link rel="preload" as="image" imagesrcset="{{ hero.wide.srcset }}" imagesizes="100vw"{% if hero.wide.type %} type="{{ hero.wide.type }}"{% endif %} media="(min-aspect-ratio: 4/5)" fetchpriority="high">
+  <link rel="preload" as="image" href="{{ hero.tall.srcset }}"{% if hero.tall.type %} type="{{ hero.tall.type }}"{% endif %} media="(max-aspect-ratio: 4/5)" fetchpriority="high">
+{% endwith %}{% endblock %}
 {% block component_scripts %}
   <script src="{% static 'js/components/video-hero.js' %}" defer></script>
 {% endblock %}
@@ -15,18 +15,15 @@
 {% block content %}
 {% if sections.hero %}<section class="gs-vhero grain" data-vhero aria-labelledby="hero-title">
   <h1 class="visually-hidden">{{ home.heading }}</h1>
-  <div class="gs-vhero__media" aria-hidden="true">
+  {% with hero=home.hero_media %}<div class="gs-vhero__media" aria-hidden="true">
     <picture>
-      <source media="(max-aspect-ratio: 4/5)" srcset="{% static home.poster_tall|add:'.webp' %}" type="image/webp">
-      <source media="(max-aspect-ratio: 4/5)" srcset="{% static home.poster_tall|add:'.jpg' %}">
-      <source srcset="{% static home.poster_wide|add:'.webp' %}" type="image/webp">
-      <img src="{% static home.poster_wide|add:'.jpg' %}" width="1920" height="1080" alt="" fetchpriority="high" decoding="async">
+      <source media="(max-aspect-ratio: 4/5)" srcset="{{ hero.tall.srcset }}"{% if hero.tall.type %} type="{{ hero.tall.type }}"{% endif %}>
+      <source srcset="{{ hero.wide.srcset }}" sizes="100vw"{% if hero.wide.type %} type="{{ hero.wide.type }}"{% endif %}>
+      <img src="{{ hero.fallback }}" width="1920" height="1080" alt="" fetchpriority="high" decoding="async">
     </picture>
-    <!-- CMS: hero video (wide 1920×1080 + tall 720×1280, WebM + MP4) -->
-    <video muted loop playsinline disablepictureinpicture preload="none" tabindex="-1"
-      data-wide-webm="{% static home.video_wide|add:'.webm' %}" data-wide-mp4="{% static home.video_wide|add:'.mp4' %}"
-      data-tall-webm="{% static home.video_tall|add:'.webm' %}" data-tall-mp4="{% static home.video_tall|add:'.mp4' %}"></video>
-  </div>
+    <video muted loop playsinline disablepictureinpicture preload="none" tabindex="-1" data-sources="hero-video"></video>
+    {{ hero.video|json_script:"hero-video" }}
+  </div>{% endwith %}
   <div class="gs-vhero__shade" aria-hidden="true"></div>
   <div class="gs-vhero__inner container-gs">
     <div class="gs-vhero__copy">

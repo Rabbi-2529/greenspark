@@ -128,6 +128,8 @@
   background: linear-gradient(180deg, rgba(6, 19, 15, .55) 0%, rgba(6, 19, 15, 0) 26%, rgba(6, 19, 15, .05) 50%, rgba(6, 19, 15, .78) 100%),
               linear-gradient(90deg, rgba(6, 19, 15, .55) 0%, rgba(6, 19, 15, 0) 60%); }
 .gs-vhero.grain::after { z-index: 3; }
+/* Touch screens: the grain without its blend mode, which costs a repaint per video frame. */
+@media (hover: none) { .gs-vhero.grain::after { mix-blend-mode: normal; opacity: .06; } }
 .gs-vhero__inner { position: relative; z-index: 4; min-height: inherit; display: grid; grid-template-rows: 1fr auto auto auto; padding-top: 11rem; padding-bottom: 14rem; }
 /* Row 1 is a 1fr spacer and copy/line/bottom are auto, so the whole block is
    anchored to the bottom: padding-TOP only matters when the content would

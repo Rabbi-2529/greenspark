@@ -27,8 +27,8 @@
   <link rel="preload" as="font" type="font/woff2" href="/static/fonts/open-sauce-sans-regular-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/static/fonts/open-sauce-sans-light-latin.woff2" crossorigin>
   
-  <link rel="preload" as="image" href="/static/video/hero/gs-hero-poster.webp" type="image/webp" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
-  <link rel="preload" as="image" href="/static/video/hero/gs-hero-mobile-poster.webp" type="image/webp" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
+  <link rel="preload" as="image" imagesrcset="/static/video/hero/gs-hero-poster-1280.webp 1280w, /static/video/hero/gs-hero-poster-1920.webp 1920w" imagesizes="100vw" type="image/webp" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
+  <link rel="preload" as="image" href="/static/video/hero/gs-hero-poster-tall.webp" type="image/webp" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
 
   <link rel="stylesheet" href="/static/vendor/bootstrap-5.3.3/bootstrap-grid.min.css">
   <link rel="stylesheet" href="/static/css/tokens.css">
@@ -117,15 +117,12 @@
   <h1 class="visually-hidden">Green Spark Solutions Australia: carbon projects and clean energy for communities in Bangladesh, Nepal and Cambodia</h1>
   <div class="gs-vhero__media" aria-hidden="true">
     <picture>
-      <source media="(max-aspect-ratio: 4/5)" srcset="/static/video/hero/gs-hero-mobile-poster.webp" type="image/webp">
-      <source media="(max-aspect-ratio: 4/5)" srcset="/static/video/hero/gs-hero-mobile-poster.jpg">
-      <source srcset="/static/video/hero/gs-hero-poster.webp" type="image/webp">
-      <img src="/static/video/hero/gs-hero-poster.jpg" width="1920" height="1080" alt="" fetchpriority="high" decoding="async">
+      <source media="(max-aspect-ratio: 4/5)" srcset="/static/video/hero/gs-hero-poster-tall.webp" type="image/webp">
+      <source srcset="/static/video/hero/gs-hero-poster-1280.webp 1280w, /static/video/hero/gs-hero-poster-1920.webp 1920w" sizes="100vw" type="image/webp">
+      <img src="/static/video/hero/gs-hero-poster-1280.jpg" width="1920" height="1080" alt="" fetchpriority="high" decoding="async">
     </picture>
-    <!-- CMS: hero video (wide 1920×1080 + tall 720×1280, WebM + MP4) -->
-    <video muted loop playsinline disablepictureinpicture preload="none" tabindex="-1"
-      data-wide-webm="/static/video/hero/gs-hero.webm" data-wide-mp4="/static/video/hero/gs-hero.mp4"
-      data-tall-webm="/static/video/hero/gs-hero-mobile.webm" data-tall-mp4="/static/video/hero/gs-hero-mobile.mp4"></video>
+    <video muted loop playsinline disablepictureinpicture preload="none" tabindex="-1" data-sources="hero-video"></video>
+    <script id="hero-video" type="application/json">{"wide": [{"w": 1920, "h": 1080, "files": [{"src": "/static/video/hero/gs-hero-w1080-av1.mp4", "type": "video/mp4; codecs=\"av01.0.08M.08\"", "bitrate": 1691837}, {"src": "/static/video/hero/gs-hero-w1080-h264.mp4", "type": "video/mp4; codecs=\"avc1.640028\"", "bitrate": 2519827}]}, {"w": 1280, "h": 720, "files": [{"src": "/static/video/hero/gs-hero-w720-av1.mp4", "type": "video/mp4; codecs=\"av01.0.05M.08\"", "bitrate": 967724}, {"src": "/static/video/hero/gs-hero-w720-h264.mp4", "type": "video/mp4; codecs=\"avc1.64001f\"", "bitrate": 1309922}]}], "tall": [{"w": 720, "h": 1280, "files": [{"src": "/static/video/hero/gs-hero-t720-av1.mp4", "type": "video/mp4; codecs=\"av01.0.05M.08\"", "bitrate": 993442}, {"src": "/static/video/hero/gs-hero-t720-h264.mp4", "type": "video/mp4; codecs=\"avc1.64001f\"", "bitrate": 1438075}]}, {"w": 540, "h": 960, "files": [{"src": "/static/video/hero/gs-hero-t540-av1.mp4", "type": "video/mp4; codecs=\"av01.0.04M.08\"", "bitrate": 658029}, {"src": "/static/video/hero/gs-hero-t540-h264.mp4", "type": "video/mp4; codecs=\"avc1.64001f\"", "bitrate": 915820}]}]}</script>
   </div>
   <div class="gs-vhero__shade" aria-hidden="true"></div>
   <div class="gs-vhero__inner container-gs">

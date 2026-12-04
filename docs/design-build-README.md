@@ -42,7 +42,7 @@ Static design build for the new greensparksolutions.com, prepared by **ThingBD**
 
 
 > **Update 5, 25 November 2026.**
-> - **Video hero:** the home page hero now plays GSSL's 21.7-second footage loop (`video/hero/`, wide and tall cuts, WebM + MP4, poster first). It pauses off screen, respects reduced motion and Save-Data, and has a pause/play button. Script: `js/components/video-hero.js` (CSP-safe, no inline code). The illustrated slideshow is retired.
+> - **Video hero:** the home page hero now plays GSSL's 21.7-second footage loop (`video/hero/`, wide and tall cuts in two sizes each, AV1 + H.264, poster first; one file per visitor, chosen by screen size, connection and what the device decodes smoothly). It pauses off screen, respects reduced motion and Save-Data, and has a pause/play button. Script: `js/components/video-hero.js` (CSP-safe, no inline code). The illustrated slideshow is retired.
 > - **Hero copy:** the WELCOME | TO GREEN SPARK SOLUTIONS badge stays; the headline is now "Cleaner kitchens. Clearer skies." ("Partner in building a clean planet." remains in the green band above the footer).
 > - **Meet GSSL:** the "Meet GSSL" button opens GSSL's own film (`video/meet-gssl.mp4`, re-encoded to 720p, about 10 MB, with sound).
 
@@ -73,7 +73,7 @@ green-spark-website/
                      gssl-logo.svg / -light / -mono-ink (spark + wordmark lock-ups), gssl-logo-original.png (supplied file)
     img/icons/       62 SVG icons: 56 hand-drawn in the logo green (marker stroke + lighter retrace, like the spark) + 6 brand/social marks
     video/           meet-gssl.mp4 (+ -poster.jpg): GSSL's Meet GSSL film, 1 min 55 s, 1280×720, voice-over + burned-in captions
-    video/hero/      gs-hero(.webm|.mp4) 1920×1080 + gs-hero-mobile 720×1280: 21.7 s silent home-hero loop, with posters
+    video/hero/      gs-hero-w1080/-w720 (wide) + gs-hero-t720/-t540 (tall), each -av1.mp4 and -h264.mp4: silent home-hero loop, with posters. Replaceable from the console (Home page)
     video/day/       cooking|mrv|water-1|2|3.mp4 (+ .jpg posters): daylight step-card loops cut from the supplied daylight GIFs;
                      decorative, muted, play only while on screen
     img/qr/          whatsapp-qr.svg (opens a WhatsApp chat with +61 402 832 972; verified by scanning)

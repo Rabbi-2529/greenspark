@@ -8,11 +8,14 @@ hidden; these prove the first half, and that the default is always "shown".
 """
 
 import re
+import shutil
+import tempfile
 from datetime import timedelta
 from importlib import import_module
 
 from django.conf import settings
-from django.test import TestCase
+from django.core.files.base import ContentFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -679,7 +682,8 @@ class HomePageHeroTests(TestCase):
         hero = HomePage()
         self.assertEqual(hero.title, "Climate impact, measured and verified.")
         self.assertEqual(hero.welcome_tag, "Welcome")
-        self.assertEqual(hero.video_name, "gs-hero")
+        self.assertFalse(hero.hero_video_wide)
+        self.assertFalse(hero.hero_video_tall)
 
     def test_it_renders_without_a_row(self):
         """A fresh database has no row; the page still has to render."""
@@ -709,30 +713,74 @@ class HomePageHeroTests(TestCase):
             '<h1 class="visually-hidden">Green Spark Solutions Australia</h1>', self.body()
         )
 
-    def test_one_name_moves_all_six_video_files(self):
+    def upload_hero(self, **files):
+        """Save uploads on the hero, into a throwaway MEDIA_ROOT."""
+        media = tempfile.mkdtemp(prefix="gssl-media-")
+        self.addCleanup(shutil.rmtree, media, True)
+        settings_override = override_settings(MEDIA_ROOT=media)
+        settings_override.enable()
+        self.addCleanup(settings_override.disable)
         hero = HomePage.load()
-        hero.video_name = "gs-hero-2027"
+        for field, name in files.items():
+            getattr(hero, field).save(name, ContentFile(b"x"), save=False)
         hero.save()
-        body = self.body()
-        for suffix in (
-            "gs-hero-2027-poster.webp", "gs-hero-2027-poster.jpg",
-            "gs-hero-2027-mobile-poster.webp", "gs-hero-2027-mobile-poster.jpg",
-            "gs-hero-2027.webm", "gs-hero-2027.mp4",
-            "gs-hero-2027-mobile.webm", "gs-hero-2027-mobile.mp4",
-        ):
-            with self.subTest(file=suffix):
-                self.assertIn(suffix, body)
-        self.assertNotIn("gs-hero-poster.webp", body)
+        return hero
 
-    def test_the_preload_hints_follow_the_video_set(self):
-        """A preload pointing at the old poster would fetch a file twice."""
-        hero = HomePage.load()
-        hero.video_name = "gs-hero-2027"
-        hero.save()
+    def test_the_shipped_video_plays_until_one_is_uploaded(self):
+        body = self.body()
+        for name in (
+            "gs-hero-w1080-av1.mp4", "gs-hero-w720-h264.mp4",
+            "gs-hero-t720-av1.mp4", "gs-hero-t540-h264.mp4",
+            "gs-hero-poster-1920.webp", "gs-hero-poster-tall.webp",
+            "gs-hero-poster-1280.jpg",
+        ):
+            with self.subTest(file=name):
+                self.assertIn(name, body)
+        self.assertIn('<script id="hero-video" type="application/json">', body)
+
+    def test_an_uploaded_video_replaces_the_shipped_one_everywhere(self):
+        """Phones with no video of their own follow the computer's upload."""
+        self.upload_hero(hero_video_wide="new-wide.mp4", hero_poster_wide="new-wide.jpg")
         body = self.body()
         head = body[: body.index("</head>")]
-        self.assertIn("gs-hero-2027-poster.webp", head)
-        self.assertIn("gs-hero-2027-mobile-poster.webp", head)
+        self.assertIn("/media/hero/new-wide.mp4", body)
+        self.assertIn("/media/hero/new-wide.jpg", head)
+        self.assertNotIn("gs-hero-w1080", body)
+        self.assertNotIn("gs-hero-t720", body)
+        self.assertNotIn("gs-hero-poster", body)
+
+    def test_a_phone_video_is_kept_for_phones(self):
+        self.upload_hero(
+            hero_video_wide="new-wide.mp4", hero_poster_wide="new-wide.jpg",
+            hero_video_tall="new-tall.webm", hero_poster_tall="new-tall.webp",
+        )
+        media = HomePage.load().hero_media
+        self.assertEqual(media["video"]["tall"][0]["files"][0]["type"], "video/webm")
+        self.assertTrue(media["video"]["tall"][0]["files"][0]["src"].endswith("new-tall.webm"))
+        self.assertTrue(media["video"]["wide"][0]["files"][0]["src"].endswith("new-wide.mp4"))
+        self.assertEqual(media["tall"]["type"], "image/webp")
+
+    def test_a_video_needs_its_still(self):
+        from django.core.exceptions import ValidationError
+
+        hero = HomePage.load()
+        hero.hero_video_tall.name = "hero/new-tall.mp4"
+        with self.assertRaises(ValidationError) as caught:
+            hero.clean()
+        self.assertIn("hero_poster_tall", caught.exception.message_dict)
+
+    def test_only_a_video_the_browser_plays_is_accepted(self):
+        from django.core.exceptions import ValidationError
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from .models.home import validate_video
+
+        validate_video(SimpleUploadedFile("loop.mp4", b"x"))
+        with self.assertRaises(ValidationError):
+            validate_video(SimpleUploadedFile("loop.mov", b"x"))
+        with override_settings(UPLOAD_VIDEO_MAX_BYTES=4):
+            with self.assertRaises(ValidationError):
+                validate_video(SimpleUploadedFile("loop.mp4", b"x" * 8))
 
     def test_there_is_only_ever_one(self):
         HomePage.load()

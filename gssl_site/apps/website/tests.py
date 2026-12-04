@@ -340,19 +340,20 @@ class ScriptOrderTests(RenderedPages, TestCase):
         body = self.body(reverse("website:home"))
         self.assertIn("js/components/video-hero.js", body)
         self.assertIn("data-vhero", body)
-        for attr in ("data-wide-webm", "data-wide-mp4", "data-tall-webm", "data-tall-mp4"):
-            self.assertIn(attr, body, f"hero video is missing {attr}")
+        self.assertIn('data-sources="hero-video"', body)
+        self.assertIn('<script id="hero-video" type="application/json">', body)
 
 
 class SecurityTests(RenderedPages, TestCase):
     def test_pages_are_csp_safe(self):
         """No inline script, no on*= handlers, no style attributes: the
-        Content-Security-Policy forbids all three."""
+        Content-Security-Policy forbids all three. JSON data blocks are not
+        run, so the policy does not touch them."""
         for url in published_urls():
             with self.subTest(url=url):
                 body = self.body(url)
                 inline = [m for m in re.findall(r"<script(?![^>]*\bsrc=)([^>]*)>", body)
-                          if "application/ld+json" not in m]
+                          if 'type="application/ld+json"' not in m and 'type="application/json"' not in m]
                 self.assertEqual(inline, [], "inline <script>")
                 self.assertIsNone(re.search(r"\son[a-z]+=", body), "on*= handler")
                 self.assertIsNone(re.search(r'\sstyle="', body), "style attribute")
@@ -498,6 +499,17 @@ class UploadPlumbingTests(SimpleTestCase):
         self.assertIsNotNone(size, "nginx.conf no longer sets client_max_body_size in MB")
         self.assertGreater(
             int(size.group(1)) * 1024 * 1024, settings.UPLOAD_IMAGE_MAX_BYTES,
+        )
+
+    def test_nginx_lets_the_console_take_two_hero_videos(self):
+        """The home page form can carry a video for computers and one for phones."""
+        block = re.search(r"location /office/ \{(.*?)\n    \}", self.deploy_file("nginx.conf"), re.S)
+        self.assertIsNotNone(block, "nginx.conf has no location for the console")
+        size = re.search(r"client_max_body_size\s+(\d+)m;", block.group(1))
+        self.assertIsNotNone(size)
+        self.assertGreater(
+            int(size.group(1)) * 1024 * 1024,
+            2 * settings.UPLOAD_VIDEO_MAX_BYTES + 2 * settings.UPLOAD_IMAGE_MAX_BYTES,
         )
 
     def test_the_release_script_makes_the_upload_directory(self):

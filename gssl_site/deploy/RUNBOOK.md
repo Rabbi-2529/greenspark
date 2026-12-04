@@ -147,6 +147,9 @@ working feature:
 3. **`client_max_body_size` is big enough.** It is `12m` in the shipped config,
    a little above Django's own 10 MB limit, so somebody uploading a large photo
    gets the console's message naming the limit rather than nginx's bare 413.
+   The `/office/` block allows `80m`, because the home page's hero takes up to
+   two videos of 25 MB each (`DJANGO_UPLOAD_VIDEO_MAX_BYTES`) and their stills
+   in one form.
 
 Confirm it after step 8, with the site running:
 

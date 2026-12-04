@@ -8,7 +8,13 @@ third one staggered — so the template works them out and an editor cannot get
 them out of step by reordering.
 """
 
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils.functional import cached_property
+from django.templatetags.static import static
+
+from .. import photos
 
 from ..richtext import validate as validate_inline
 
@@ -132,6 +138,51 @@ class District(models.Model):
         return self.name
 
 
+# The video that ships with the site, as it was encoded for it: two shapes,
+# two sizes each, largest first, and in each size AV1 (smallest) then H.264
+# (plays everywhere). video-hero.js gives each visitor one of these files.
+HERO_DIR = "video/hero/"
+HERO_VIDEO = {
+    "wide": [
+        (1920, 1080, [
+            ("gs-hero-w1080-av1.mp4", 'video/mp4; codecs="av01.0.08M.08"', 1691837),
+            ("gs-hero-w1080-h264.mp4", 'video/mp4; codecs="avc1.640028"', 2519827),
+        ]),
+        (1280, 720, [
+            ("gs-hero-w720-av1.mp4", 'video/mp4; codecs="av01.0.05M.08"', 967724),
+            ("gs-hero-w720-h264.mp4", 'video/mp4; codecs="avc1.64001f"', 1309922),
+        ]),
+    ],
+    "tall": [
+        (720, 1280, [
+            ("gs-hero-t720-av1.mp4", 'video/mp4; codecs="av01.0.05M.08"', 993442),
+            ("gs-hero-t720-h264.mp4", 'video/mp4; codecs="avc1.64001f"', 1438075),
+        ]),
+        (540, 960, [
+            ("gs-hero-t540-av1.mp4", 'video/mp4; codecs="av01.0.04M.08"', 658029),
+            ("gs-hero-t540-h264.mp4", 'video/mp4; codecs="avc1.64001f"', 915820),
+        ]),
+    ],
+}
+
+
+def validate_video(uploaded) -> None:
+    """Refuse a hero video the browser would not play, by name and by size."""
+    name = getattr(uploaded, "name", "") or ""
+    suffix = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if suffix not in settings.UPLOAD_VIDEO_EXTENSIONS:
+        raise ValidationError(
+            f"The video has to be an mp4 or a webm file. “{name}” is not."
+        )
+    size = getattr(uploaded, "size", 0) or 0
+    limit = settings.UPLOAD_VIDEO_MAX_BYTES
+    if size > limit:
+        raise ValidationError(
+            f"That video is {size / 1024 / 1024:.1f} MB and the limit is "
+            f"{limit / 1024 / 1024:.0f} MB. Export it shorter or smaller and try again."
+        )
+
+
 class HomePage(Singleton):
     """
     The home page's hero: the wording, and which video plays behind it.
@@ -140,11 +191,9 @@ class HomePage(Singleton):
     renders the page exactly as it rendered before — which is what the golden
     HTML test checks.
 
-    The six video and poster files follow the design build's naming, so one
-    name covers all of them: <name>-poster.jpg/.webp and <name>.webm/.mp4 for
-    the wide crop, and <name>-mobile-poster.* and <name>-mobile.* for the tall
-    one. Uploading a new set means six files with matching names, not six
-    fields to keep in step.
+    The video behind it is the set in static/video/hero/ (HERO_VIDEO above)
+    until somebody uploads one in the console: a landscape video and its still
+    for computers, and optionally a portrait pair for phones.
     """
 
     heading = models.CharField(
@@ -176,9 +225,29 @@ class HomePage(Singleton):
         max_length=80, default="Pause background video",
         help_text="Read out by screen readers; not shown on the page.",
     )
-    video_name = models.SlugField(
-        "video set", max_length=60, default="gs-hero",
-        help_text="The shared name of the six files in static/video/hero/.",
+    hero_video_wide = models.FileField(
+        "video for computers", upload_to="hero/", blank=True,
+        validators=[validate_video],
+        help_text="Landscape, 16:9, mp4 (H.264) or webm, up to 25 MB. A short loop "
+                  "with no sound works best. Leave empty for the video that ships "
+                  "with the site.",
+    )
+    hero_poster_wide = models.ImageField(
+        "still for computers", upload_to="hero/", blank=True,
+        validators=[photos.validate_upload],
+        help_text="A frame from the landscape video, shown while it loads and to "
+                  "visitors who have motion turned off. jpg, png or webp.",
+    )
+    hero_video_tall = models.FileField(
+        "video for phones", upload_to="hero/", blank=True,
+        validators=[validate_video],
+        help_text="Portrait, 9:16, mp4 (H.264) or webm, up to 25 MB. Left empty, "
+                  "phones show the landscape video, cropped to fit.",
+    )
+    hero_poster_tall = models.ImageField(
+        "still for phones", upload_to="hero/", blank=True,
+        validators=[photos.validate_upload],
+        help_text="A frame from the portrait video. jpg, png or webp.",
     )
 
     class Meta:
@@ -188,19 +257,67 @@ class HomePage(Singleton):
     def __str__(self) -> str:
         return self.title
 
-    # The six files, derived rather than stored, so they cannot drift apart.
-    @property
-    def poster_wide(self) -> str:
-        return f"video/hero/{self.video_name}-poster"
+    def clean(self):
+        # A video without its still would open on the old picture and then
+        # cut to different footage, and visitors with motion off would never
+        # see the new one at all.
+        errors = {}
+        if self.hero_video_wide and not self.hero_poster_wide:
+            errors["hero_poster_wide"] = "Add a still from the landscape video as well."
+        if self.hero_video_tall and not self.hero_poster_tall:
+            errors["hero_poster_tall"] = "Add a still from the portrait video as well."
+        if errors:
+            raise ValidationError(errors)
 
-    @property
-    def poster_tall(self) -> str:
-        return f"video/hero/{self.video_name}-mobile-poster"
+    @cached_property
+    def hero_media(self) -> dict:
+        """
+        Everything the hero needs, per shape: the still, and the videos
+        video-hero.js chooses from. An upload replaces the video that ships
+        with the site; phones with no upload of their own follow the computer's.
+        """
+        wide = (self.hero_video_wide, self.hero_poster_wide)
+        tall = (self.hero_video_tall, self.hero_poster_tall)
+        if wide[0] and not tall[0]:
+            tall = wide
 
-    @property
-    def video_wide(self) -> str:
-        return f"video/hero/{self.video_name}"
+        video = {
+            shape: [
+                {"w": w, "h": h, "files": [
+                    {"src": static(HERO_DIR + name), "type": kind, "bitrate": rate}
+                    for name, kind, rate in files
+                ]}
+                for w, h, files in rungs
+            ]
+            for shape, rungs in HERO_VIDEO.items()
+        }
+        for shape, (upload, _) in (("wide", wide), ("tall", tall)):
+            if upload:
+                video[shape] = [{"w": 1920, "h": 1080, "files": [
+                    {"src": upload.url, "type": _video_type(upload.name)},
+                ]}]
 
-    @property
-    def video_tall(self) -> str:
-        return f"video/hero/{self.video_name}-mobile"
+        def still(upload, default_srcset, default_type):
+            if upload:
+                return {"srcset": upload.url, "type": _image_type(upload.name)}
+            return {"srcset": default_srcset, "type": default_type}
+
+        return {
+            "wide": still(
+                wide[1],
+                f"{static(HERO_DIR + 'gs-hero-poster-1280.webp')} 1280w, "
+                f"{static(HERO_DIR + 'gs-hero-poster-1920.webp')} 1920w",
+                "image/webp",
+            ),
+            "tall": still(tall[1], static(HERO_DIR + "gs-hero-poster-tall.webp"), "image/webp"),
+            "fallback": wide[1].url if wide[1] else static(HERO_DIR + "gs-hero-poster-1280.jpg"),
+            "video": video,
+        }
+
+
+def _video_type(name: str) -> str:
+    return "video/webm" if name.lower().endswith(".webm") else "video/mp4"
+
+
+def _image_type(name: str) -> str:
+    return "image/webp" if name.lower().endswith(".webp") else ""

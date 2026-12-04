@@ -183,6 +183,11 @@ UPLOAD_IMAGE_MAX_BYTES = env_int("DJANGO_UPLOAD_MAX_BYTES", 10 * 1024 * 1024)
 # the file it is given, so a 4000px phone photo would otherwise be a 6 MB
 # download on a page with twenty of them.
 UPLOAD_IMAGE_MAX_EDGE = env_int("DJANGO_UPLOAD_MAX_EDGE", 1600)
+# The home page's hero video, uploaded through the console. Served as it is
+# uploaded, so mp4 or webm only; nginx's limit for /office/ sits above two of
+# these plus their stills.
+UPLOAD_VIDEO_EXTENSIONS = ("mp4", "webm")
+UPLOAD_VIDEO_MAX_BYTES = env_int("DJANGO_UPLOAD_VIDEO_MAX_BYTES", 25 * 1024 * 1024)
 
 # A third kind of file: something a visitor attaches to a grievance. It is not
 # content and it is not public -- it may be a photograph of a person, or a
