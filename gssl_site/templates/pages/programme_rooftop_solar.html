@@ -22,7 +22,7 @@
     <ul class="anim-cards"><li class="anim-card" data-reveal><div class="anim-card__media"><video class="anim-card__video" data-loop-video muted loop playsinline preload="none" poster="{% static 'video/day/mrv-1.jpg' %}" aria-hidden="true"><source src="{% static 'video/day/mrv-1.mp4' %}" type="video/mp4"></video></div><h3 class="anim-card__title">Solar</h3><p class="anim-card__text">Rooftop systems on homes and businesses, linked to one programme.</p></li><li class="anim-card reveal-d1" data-reveal><div class="anim-card__media"><video class="anim-card__video" data-loop-video muted loop playsinline preload="none" poster="{% static 'video/day/mrv-2.jpg' %}" aria-hidden="true"><source src="{% static 'video/day/mrv-2.mp4' %}" type="video/mp4"></video></div><h3 class="anim-card__title">MRV</h3><p class="anim-card__text">Generation is measured, reported and verified, so every result can be checked.</p></li><li class="anim-card reveal-d2" data-reveal><div class="anim-card__media"><video class="anim-card__video" data-loop-video muted loop playsinline preload="none" poster="{% static 'video/day/mrv-3.jpg' %}" aria-hidden="true"><source src="{% static 'video/day/mrv-3.mp4' %}" type="video/mp4"></video></div><h3 class="anim-card__title">Credits</h3><p class="anim-card__text">Verified results can become carbon credits that reward clean generation.</p></li></ul>
   </div>
 </section>{% endif %}
-{% if sections.platform_video %}<section class="section" id="platform-video" aria-labelledby="platform-video-title">
+{% if sections.platform_video %}<section class="section section--surface" id="platform-video" aria-labelledby="platform-video-title">
   <div class="container-gs">
     <div class="stack" data-reveal>
       <p class="eyebrow">The platform</p>
@@ -39,7 +39,7 @@
     </figure>
   </div>
 </section>{% endif %}
-{% if sections.why %}<section class="section section--surface" aria-labelledby="why-title">
+{% if sections.why %}<section class="section" aria-labelledby="why-title">
   <div class="container-gs">
     <div class="row g-5 align-items-end mb-5">
       <div class="col-lg-7" data-reveal><p class="eyebrow mb-3">Why it matters</p><h2 id="why-title">One rooftop is too small for a carbon market. Thousands together are not.</h2></div>
@@ -52,7 +52,7 @@
     </div>
   </div>
 </section>{% endif %}
-{% if sections.platform %}<section class="section" id="the-platform" aria-labelledby="the-platform-title">
+{% if sections.platform %}<section class="section section--surface" id="the-platform" aria-labelledby="the-platform-title">
   <div class="container-gs">
     <div class="row g-5 align-items-center">
       <div class="col-lg-6" data-reveal><figure class="feature-figure"><picture><source type="image/webp" srcset="{% static 'img/photos/rooftop-solar-480.webp' %} 480w, {% static 'img/photos/rooftop-solar-960.webp' %} 960w" sizes="(min-width: 992px) 45vw, 100vw"><img src="{% static 'img/photos/rooftop-solar-960.jpg' %}" srcset="{% static 'img/photos/rooftop-solar-480.jpg' %} 480w, {% static 'img/photos/rooftop-solar-960.jpg' %} 960w" sizes="(min-width: 992px) 45vw, 100vw" width="960" height="720" alt="Solar panels on the roof of a commercial building" loading="lazy" decoding="async"></picture><figcaption>Rooftop solar on a commercial building</figcaption></figure></div>
@@ -64,7 +64,7 @@
     </div>
   </div>
 </section>{% endif %}
-{% if sections.benefits %}<section class="section section--surface" aria-labelledby="ben-title">
+{% if sections.benefits %}<section class="section" aria-labelledby="ben-title">
   <div class="container-gs">
     <div class="section-heading" data-reveal><p class="eyebrow">Benefits</p><h2 id="ben-title">What the programme can change</h2></div>
     <div class="impact-grid">

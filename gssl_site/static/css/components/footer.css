@@ -59,6 +59,7 @@
 .contact-details__wa, .contact-details__mail { font-weight: var(--gs-fw-medium); }
 .site-footer .contact-details__mail { color: var(--gs-spark-400); }
 .contact-details__wa .icon { color: currentColor; }
+.site-footer .contact-details__wa .icon { color: var(--gs-leaf-500); }
 
 /* Giant wordmark at the foot of the page: solid, low-contrast (no outlined or see-through text) */
 .site-footer__wordmark { font-size: clamp(4rem, 16vw, 15rem); line-height: .8; letter-spacing: -.06em; font-weight: var(--gs-fw-light); color: #10291E; white-space: nowrap; margin: 0 0 -.12em -.04em; user-select: none; pointer-events: none; }

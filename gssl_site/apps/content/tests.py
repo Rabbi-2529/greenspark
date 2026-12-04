@@ -28,6 +28,16 @@ from .models.pages import LIVE, OFFLINE, UNLISTED
 from .seed import PAGES_SEED
 
 
+def show_home_bands_switched_off_live():
+    """
+    The approach, carousel and pipeline bands are off, as on the live site
+    (migration 0046). The tests of how those bands work switch them back on.
+    """
+    Section.objects.filter(
+        page__name="home", key__in=("approach", "project_carousel", "pipeline")
+    ).update(visible=True)
+
+
 class SeedTests(TestCase):
     """The migration brought the templates' own wording into the database."""
 
@@ -84,6 +94,10 @@ class SeedTests(TestCase):
             ("home", "where"),
             ("home", "news"),
             ("home", "events"),
+            # Off on the live site; switched off to match (migration 0046).
+            ("home", "approach"),
+            ("home", "project_carousel"),
+            ("home", "pipeline"),
             ("programme_improved_cookstove", "where"),
         })
 
@@ -136,6 +150,7 @@ class HidingASectionTests(TestCase):
     """Turning a section off takes that band off the page, and only that band."""
 
     def setUp(self):
+        show_home_bands_switched_off_live()
         self.url = reverse("website:home")
         self.before = self.client.get(self.url).content.decode()
 
@@ -406,6 +421,7 @@ class ApproachItemTests(TestCase):
     """The two approach bands on the home page come from the database."""
 
     def setUp(self):
+        show_home_bands_switched_off_live()
         self.url = reverse("website:home")
 
     def test_the_seeded_wording_is_on_the_page(self):
@@ -731,6 +747,9 @@ class CarouselTests(TestCase):
     taken off the site), in an order someone chose, with their
     own shorter copy — not the Projects grid with different styling.
     """
+
+    def setUp(self):
+        show_home_bands_switched_off_live()
 
     def body(self):
         return self.client.get(reverse("website:home")).content.decode()

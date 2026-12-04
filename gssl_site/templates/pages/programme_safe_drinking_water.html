@@ -22,7 +22,7 @@
     <ul class="anim-cards"><li class="anim-card" data-reveal><div class="anim-card__media"><video class="anim-card__video" data-loop-video muted loop playsinline preload="none" poster="{% static 'video/day/water-1.jpg' %}" aria-hidden="true"><source src="{% static 'video/day/water-1.mp4' %}" type="video/mp4"></video></div><h3 class="anim-card__title">Filter</h3><p class="anim-card__text">A compact household filter, simple to use and to maintain.</p></li><li class="anim-card reveal-d1" data-reveal><div class="anim-card__media"><video class="anim-card__video" data-loop-video muted loop playsinline preload="none" poster="{% static 'video/day/water-2.jpg' %}" aria-hidden="true"><source src="{% static 'video/day/water-2.mp4' %}" type="video/mp4"></video></div><h3 class="anim-card__title">Safe drinking water</h3><p class="anim-card__text">Clean water for homes in towns and villages.</p></li><li class="anim-card reveal-d2" data-reveal><div class="anim-card__media"><video class="anim-card__video" data-loop-video muted loop playsinline preload="none" poster="{% static 'video/day/water-3.jpg' %}" aria-hidden="true"><source src="{% static 'video/day/water-3.mp4' %}" type="video/mp4"></video></div><h3 class="anim-card__title">Impact</h3><p class="anim-card__text">Designed to reduce the need to boil water, which can save fuel and time.</p></li></ul>
   </div>
 </section>{% endif %}
-{% if sections.why %}<section class="section section--surface" aria-labelledby="why-title">
+{% if sections.why %}<section class="section" aria-labelledby="why-title">
   <div class="container-gs">
     <div class="row g-5 align-items-end mb-5">
       <div class="col-lg-7" data-reveal><p class="eyebrow mb-3">Why it matters</p><h2 id="why-title">Unsafe water costs families their health, their fuel and their time</h2></div>
@@ -35,7 +35,7 @@
     </div>
   </div>
 </section>{% endif %}
-{% if sections.filter %}<section class="section" id="the-filter" aria-labelledby="the-filter-title">
+{% if sections.filter %}<section class="section section--surface" id="the-filter" aria-labelledby="the-filter-title">
   <div class="container-gs">
     <div class="row g-5 align-items-center">
       <div class="col-lg-6" data-reveal><figure class="feature-figure"><picture><source type="image/webp" srcset="{% static 'img/photos/water-filter-480.webp' %} 480w, {% static 'img/photos/water-filter-960.webp' %} 960w" sizes="(min-width: 992px) 45vw, 100vw"><img src="{% static 'img/photos/water-filter-960.jpg' %}" srcset="{% static 'img/photos/water-filter-480.jpg' %} 480w, {% static 'img/photos/water-filter-960.jpg' %} 960w" sizes="(min-width: 992px) 45vw, 100vw" width="960" height="720" alt="A household water filter in a rural home" loading="lazy" decoding="async"></picture><figcaption>A household water filter</figcaption></figure></div>
@@ -47,7 +47,7 @@
     </div>
   </div>
 </section>{% endif %}
-{% if sections.benefits %}<section class="section section--surface" aria-labelledby="ben-title">
+{% if sections.benefits %}<section class="section" aria-labelledby="ben-title">
   <div class="container-gs">
     <div class="section-heading" data-reveal><p class="eyebrow">Benefits</p><h2 id="ben-title">What safe water at home can change</h2></div>
     <div class="impact-grid">
