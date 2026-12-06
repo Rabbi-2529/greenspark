@@ -4,6 +4,9 @@
    - video[data-loop-video]: muted, looping, decorative. Plays only while on
      screen and only when motion is allowed; otherwise the poster frame shows.
    - [data-video-modal]: plays its video when the modal opens, pauses on close.
+   - video[data-site-video]: Meet GSSL and Solar MRV. Picks the portrait cut on
+     portrait phones, 720p on small screens, Save-Data or 2G, 1080p otherwise,
+     with the matching poster and captions; re-picks on rotation while paused.
    - [data-tilt]: card leans towards the pointer (fine pointers only).
    ========================================================================== */
 (function (w, d, GS) {
@@ -27,6 +30,29 @@
       });
     }, { rootMargin: "120px 0px" });
     vids.forEach(function (v) { io.observe(v); });
+  });
+
+  GS.register("siteVideo", function (ctx) {
+    var c = navigator.connection || {};
+    var portraitMQ = w.matchMedia("(orientation: portrait) and (max-width: 820px)");
+    GS.qsa("video[data-site-video]", ctx).forEach(function (v) {
+      if (v._gsp) return; v._gsp = true;
+      var a = function (n) { return v.getAttribute("data-" + n) || ""; };
+      var track = GS.qs("track", v);
+      function pick() {
+        var px = Math.max(w.screen.width, w.screen.height) * (w.devicePixelRatio || 1);
+        var small = c.saveData || /(^|-)2g$/.test(c.effectiveType || "") || px < 1500;
+        var tall = portraitMQ.matches && a("mob-1080") !== a("web-1080");
+        var src = tall ? a(small ? "mob-720" : "mob-1080") : a(small ? "web-720" : "web-1080");
+        v.poster = a(tall ? "poster-mobile" : "poster-web");
+        v.classList.toggle("is-portrait", tall);
+        if (track && a("captions-web")) track.src = a(tall ? "captions-mobile" : "captions-web");
+        if (src && v.getAttribute("src") !== src) v.setAttribute("src", src);
+      }
+      pick();
+      var onTurn = function () { if (v.paused) pick(); };
+      if (portraitMQ.addEventListener) portraitMQ.addEventListener("change", onTurn); else if (portraitMQ.addListener) portraitMQ.addListener(onTurn);
+    });
   });
 
   GS.register("videoModal", function (ctx) {

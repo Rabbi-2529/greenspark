@@ -1,0 +1,14 @@
+{% comment %}
+  A Meet GSSL or Solar MRV player. media.js picks the file: the portrait cut on
+  portrait phones, 720p on small screens or Save-Data, 1080p otherwise. Without
+  JavaScript the 1080p landscape file plays. Captions are burnt into the video,
+  so the track is not "default" (it would show them twice).
+{% endcomment %}<video class="{{ class }}" controls playsinline preload="none" poster="{{ video.poster_web }}" width="1920" height="1080" data-site-video
+       data-web-1080="{{ video.web_1080 }}" data-web-720="{{ video.web_720 }}"
+       data-mob-1080="{{ video.mobile_1080 }}" data-mob-720="{{ video.mobile_720 }}"
+       data-poster-web="{{ video.poster_web }}" data-poster-mobile="{{ video.poster_mobile }}"{% if video.captions %}
+       data-captions-web="{{ video.captions }}" data-captions-mobile="{{ video.captions_mobile }}"{% endif %}>
+  <source src="{{ video.web_1080 }}" type="video/mp4">{% if video.captions %}
+  <track kind="captions" srclang="en" label="English" src="{{ video.captions }}">{% endif %}
+  <p>Your browser cannot play this video. <a href="{{ video.web_1080 }}">Download the video</a>.</p>
+</video>

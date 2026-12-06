@@ -29,7 +29,7 @@ from apps.content.models import (
     Programme, ProgrammeAttribute, ProgrammeStep, Project, ProjectAttribute,
     ProjectImage, ProjectParagraph, Section, SiteSettings, SlideBadge,
     SlideFact, SocialLinks, TeamGroup, TeamLeader, TeamPage,
-    VisionAttribute, WhyGsslPage, WhyItem
+    Video, VisionAttribute, WhyGsslPage, WhyItem
 )
 from apps.operations.models import (
     ICS_TYPES, RECORD_STATUSES, SEXES, Client, Division, Product, ProductImage,
@@ -1079,6 +1079,31 @@ registry.register(Module(
         "hero_video_wide", "hero_poster_wide", "hero_video_tall", "hero_poster_tall",
     ),
     columns=(Column("title", "Headline", link=True),),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+))
+
+
+registry.register(Module(
+    slug="videos",
+    pages=("home", "about", "programme_rooftop_solar"),
+    model=Video,
+    label="Video",
+    label_plural="Videos",
+    group="Home page",
+    icon="page",
+    blurb="Meet GSSL and the Solar MRV platform: a cut for computers and one for "
+          "phones, each at two sizes, with posters and captions.",
+    can_create=False,
+    can_delete=False,
+    fieldsets=(
+        ("The video", ("title",)),
+        ("For computers (16:9)", ("web_1080", "web_720", "poster_web")),
+        ("For phones (9:16)", ("mobile_1080", "mobile_720", "poster_mobile")),
+        ("Captions", ("captions", "captions_mobile")),
+    ),
+    columns=(Column("title", "Video", link=True),),
+    ordering=("pk",),
     view_rank=roles.EDITOR,
     edit_rank=roles.EDITOR,
 ))

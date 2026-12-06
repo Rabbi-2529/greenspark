@@ -21,9 +21,11 @@ from .programmes import Programme, ProgrammeAttribute, ProgrammeStep
 from .projects import Project, ProjectAttribute, ProjectImage, ProjectParagraph
 from .site import ContactDetails, MailSettings, NoticeBar, SiteSettings, SocialLinks
 from .team import TeamGroup, TeamLeader, TeamPage
+from .videos import Video
 from .why import WhyGsslPage, WhyItem
 
 __all__ = [
+    "Video",
     "AboutPage",
     "AboutStat",
     "Album",

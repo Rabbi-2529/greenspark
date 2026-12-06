@@ -200,7 +200,15 @@
   <div class="modal__dialog modal__dialog--video">
     <h2 class="visually-hidden" id="meet-gssl-title">Meet GSSL</h2>
     <button class="modal__close" type="button" data-modal-close aria-label="Close video"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.81 5.78C9.81 9.78 13.81 13.78 18.08 18.24M17.96 6.01C14.03 10.08 10 14.05 5.91 18.13"/></svg></button>
-    <video class="modal__video" controls playsinline preload="none" poster="/static/video/meet-gssl-poster.jpg"><source src="/static/video/meet-gssl.mp4" type="video/mp4"><p>Your browser cannot play this video. <a href="/static/video/meet-gssl.mp4">Download the video</a>.</p></video>
+    <video class="modal__video" controls playsinline preload="none" poster="/static/video/meet-gssl/web/meet-gssl-poster-1920x1080.webp" width="1920" height="1080" data-site-video
+       data-web-1080="/static/video/meet-gssl/web/meet-gssl-1080p.mp4" data-web-720="/static/video/meet-gssl/web/meet-gssl-720p.mp4"
+       data-mob-1080="/static/video/meet-gssl/mobile/meet-gssl-mobile-1080x1920.mp4" data-mob-720="/static/video/meet-gssl/mobile/meet-gssl-mobile-720x1280.mp4"
+       data-poster-web="/static/video/meet-gssl/web/meet-gssl-poster-1920x1080.webp" data-poster-mobile="/static/video/meet-gssl/mobile/meet-gssl-mobile-poster-1080x1920.webp"
+       data-captions-web="/static/video/meet-gssl/captions/meet-gssl-en.vtt" data-captions-mobile="/static/video/meet-gssl/captions/meet-gssl-mobile-en.vtt">
+  <source src="/static/video/meet-gssl/web/meet-gssl-1080p.mp4" type="video/mp4">
+  <track kind="captions" srclang="en" label="English" src="/static/video/meet-gssl/captions/meet-gssl-en.vtt">
+  <p>Your browser cannot play this video. <a href="/static/video/meet-gssl/web/meet-gssl-1080p.mp4">Download the video</a>.</p>
+</video>
     <p class="modal__caption"><strong>Meet GSSL.</strong> Who we are, the Green ICS and the programmes in our pipeline. About two minutes, with voice-over and captions.</p>
   </div>
 </div>

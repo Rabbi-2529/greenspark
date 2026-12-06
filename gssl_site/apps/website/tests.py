@@ -501,15 +501,23 @@ class UploadPlumbingTests(SimpleTestCase):
             int(size.group(1)) * 1024 * 1024, settings.UPLOAD_IMAGE_MAX_BYTES,
         )
 
-    def test_nginx_lets_the_console_take_two_hero_videos(self):
-        """The home page form can carry a video for computers and one for phones."""
+    def test_nginx_lets_the_console_take_a_full_set_of_videos(self):
+        """
+        The home page form carries two hero videos and their stills; the
+        Videos form up to four videos with their posters and captions.
+        """
+        from apps.content.videos import SPEC, VIDEO_SLOTS
+
+        videos = sum(SPEC["slots"][slot]["max_file_mb"] for slot in VIDEO_SLOTS.values()) * 1_000_000
+        extras = sum(p["max_kb"] for p in SPEC["posters"].values()) * 1000 + 2 * SPEC["captions"]["max_kb"] * 1000
         block = re.search(r"location /office/ \{(.*?)\n    \}", self.deploy_file("nginx.conf"), re.S)
         self.assertIsNotNone(block, "nginx.conf has no location for the console")
         size = re.search(r"client_max_body_size\s+(\d+)m;", block.group(1))
         self.assertIsNotNone(size)
         self.assertGreater(
             int(size.group(1)) * 1024 * 1024,
-            2 * settings.UPLOAD_VIDEO_MAX_BYTES + 2 * settings.UPLOAD_IMAGE_MAX_BYTES,
+            max(2 * settings.UPLOAD_VIDEO_MAX_BYTES + 2 * settings.UPLOAD_IMAGE_MAX_BYTES,
+                videos + extras),
         )
 
     def test_the_release_script_makes_the_upload_directory(self):

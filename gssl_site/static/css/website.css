@@ -45,4 +45,5 @@
   border-radius: var(--gs-radius-lg); background: var(--gs-ink-950);
   box-shadow: var(--gs-shadow-md);
 }
+.media-figure__video.is-portrait { aspect-ratio: 9 / 16; width: min(100%, calc(85svh * 9 / 16)); margin-inline: auto; }
 .media-figure figcaption { margin-top: var(--gs-space-3); }

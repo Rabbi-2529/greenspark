@@ -44,7 +44,7 @@ Static design build for the new greensparksolutions.com, prepared by **ThingBD**
 > **Update 5, 25 November 2026.**
 > - **Video hero:** the home page hero now plays GSSL's 21.7-second footage loop (`video/hero/`, wide and tall cuts in two sizes each, AV1 + H.264, poster first; one file per visitor, chosen by screen size, connection and what the device decodes smoothly). It pauses off screen, respects reduced motion and Save-Data, and has a pause/play button. Script: `js/components/video-hero.js` (CSP-safe, no inline code). The illustrated slideshow is retired.
 > - **Hero copy:** the WELCOME | TO GREEN SPARK SOLUTIONS badge stays; the headline is now "Cleaner kitchens. Clearer skies." ("Partner in building a clean planet." remains in the green band above the footer).
-> - **Meet GSSL:** the "Meet GSSL" button opens GSSL's own film (`video/meet-gssl.mp4`, re-encoded to 720p, about 10 MB, with sound).
+> - **Meet GSSL:** the "Meet GSSL" button opens GSSL's own film (`video/meet-gssl/`: 2 min 11 s, landscape and portrait cuts at 1080p and 720p, with sound; see `docs/videos/meet-gssl.md`).
 
 ---
 
@@ -72,7 +72,7 @@ green-spark-website/
     img/logo/        gssl-mark.svg (the ORIGINAL GSSL spark, traced to vector from the supplied PNG, #00AC36), gssl-mark-white.svg,
                      gssl-logo.svg / -light / -mono-ink (spark + wordmark lock-ups), gssl-logo-original.png (supplied file)
     img/icons/       62 SVG icons: 56 hand-drawn in the logo green (marker stroke + lighter retrace, like the spark) + 6 brand/social marks
-    video/           meet-gssl.mp4 (+ -poster.jpg): GSSL's Meet GSSL film, 1 min 55 s, 1280×720, voice-over + burned-in captions
+    video/           meet-gssl/ and solar-mrv/: web/ and mobile/ cuts, posters, WebVTT captions (docs/videos/). Replaceable from the console (Videos)
     video/hero/      gs-hero-w1080/-w720 (wide) + gs-hero-t720/-t540 (tall), each -av1.mp4 and -h264.mp4: silent home-hero loop, with posters. Replaceable from the console (Home page)
     video/day/       cooking|mrv|water-1|2|3.mp4 (+ .jpg posters): daylight step-card loops cut from the supplied daylight GIFs;
                      decorative, muted, play only while on screen

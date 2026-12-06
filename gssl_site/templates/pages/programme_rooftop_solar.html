@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static site_videos %}
 
 {% block head_meta %}{% include "partials/page_meta.html" with title="Rooftop Solar MRV | What We Do | Green Spark Solutions Australia" description="How Green Spark brings rooftop solar systems together into one carbon programme, with every system measured, reported and verified." og_image="img/illustrations/rooftop-city-1280.jpg" %}{% endblock %}
 {% block body_class %}has-dark-hero{% endblock %}
@@ -29,12 +29,7 @@
       <h2 id="platform-video-title">Rooftop solar, aggregated into one carbon programme</h2>
     </div>
     <figure class="media-figure mt-4" data-reveal>
-      <video class="media-figure__video" controls preload="none"
-             poster="{% static 'video/hero/gs-hero-poster-1280.jpg' %}"
-             width="1920" height="1080">
-        <source src="{% static 'video/rooftop-solar-carbon-platform.mp4' %}" type="video/mp4">
-        Your browser cannot play this video.
-      </video>
+      {% site_video "solar-mrv" as video %}{% include "partials/site_video.html" with class="media-figure__video" video=video %}
       <figcaption class="asof">How generation from many rooftops is measured, reported and verified as a single carbon programme.</figcaption>
     </figure>
   </div>

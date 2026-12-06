@@ -1,6 +1,8 @@
-# Green Spark Solar MRV platform: web and mobile package
+# Meet GSSL: web and mobile package
 
-The 1:27 Solar MRV platform video (rooftop solar to carbon credits), optimised for the web, with a vertical version for phones.
+> **On the site:** the videos, posters and WebVTT captions are in `gssl_site/static/video/meet-gssl/` (`web/`, `mobile/`, `captions/`); the SRT captions are in `docs/videos/captions/`. They can be replaced in the console under **Videos › Meet GSSL**, which checks each upload against the limits below (`gssl_site/apps/content/video_spec.json`).
+
+The 2:11 company introduction for Green Spark Solutions Australia: who GSSL is, the Improved Cookstove Programme (Gold Standard registered, Phase 1 installing 20,000 stoves), the Solar MRV platform, and the safe drinking water programme in preparation. The vertical version is a full re-layout for phones, not a crop.
 
 ## What is in this folder
 
@@ -16,24 +18,25 @@ The 1:27 Solar MRV platform video (rooftop solar to carbon credits), optimised f
 
 | File | Size (W × H) | Duration | File size | Total bitrate |
 |---|---|---|---|---|
-| `web/gssl-solar-mrv-1080p.mp4` | 1920 × 1080 | 87.4 s | 18.57 MB | 1700 kb/s |
-| `web/gssl-solar-mrv-720p.mp4` | 1280 × 720 | 87.4 s | 8.8 MB | 806 kb/s |
-| `mobile/gssl-solar-mrv-mobile-1080x1920.mp4` | 1080 × 1920 | 87.4 s | 14.03 MB | 1284 kb/s |
-| `mobile/gssl-solar-mrv-mobile-720x1280.mp4` | 720 × 1280 | 87.4 s | 7.14 MB | 653 kb/s |
+| `web/meet-gssl-1080p.mp4` | 1920 × 1080 | 130.9 s | 28.87 MB | 1764 kb/s |
+| `web/meet-gssl-720p.mp4` | 1280 × 720 | 130.9 s | 14.38 MB | 879 kb/s |
+| `mobile/meet-gssl-mobile-1080x1920.mp4` | 1080 × 1920 | 130.9 s | 27.31 MB | 1669 kb/s |
+| `mobile/meet-gssl-mobile-720x1280.mp4` | 720 × 1280 | 130.9 s | 13.65 MB | 834 kb/s |
 
 | Poster | Size (W × H) | File size |
 |---|---|---|
-| `web/gssl-solar-mrv-poster-1920x1080.jpg` | 1920 × 1080 | 74.8 KB |
-| `web/gssl-solar-mrv-poster-1920x1080.webp` | 1920 × 1080 | 27.5 KB |
-| `mobile/gssl-solar-mrv-mobile-poster-1080x1920.jpg` | 1080 × 1920 | 67.4 KB |
-| `mobile/gssl-solar-mrv-mobile-poster-1080x1920.webp` | 1080 × 1920 | 23.1 KB |
+| `web/meet-gssl-poster-1920x1080.jpg` | 1920 × 1080 | 74.2 KB |
+| `web/meet-gssl-poster-1920x1080.webp` | 1920 × 1080 | 24.2 KB |
+| `mobile/meet-gssl-mobile-poster-1080x1920.jpg` | 1080 × 1920 | 67.4 KB |
+| `mobile/meet-gssl-mobile-poster-1080x1920.webp` | 1080 × 1920 | 21.7 KB |
 
 | Captions | File size |
 |---|---|
-| `captions/gssl-solar-mrv-en.srt` | 1.7 KB |
-| `captions/gssl-solar-mrv-en.vtt` | 1.7 KB |
+| `captions/meet-gssl-en.srt` | 2.3 KB |
+| `captions/meet-gssl-en.vtt` | 2.3 KB |
+| `captions/meet-gssl-mobile-en.vtt` | 2.6 KB |
 
-The web poster is the opening brand frame (Green Spark lockup, “Rooftop solar · Carbon credit platform”); the mobile poster is the completed MRV system chain, under the Green Spark header.
+The posters show the opening title card (Green Spark lockup with “Meet GSSL”), so the frame before play matches the first frames of the video.
 
 ## Encoding (all four videos)
 
@@ -43,7 +46,7 @@ The web poster is the opening brand frame (Green Spark lockup, “Rooftop solar 
 - **Colour:** BT.709, tagged in the file, so brand colours look the same in Chrome, Safari and Firefox.
 - **Audio:** AAC-LC, 128 kb/s, 48 kHz stereo, normalised to about −16 LUFS with peaks at −1.5 dBTP.
 
-The web files are the original video re-encoded: same picture, regular 2 s keyframes (the original had gaps of up to 8 s, which made seeking slow), corrected colour tagging and normalised loudness. The vertical version places the picture between a Green Spark header and large captions; the small burnt-in caption strip of the original is cropped off there and replaced with captions sized for a phone.
+`captions/meet-gssl-mobile-en.vtt` has shorter lines timed for the vertical video; `meet-gssl-en.vtt` matches the landscape one.
 
 ## Maximum limits for the backend
 
@@ -107,14 +110,14 @@ def validate_video(path, slot):
 - Serve the files from a CDN or static host with `Accept-Ranges: bytes` (range requests), `Content-Type: video/mp4`, and a long cache, for example `Cache-Control: public, max-age=31536000, immutable`. Rename the file when you replace it.
 - Keep `preload="none"` (or `metadata`) and always set the poster, so nothing heavy loads until the visitor presses play.
 - Pick the file by shape and width: vertical files for portrait phones, landscape for everything else; 720p for narrow screens or Save-Data, 1080p for the rest. `embed-example.html` does this.
-- With the site's lazy hero pattern: `<video data-hero-video data-src="web/gssl-solar-mrv-1080p.mp4" poster="web/gssl-solar-mrv-poster-1920x1080.webp" muted loop playsinline preload="none">`.
+- With the site's lazy hero pattern: `<video data-hero-video data-src="web/meet-gssl-1080p.mp4" poster="web/meet-gssl-poster-1920x1080.webp" muted loop playsinline preload="none">`.
 
 ```html
 <video id="v" controls playsinline preload="none"
-       poster="web/gssl-solar-mrv-poster-1920x1080.webp"
-       data-web-1080="web/gssl-solar-mrv-1080p.mp4" data-web-720="web/gssl-solar-mrv-720p.mp4"
-       data-mob-1080="mobile/gssl-solar-mrv-mobile-1080x1920.mp4" data-mob-720="mobile/gssl-solar-mrv-mobile-720x1280.mp4"
-       data-poster-mobile="mobile/gssl-solar-mrv-mobile-poster-1080x1920.webp" width="1920" height="1080">
-  <track kind="captions" srclang="en" label="English" src="captions/gssl-solar-mrv-en.vtt">
+       poster="web/meet-gssl-poster-1920x1080.webp"
+       data-web-1080="web/meet-gssl-1080p.mp4" data-web-720="web/meet-gssl-720p.mp4"
+       data-mob-1080="mobile/meet-gssl-mobile-1080x1920.mp4" data-mob-720="mobile/meet-gssl-mobile-720x1280.mp4"
+       data-poster-mobile="mobile/meet-gssl-mobile-poster-1080x1920.webp" width="1920" height="1080">
+  <track kind="captions" srclang="en" label="English" src="captions/meet-gssl-en.vtt">
 </video>
 ```

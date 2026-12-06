@@ -38,6 +38,9 @@
 /* ---- Video modal (Meet GSSL) ------------------------------------------------ */
 .modal--video .modal__dialog--video { width: min(64rem, 100%); padding: 0; background: #040D07; color: var(--gs-linen-50); overflow: hidden; }
 .modal__video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #040D07; }
+/* The portrait cut on phones (media.js): as tall as the screen allows. */
+.modal--video .modal__dialog--video:has(.modal__video.is-portrait) { width: min(100%, calc((100svh - 9rem) * 9 / 16)); }
+.modal__video.is-portrait { aspect-ratio: 9 / 16; }
 .modal--video .modal__close { z-index: 2; background: rgba(4, 13, 7, .72); color: #fff; }
 .modal--video .modal__close:hover { background: rgba(4, 13, 7, .92); }
 .modal__caption { margin: 0; padding: .9rem 1.25rem 1.1rem; font-size: var(--gs-fs-small); color: #DCDAD2; }
