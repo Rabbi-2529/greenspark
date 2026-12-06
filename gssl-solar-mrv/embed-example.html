@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Green Spark Solar MRV platform</title>
+<style>
+  body{margin:0;background:#0B1D17;display:grid;place-items:center;min-height:100vh}
+  .player{width:min(100vw,1200px)}
+  .player video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000;border-radius:8px}
+  @media (orientation:portrait) and (max-width:820px){
+    .player{width:min(100vw,56.25vh)} .player video{aspect-ratio:9/16;border-radius:0}
+  }
+</style></head>
+<body>
+<div class="player">
+  <video id="gssl-video" controls playsinline preload="none"
+         poster="web/gssl-solar-mrv-poster-1920x1080.webp"
+         data-web-1080="web/gssl-solar-mrv-1080p.mp4" data-web-720="web/gssl-solar-mrv-720p.mp4"
+         data-mob-1080="mobile/gssl-solar-mrv-mobile-1080x1920.mp4" data-mob-720="mobile/gssl-solar-mrv-mobile-720x1280.mp4"
+         data-poster-web="web/gssl-solar-mrv-poster-1920x1080.webp" data-poster-mobile="mobile/gssl-solar-mrv-mobile-poster-1080x1920.webp">
+    <track kind="captions" srclang="en" label="English" src="captions/gssl-solar-mrv-en.vtt">
+  </video>
+</div>
+<script>
+(function () {
+  var v = document.getElementById('gssl-video');
+  var c = navigator.connection || {};
+  function pick() {
+    var portrait = matchMedia('(orientation: portrait) and (max-width: 820px)').matches;
+    var px = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1);
+    var small = c.saveData || /(^|-)2g$/.test(c.effectiveType || '') || px < 1500;
+    var src = portrait ? (small ? v.dataset.mob720 : v.dataset.mob1080) : (small ? v.dataset.web720 : v.dataset.web1080);
+    v.poster = portrait ? v.dataset.posterMobile : v.dataset.posterWeb;
+    if (v.getAttribute('src') !== src) { v.setAttribute('src', src); }
+  }
+  pick();
+  matchMedia('(orientation: portrait)').addEventListener('change', function () {
+    if (v.paused) { pick(); }
+  });
+})();
+</script>
+</body></html>

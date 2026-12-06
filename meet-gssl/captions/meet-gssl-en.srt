@@ -1,0 +1,100 @@
+1
+00:00:07,017 --> 00:00:10,080
+We are carbon project developers and carbon traders.
+
+2
+00:00:10,430 --> 00:00:13,566
+Our head office is in Rockdale, New South Wales,
+
+3
+00:00:13,566 --> 00:00:16,703
+and our operations base is in Manikganj, Bangladesh.
+
+4
+00:00:18,117 --> 00:00:23,714
+2.1 billion people worldwide still cook on open fires or inefficient stoves.
+
+5
+00:00:24,264 --> 00:00:30,238
+In Bangladesh, fewer than three in ten households cook with gas, electricity or improved stoves.
+
+6
+00:00:31,350 --> 00:00:34,034
+Our flagship is the Improved Cookstove Programme.
+
+7
+00:00:34,983 --> 00:00:39,104
+We design, distribute, install and monitor the Green ICS,
+
+8
+00:00:39,104 --> 00:00:42,482
+for households who cook with firewood and biomass.
+
+9
+00:00:42,982 --> 00:00:44,793
+It is designed to use less fuel.
+
+10
+00:00:45,093 --> 00:00:49,356
+It can reduce harmful smoke in the kitchen, and mean less firewood to gather.
+
+11
+00:00:50,417 --> 00:00:55,238
+Field officers install each stove, train the family, and come back to monitor it.
+
+12
+00:00:56,283 --> 00:00:59,630
+Phase one is under way, installing 20,000 stoves.
+
+13
+00:01:00,030 --> 00:01:02,600
+Phase two is planned for 50,000 more.
+
+14
+00:01:03,000 --> 00:01:05,565
+Both phases are registered with Gold Standard.
+
+15
+00:01:06,767 --> 00:01:11,767
+Our next project is already under way: the Green Spark solar MRV platform.
+
+16
+00:01:12,217 --> 00:01:15,498
+Homes and businesses across Bangladesh are going solar.
+
+17
+00:01:15,898 --> 00:01:19,581
+But one rooftop alone is too small to reach the carbon market.
+
+18
+00:01:20,433 --> 00:01:24,788
+An MRV system works alongside each inverter or digital meter.
+
+19
+00:01:25,188 --> 00:01:28,836
+It measures, reports and verifies every unit of clean energy.
+
+20
+00:01:29,900 --> 00:01:36,165
+Each megawatt-hour of solar power avoids about 0.62 tonnes of carbon dioxide,
+
+21
+00:01:36,165 --> 00:01:39,491
+and verified savings become carbon credits.
+
+22
+00:01:40,483 --> 00:01:45,193
+Rooftops from all 64 districts come together on one digital platform.
+
+23
+00:01:46,283 --> 00:01:51,476
+Each megawatt-hour is claimed only once, and every reading is hash-chained for auditors.
+
+24
+00:01:51,926 --> 00:01:55,977
+When credits are sold, most of the benefit goes back to the rooftop owners.
+
+25
+00:01:57,333 --> 00:02:00,412
+We are also preparing a programme for safe drinking water.
+
