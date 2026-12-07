@@ -1101,7 +1101,9 @@ select.cns-select:not([multiple]) {
 .cns-tree__row--district { padding-left: calc(var(--gs-space-5) + var(--gs-space-6)); }
 .cns-tree__row--upazila { padding-left: calc(var(--gs-space-5) + var(--gs-space-12)); }
 .cns-tree__district > .cns-tree__list > .cns-tree__region > .cns-tree__row { padding-left: calc(var(--gs-space-5) + var(--gs-space-12)); }
-.cns-tree__upazila .cns-tree__row--region { padding-left: calc(var(--gs-space-5) + var(--gs-space-16) + var(--gs-space-2)); }
+.cns-tree__upazila .cns-tree__row--region,
+.cns-tree__row--union { padding-left: calc(var(--gs-space-5) + var(--gs-space-16) + var(--gs-space-2)); }
+.cns-tree__row--union .cns-tree__name { font-weight: var(--gs-fw-regular); }
 .cns-tree__division > .cns-tree__list > .cns-tree__region > .cns-tree__row { padding-left: calc(var(--gs-space-5) + var(--gs-space-6)); }
 
 .cns-tree__kind {

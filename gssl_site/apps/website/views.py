@@ -595,10 +595,8 @@ class EventDetailView(PreviewableView):
         context["related"] = related
         # The feedback page offers WhatsApp and an email address. They come
         # from the settings records rather than from the template, so that
-        # changing the number in the console changes it here too.
-        context["contact"] = (
-            ContactDetails.objects.filter(pk=1).first() or ContactDetails()
-        )
+        # changing the number in the console changes it here too. The
+        # contact record is in every page's context already.
         context["social"] = SocialLinks.objects.filter(pk=1).first() or SocialLinks()
         # Where "Give feedback" goes. The feedback page is live, and this is
         # what it falls back to if somebody switches it off in the console:

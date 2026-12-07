@@ -15,7 +15,7 @@ from django.contrib.auth import get_user_model
 from . import roles
 from .forms import (
     DistrictForm, ProgrammeForm, ProjectForm, RegionForm, RoleForm, StaffCreateForm,
-    StaffForm, UpazilaForm, UpazilaPickForm,
+    StaffForm, UnionForm, UpazilaForm, UpazilaPickForm,
 )
 from .models import AuditEntry, Role
 from .registry import Column, Filter, Inline, Module, registry
@@ -29,14 +29,14 @@ from apps.content.models import (
     HomePage,
     JobOpening, NoticeBar, Page, PolicySection, Post, PostCategory,
     PostSection, PrivacyPage,
-    Programme, ProgrammeAttribute, ProgrammeStep, Project, ProjectAttribute,
+    PageText, Programme, Project, ProjectAttribute,
     ProjectImage, ProjectParagraph, Section, SiteSettings, SlideBadge,
     SlideFact, SocialLinks, TeamGroup, TeamLeader, TeamPage,
     Video, VisionAttribute, WhyGsslPage, WhyItem
 )
 from apps.operations.models import (
     ICS_TYPES, RECORD_STATUSES, SEXES, Client, Division, Product, ProductImage,
-    Region, Sale, Survey, SurveyImage, Upazila,
+    Region, Sale, Survey, SurveyImage, Union, Upazila,
 )
 from apps.operations.models import District as OpsDistrict
 from apps.website.models import (
@@ -52,6 +52,36 @@ def page_choices():
 
 
 # --- The site map -----------------------------------------------------------
+
+registry.register(Module(
+    slug="page-text",
+    model=PageText,
+    label="Page text",
+    label_plural="Page text",
+    group="Page text",
+    icon="page",
+    blurb="Every heading, paragraph, button and picture description on the "
+          "website that has no record of its own, page by page, in the order "
+          "the website shows them.",
+
+    # The words are made with the pages that show them: a template asks for a
+    # key, so one cannot be added or removed here without the page changing
+    # too. What they say is the whole point of the screen.
+    can_create=False,
+    can_delete=False,
+    fields=("text",),
+    columns=(
+        Column("label", "Text", link=True),
+        Column("page", "Page", kind="muted"),
+        Column("text", "Words", truncate=70),
+        Column("updated_at", "Last changed", kind="datetime"),
+    ),
+    search_fields=("label", "text"),
+    ordering=("page", "sort_order"),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+))
+
 
 registry.register(Module(
     slug="pages",
@@ -212,22 +242,9 @@ registry.register(Module(
     unpublish_text="Hide from the site",
     publish_done="is shown on the site",
     unpublish_done="is hidden from the site",
-    inlines=(
-        Inline(
-            model=ProgrammeAttribute,
-            label_plural="Attributes",
-            fields=("icon", "title", "text", "sort_order"),
-            order_field="sort_order",
-            extra=1,
-        ),
-        Inline(
-            model=ProgrammeStep,
-            label_plural="How it works",
-            fields=("title", "text", "sort_order"),
-            order_field="sort_order",
-            extra=1,
-        ),
-    ),
+    # A programme page's own words -- its attributes, its steps, all of it --
+    # are under Page text, where they are read from. The attribute and step
+    # rows this form used to carry were never shown on the site.
     columns=(
         Column("label", "Programme", link=True),
         Column("key", "Key", kind="muted"),
@@ -1621,6 +1638,30 @@ registry.register(Module(
     search_fields=("name", "district__name"),
     ordering=("district__name", "name"),
     select_related=("district",),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
+    slug="unions",
+    group="Region",
+    model=Union,
+    label="Union",
+    label_plural="Unions",
+    icon="layers",
+    blurb="Unions, under their upazila. The client and survey forms offer them by upazila.",
+    nav_parent="regions",
+
+    form_class=UnionForm,
+    columns=(
+        Column("name", "Union", link=True),
+        Column("upazila", "Upazila", kind="muted"),
+    ),
+    search_fields=("name", "upazila__name"),
+    ordering=("upazila__name", "name"),
+    select_related=("upazila",),
     view_rank=roles.EDITOR,
     edit_rank=roles.EDITOR,
     delete_rank=roles.ADMINISTRATOR,

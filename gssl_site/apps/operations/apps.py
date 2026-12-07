@@ -5,3 +5,7 @@ class OperationsConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.operations"
     verbose_name = "Operations"
+
+    def ready(self):
+        # A sale moves its product's stock: see stock.py.
+        from . import stock  # noqa: F401

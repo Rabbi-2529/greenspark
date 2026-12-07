@@ -23,6 +23,7 @@
     <li class="cns-tally__item"><span class="cns-tally__n">{{ totals.divisions }}</span> division{{ totals.divisions|pluralize }}</li>
     <li class="cns-tally__item"><span class="cns-tally__n">{{ totals.districts }}</span> district{{ totals.districts|pluralize }}</li>
     <li class="cns-tally__item"><span class="cns-tally__n">{{ totals.upazilas }}</span> upazila{{ totals.upazilas|pluralize }}</li>
+    <li class="cns-tally__item"><span class="cns-tally__n">{{ totals.unions }}</span> union{{ totals.unions|pluralize }}</li>
     <li class="cns-tally__item"><span class="cns-tally__n">{{ totals.regions }}</span> region{{ totals.regions|pluralize }}</li>
     <li class="cns-tally__item"><span class="cns-tally__n">{{ totals.households }}</span> household{{ totals.households|pluralize }}</li>
   </ul>
@@ -37,20 +38,21 @@
     </div>
     <div class="cns-filters__row">
       <div class="cns-filters__field cns-filters__field--search">
-        <label class="cns-filters__label" for="cns-q">Search divisions, districts, upazilas and regions</label>
+        <label class="cns-filters__label" for="cns-q">Search divisions, districts, upazilas, unions and regions</label>
         <div class="cns-search">
           <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-search"></use></svg>
           <input class="cns-input" id="cns-q" type="search" name="q" value="{{ search }}"
                  placeholder="Type a name" autocomplete="off">
         </div>
       </div>
-      {% if add.division or add.district or add.upazila %}
+      {% if add.division or add.district or add.upazila or add.union %}
         <div class="cns-filters__field cns-tree__adds">
           <span class="cns-filters__label">Add on its own</span>
           <span class="cns-tree__addlinks">
             {% if add.division %}<a class="cns-btn cns-btn--sm" href="{{ add.division }}">New division</a>{% endif %}
             {% if add.district %}<a class="cns-btn cns-btn--sm" href="{{ add.district }}">New district</a>{% endif %}
             {% if add.upazila %}<a class="cns-btn cns-btn--sm" href="{{ add.upazila }}">New upazila</a>{% endif %}
+            {% if add.union %}<a class="cns-btn cns-btn--sm" href="{{ add.union }}">New union</a>{% endif %}
           </span>
         </div>
       {% endif %}
@@ -88,8 +90,17 @@
                               <span class="cns-tree__name">{{ leaf.upazila.name }}</span>
                               {% include "console/partials/_tree_actions.html" with item=leaf what=leaf.upazila %}
                             </div>
-                            {% if leaf.regions %}
+                            {% if leaf.unions or leaf.regions %}
                               <ol class="cns-tree__list">
+                                {% for item in leaf.unions %}
+                                  <li class="cns-tree__union">
+                                    <div class="cns-tree__row cns-tree__row--union">
+                                      <span class="cns-tree__kind">Union</span>
+                                      <span class="cns-tree__name">{{ item.union.name }}</span>
+                                      {% include "console/partials/_tree_actions.html" with what=item.union %}
+                                    </div>
+                                  </li>
+                                {% endfor %}
                                 {% for item in leaf.regions %}{% include "console/partials/_tree_region.html" %}{% endfor %}
                               </ol>
                             {% endif %}

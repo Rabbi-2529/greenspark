@@ -273,15 +273,33 @@
       var form = child.form;
       var parent = form && form.elements[child.getAttribute("data-cns-parent")];
       if (!parent || !parent.tagName || parent.tagName !== "SELECT") return;
-      var every = Array.prototype.slice.call(child.options);
+      // The list's own pieces, in order: options, and groups of options
+      // (unions under their upazila). A group is put back only if one of
+      // its options is, so a narrowed list keeps its headings.
+      var parts = Array.prototype.slice.call(child.children).map(function (part) {
+        return {
+          node: part,
+          options: part.tagName === "OPTGROUP" ? Array.prototype.slice.call(part.children) : null
+        };
+      });
 
       function narrow(tell) {
         var chosen = parent.value;
         var keep = child.value;
-        while (child.options.length) child.remove(0);
-        every.forEach(function (option) {
+        function fits(option) {
           var owner = option.getAttribute("data-parent");
-          if (!option.value || !chosen || !owner || owner === chosen) child.add(option);
+          return !option.value || !chosen || !owner || owner === chosen;
+        }
+        while (child.firstChild) child.removeChild(child.firstChild);
+        parts.forEach(function (part) {
+          if (!part.options) {
+            if (fits(part.node)) child.appendChild(part.node);
+            return;
+          }
+          while (part.node.firstChild) part.node.removeChild(part.node.firstChild);
+          var kept = part.options.filter(fits);
+          kept.forEach(function (option) { part.node.appendChild(option); });
+          if (kept.length) child.appendChild(part.node);
         });
         var still = Array.prototype.some.call(child.options, function (option) {
           return option.value === keep;

@@ -15,7 +15,7 @@ from __future__ import annotations
 from django.db.models import Count
 from django.views.generic import TemplateView
 
-from apps.operations.models import District, Division, Region, Upazila
+from apps.operations.models import District, Division, Region, Union, Upazila
 
 from ..registry import registry
 from .crud import ModuleMixin
@@ -43,12 +43,16 @@ class RegionsView(ModuleMixin, TemplateView):
             "division": registry.get("divisions"),
             "district": registry.get("region-districts"),
             "upazila": registry.get("upazilas"),
+            "union": registry.get("unions"),
             "region": registry.get("regions"),
         }
 
         divisions = list(Division.objects.order_by("name"))
         districts = list(District.objects.order_by("name"))
         upazilas = list(Upazila.objects.order_by("name"))
+        unions: dict[int, list] = {}
+        for union in Union.objects.order_by("name"):
+            unions.setdefault(union.upazila_id, []).append(union)
         regions = list(
             Region.objects.annotate(households=Count("clients")).order_by("name")
         )
@@ -96,9 +100,15 @@ class RegionsView(ModuleMixin, TemplateView):
                 upazila_items = []
                 for upazila in (u for u in upazilas if u.district_id == district.pk):
                     found = by_upazila.get(upazila.pk, [])
-                    if district_hit or matches(upazila.name) or found:
+                    upazila_hit = district_hit or matches(upazila.name)
+                    union_items = [
+                        {"union": union, **links(modules["union"], user, union)}
+                        for union in unions.get(upazila.pk, [])
+                        if upazila_hit or matches(union.name)
+                    ]
+                    if upazila_hit or found or union_items:
                         upazila_items.append({
-                            "upazila": upazila, "regions": found,
+                            "upazila": upazila, "regions": found, "unions": union_items,
                             **links(modules["upazila"], user, upazila),
                         })
                 direct = by_district.get(district.pk, [])
@@ -129,7 +139,9 @@ class RegionsView(ModuleMixin, TemplateView):
             "is_filtered": bool(search),
             "totals": {
                 "divisions": len(divisions), "districts": len(districts),
-                "upazilas": len(upazilas), "regions": len(regions),
+                "upazilas": len(upazilas),
+                "unions": sum(len(items) for items in unions.values()),
+                "regions": len(regions),
                 "households": sum(r.households for r in regions),
             },
             "add": add,

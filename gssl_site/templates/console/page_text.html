@@ -1,0 +1,85 @@
+{% extends "console/base.html" %}
+
+{% block title %}Page text{% endblock %}
+
+{% block content %}
+  <header class="cns-head">
+    <div>
+      <p class="cns-eyebrow">Website control</p>
+      <h1 class="cns-h1">Page text</h1>
+      <p class="cns-lede">{{ module.blurb }}</p>
+    </div>
+  </header>
+
+  <form class="cns-filters" method="get" action="" data-cns-live role="search" aria-labelledby="cns-filters-title">
+    <div class="cns-filters__head">
+      <h2 class="cns-filters__title" id="cns-filters-title">
+        <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-filter"></use></svg>
+        Find some words
+      </h2>
+      <a class="cns-filters__clear" href="{{ module.url }}" data-cns-clear{% if not is_filtered %} hidden{% endif %}>Clear</a>
+    </div>
+    <div class="cns-filters__row">
+      <div class="cns-filters__field cns-filters__field--search">
+        <label class="cns-filters__label" for="cns-q">Search the {{ total }} pieces of text on the website</label>
+        <div class="cns-search">
+          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-search"></use></svg>
+          <input class="cns-input" id="cns-q" type="search" name="q" value="{{ search }}"
+                 placeholder="Type a word from the page" autocomplete="off">
+        </div>
+      </div>
+      <button class="cns-btn cns-filters__apply" type="submit">Search</button>
+    </div>
+  </form>
+
+  <div class="cns-results" data-cns-results aria-live="polite">
+    {% if is_filtered %}
+      {% if results %}
+        <ul class="cns-jumplist cns-jumplist--records">
+          {% for item in results %}
+            <li class="cns-jumplist__item">
+              <a class="cns-jumplist__open" href="{{ item.url }}">
+                <span class="cns-jumplist__icon">
+                  <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-page"></use></svg>
+                </span>
+                <span class="cns-jumplist__label">
+                  {{ item.page }} › {{ item.label }}
+                  <span class="cns-jumplist__what">{{ item.text|truncatechars:140 }}</span>
+                </span>
+                <svg class="cns-icon cns-jumplist__go" aria-hidden="true"><use href="#cns-i-right"></use></svg>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+        {% if more %}<p class="cns-empty">The first {{ results|length }} are shown. Type more of the words to narrow it down.</p>{% endif %}
+      {% else %}
+        <p class="cns-empty">Nothing on the website says “{{ search }}”.</p>
+      {% endif %}
+    {% else %}
+      <ul class="cns-jumplist cns-jumplist--records">
+        {% for page in pages %}
+          <li class="cns-jumplist__item">
+            <a class="cns-jumplist__open" href="{{ page.url }}">
+              <span class="cns-jumplist__icon">
+                <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-page"></use></svg>
+              </span>
+              <span class="cns-jumplist__label">
+                {{ page.label }} <span class="cns-jumplist__count">{{ page.count }}</span>
+                <span class="cns-jumplist__what">
+                  {% if page.changed %}{{ page.changed }} changed from the original{% else %}As first written{% endif %}{% if page.updated and page.changed %} · last changed {{ page.updated|date:"j M Y" }}{% endif %}
+                </span>
+              </span>
+              <svg class="cns-icon cns-jumplist__go" aria-hidden="true"><use href="#cns-i-right"></use></svg>
+            </a>
+            {% if page.site_url %}
+              <a class="cns-jumplist__new" href="{{ page.site_url }}" target="_blank" rel="noopener">
+                <svg class="cns-icon cns-icon--sm" aria-hidden="true"><use href="#cns-i-external"></use></svg>
+                View<span class="cns-sr"> {{ page.label }} on the website</span>
+              </a>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+{% endblock %}

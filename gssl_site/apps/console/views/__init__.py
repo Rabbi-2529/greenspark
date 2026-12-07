@@ -17,6 +17,7 @@ from .crud import (
     ModuleReorderView,
 )
 from .dashboard import DashboardView
+from .page_text import PageTextEditView, PageTextView
 from .regions import RegionsView
 from .trash import TrashEmptyView, TrashRestoreView, TrashView
 from .files import (

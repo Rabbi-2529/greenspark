@@ -36,6 +36,10 @@ urlpatterns = [
     # upazilas and regions together. The address is the regions list's own,
     # so every link to that list arrives here.
     path("regions/", views.RegionsView.as_view(), {"slug": "regions"}, name="regions"),
+    # The website's words: a list of pages, then one form per page.
+    path("page-text/", views.PageTextView.as_view(), {"slug": "page-text"}, name="page_text"),
+    path("page-text/page/<slug:scope>/", views.PageTextEditView.as_view(), {"slug": "page-text"},
+         name="page_text_edit"),
 
     # Every module, through the same six views.
     path("<slug:slug>/", views.ModuleListView.as_view(), name="list"),

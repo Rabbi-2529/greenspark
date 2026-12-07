@@ -456,13 +456,14 @@ class Registry:
     GROUP_ORDER = (
         # Office work first: the programme's own records -- Client, Survey,
         # Product, Sales and Region, the order the panel Green Spark had
-        # before used -- then the staff. Then website control: the site's
-        # content in roughly the order it appears on the site, what visitors
-        # send through it, and its settings. Web, the page list, comes last of
+        # before used -- then the staff. Then website control: the words of
+        # every page, then the site's records in the order its menu shows
+        # them (Home, What we do and Projects, Events and News, About us and
+        # Gallery), what visitors send through it, and its settings. Web, the page list, comes last of
         # all, in the template.
         "Clients", "Survey", "Product", "Sales", "Region", "People",
-        "Home page", "About us", "Projects", "Events", "Gallery", "News",
-        "FAQ", "Privacy policy", "Messages", "Settings",
+        "Page text", "Home page", "Projects", "Events", "News", "About us",
+        "Gallery", "FAQ", "Privacy policy", "Messages", "Settings",
     )
 
     # The two halves of the menu Green Spark asked for: the office's own work

@@ -111,6 +111,29 @@ class Upazila(LegacyModel):
         return self.name
 
 
+class Union(LegacyModel):
+    """
+    A union parishad: the council area under an upazila, and the line on a
+    client's or a survey's address between the village and the upazila.
+
+    Those records keep the union as words, the way the old panel's records
+    came, so an import never has to match a spelling to a row. This is the
+    list their forms offer, by upazila, instead of an empty box to type in.
+    """
+
+    name = models.CharField(max_length=120)
+    upazila = models.ForeignKey(
+        Upazila, on_delete=models.PROTECT, related_name="unions",
+    )
+
+    class Meta:
+        ordering = ["upazila__name", "name"]
+        unique_together = [("upazila", "name")]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Region(LegacyModel):
     """
     A working area. The old panel stores all three parents on it rather than
@@ -275,7 +298,9 @@ class Product(LegacyModel):
     title = models.CharField(max_length=160)
     quantity = models.IntegerField(
         "in stock", default=0,
-        help_text="How many are on hand. A sale does not change this on its own.",
+        help_text="How many are on hand. Recording a sale takes its quantity off; "
+                  "rejecting or deleting the sale puts it back. Sales imported "
+                  "from the old panel do not change it.",
     )
     description = models.TextField(blank=True)
 
@@ -326,6 +351,19 @@ class Sale(LegacyModel):
 
     class Meta:
         ordering = ["-sold_on", "-pk"]
+
+    def clean(self):
+        """A sale cannot take more of a product than is in stock."""
+        from django.core.exceptions import ValidationError
+
+        from .stock import available_for
+
+        available = available_for(self)
+        if available is not None and (self.quantity or 0) > available:
+            raise ValidationError({
+                "quantity": f"Only {max(available, 0)} of {self.product} in stock. Lower "
+                            "the quantity, or update the stock on the product first.",
+            })
 
     def __str__(self) -> str:
         product = self.product.title if self.product else "A product"

@@ -67,11 +67,21 @@ class ContactDetails(Singleton):
 
     australia_address = models.TextField(
         "Australia — head office", blank=True,
+        default="Suite 4 & 5, 498 Princes Highway, Rockdale NSW 2216, Australia",
         help_text="Shown in the footer.",
     )
-    australia_map_url = models.URLField("Australia — map link", blank=True)
-    bangladesh_address = models.TextField("Bangladesh — operations", blank=True)
-    bangladesh_map_url = models.URLField("Bangladesh — map link", blank=True)
+    australia_map_url = models.URLField(
+        "Australia — map link", blank=True, max_length=300,
+        default="https://www.google.com/maps/search/?api=1&query=Suite+4+498+Princes+Highway+Rockdale+NSW+2216",
+    )
+    bangladesh_address = models.TextField(
+        "Bangladesh — operations", blank=True,
+        default="19/1 Poully, Joynagar, Gilondo (Monno City), Manikganj Sadar, Manikganj, Bangladesh",
+    )
+    bangladesh_map_url = models.URLField(
+        "Bangladesh — map link", blank=True, max_length=300,
+        default="https://www.google.com/maps/search/?api=1&query=Gilondo+Monno+City+Manikganj+Sadar+Bangladesh",
+    )
 
     class Meta:
         verbose_name = "contact details"
@@ -83,6 +93,11 @@ class ContactDetails(Singleton):
     @property
     def whatsapp_url(self) -> str:
         return f"https://wa.me/{self.whatsapp_number}"
+
+    @property
+    def tel_url(self) -> str:
+        """The same number, for a Call button."""
+        return f"tel:+{self.whatsapp_number}"
 
     @property
     def whatsapp_label(self) -> str:

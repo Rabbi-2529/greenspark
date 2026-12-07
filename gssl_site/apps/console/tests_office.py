@@ -18,7 +18,7 @@ from django.urls import reverse
 
 from apps.operations.models import Client as Household
 from apps.operations.models import (
-    District, Division, Region, Sale, Survey, SurveyImage, Upazila,
+    District, Division, Product, Region, Sale, Survey, SurveyImage, Union, Upazila,
 )
 
 from . import roles
@@ -356,3 +356,122 @@ class RelatedRecordsTests(TestCase):
         body = self.client.get(registry.get("clients").view_url(household.pk)).content.decode()
         self.assertIn("Karim survey", body)
         self.assertIn("Sales", body)
+
+
+class UnionTests(TestCase):
+    """Unions are a list under their upazila, picked on the client and survey forms."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = make_user("union-admin", rank=roles.ADMINISTRATOR)
+        division = Division.objects.create(name="Dhaka")
+        district = District.objects.create(name="Manikganj", division=division)
+        cls.sadar = Upazila.objects.create(name="Manikganj Sadar", district=district, division=division)
+        cls.saturia = Upazila.objects.create(name="Saturia", district=district, division=division)
+        Union.objects.create(name="Jagir", upazila=cls.sadar)
+        Union.objects.create(name="Betila-Mitara", upazila=cls.sadar)
+        # The same name under two upazilas is allowed, and each keeps its own.
+        Union.objects.create(name="Dighi", upazila=cls.sadar)
+        Union.objects.create(name="Dighi", upazila=cls.saturia)
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def test_the_regions_page_lists_unions_under_their_upazila(self):
+        body = self.client.get(reverse("console:regions")).content.decode()
+        self.assertIn('<span class="cns-tally__n">4</span> unions', body)
+        self.assertIn("Betila-Mitara", body)
+        self.assertIn(registry.get("unions").create_url(), body)
+
+    def test_searching_finds_a_union(self):
+        body = self.client.get(reverse("console:regions"), {"q": "jagir"}).content.decode()
+        self.assertIn("Jagir", body)
+        self.assertIn("Manikganj Sadar", body)
+        self.assertNotIn("Betila-Mitara", body)
+
+    def test_the_client_form_offers_unions_by_upazila(self):
+        body = self.client.get(registry.get("clients").create_url()).content.decode()
+        self.assertIn('data-cns-parent="upazila"', body)
+        self.assertIn('<optgroup label="Manikganj Sadar (Manikganj)">', body)
+        self.assertIn('<option value="Jagir" data-parent="Manikganj Sadar">Jagir</option>', body)
+        self.assertIn('<option value="Dighi" data-parent="Saturia">Dighi</option>', body)
+
+    def test_a_union_recorded_before_stays_chosen(self):
+        household = Household.objects.create(name="Imported", union="Putail")
+        body = self.client.get(registry.get("clients").edit_url(household.pk)).content.decode()
+        self.assertIn('<option value="Putail" selected>Putail</option>', body)
+
+    def test_a_chosen_union_is_saved_as_its_name(self):
+        survey = Survey.objects.create(name="A survey")
+        response = self.client.get(registry.get("surveys").edit_url(survey.pk))
+        self.assertIn("Jagir", response.content.decode())
+
+    def test_the_validator_reads_unions(self):
+        self.client.force_login(holder_of("Validator", "union-validator"))
+        self.assertEqual(self.client.get(registry.get("unions").url()).status_code, 200)
+
+
+class StockTests(TestCase):
+    """A product's stock follows the sales recorded against it."""
+
+    def setUp(self):
+        self.client.force_login(make_user("stock-admin", rank=roles.ADMINISTRATOR))
+        self.stove = Product.objects.create(title="Green ICS double", quantity=10)
+        self.single = Product.objects.create(title="Green ICS single", quantity=5)
+
+    def stock(self, product=None):
+        return Product.objects.get(pk=(product or self.stove).pk).quantity
+
+    def sell(self, quantity=3, status="created", product=None, sale=None):
+        module = registry.get("sales")
+        url = module.edit_url(sale.pk) if sale else module.create_url()
+        return self.client.post(url, {
+            "client": "", "product": (product or self.stove).pk, "region": "",
+            "quantity": quantity, "price": "", "sold_on": "", "status": status, "notes": "",
+        })
+
+    def test_a_sale_takes_its_quantity_off_the_stock(self):
+        self.assertEqual(self.sell(3).status_code, 302)
+        self.assertEqual(self.stock(), 7)
+
+    def test_changing_the_quantity_moves_the_difference(self):
+        self.sell(3)
+        sale = Sale.objects.get()
+        self.sell(5, sale=sale)
+        self.assertEqual(self.stock(), 5)
+
+    def test_moving_a_sale_to_another_product_moves_the_stock(self):
+        self.sell(3)
+        self.sell(2, product=self.single, sale=Sale.objects.get())
+        self.assertEqual(self.stock(), 10)
+        self.assertEqual(self.stock(self.single), 3)
+
+    def test_a_rejected_sale_gives_its_units_back(self):
+        self.sell(3)
+        self.sell(3, status="rejected", sale=Sale.objects.get())
+        self.assertEqual(self.stock(), 10)
+
+    def test_deleting_a_sale_gives_its_units_back_and_restoring_takes_them_again(self):
+        from django.core import serializers
+
+        self.sell(4)
+        sale = Sale.objects.get()
+        data = serializers.serialize("json", [sale])
+        sale.delete()
+        self.assertEqual(self.stock(), 10)
+        for wrapper in serializers.deserialize("json", data):
+            wrapper.save()     # what the trash does
+        self.assertEqual(self.stock(), 6)
+
+    def test_more_than_is_in_stock_is_refused(self):
+        response = self.sell(11)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Only 10 of Green ICS double in stock", response.content.decode())
+        self.assertEqual(self.stock(), 10)
+
+    def test_an_imported_sale_leaves_the_stock_alone(self):
+        sale = Sale.objects.create(product=self.stove, quantity=4, legacy_id=77)
+        sale.quantity = 6
+        sale.save()
+        sale.delete()
+        self.assertEqual(self.stock(), 10)

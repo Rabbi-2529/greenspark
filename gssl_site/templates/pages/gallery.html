@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block head_meta %}{% include "partials/page_meta.html" with title="Gallery | Green Spark Solutions Australia" description="Photo albums from Green ICS installations, community demonstrations, consultations and monitoring visits in Bangladesh." og_image="img/illustrations/dawn-paddy-1280.jpg" %}{% endblock %}
+{% block head_meta %}{% include "partials/page_meta.html" with title=page.title description=page.meta_description og_image=page.og_image|default:site_settings.default_og_image %}{% endblock %}
 {% block body_class %}has-dark-hero{% endblock %}
 
 {% block content %}
@@ -9,9 +9,9 @@
   <div class="page-hero__media" aria-hidden="true"><picture><source media="(max-width: 767.98px)" type="image/webp" srcset="{% static 'img/illustrations/leaves-m.webp' %}"><source media="(max-width: 767.98px)" srcset="{% static 'img/illustrations/leaves-m.jpg' %}"><source type="image/webp" srcset="{% static 'img/illustrations/leaves-1280.webp' %} 1280w, {% static 'img/illustrations/leaves-1920.webp' %} 1920w" sizes="100vw"><img src="{% static 'img/illustrations/leaves-1280.jpg' %}" srcset="{% static 'img/illustrations/leaves-1280.jpg' %} 1280w, {% static 'img/illustrations/leaves-1920.jpg' %} 1920w" sizes="100vw" width="1920" height="1080" alt="" fetchpriority="high" decoding="async"></picture></div>
   <div class="page-hero__inner container-gs">
     <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="{% url 'website:home' %}">Home</a></li><li><a href="{% url 'website:about' %}">About Us</a></li><li aria-current="page">Gallery</li></ol></nav>
-    <p class="eyebrow">Gallery</p>
-    <h1>From the field</h1>
-    <p class="lead">Photos from installations, consultations, trainings and monitoring visits.</p>
+    <p class="eyebrow">{{ words.page_hero_small_heading }}</p>
+    <h1>{{ words.page_hero_heading }}</h1>
+    <p class="lead">{{ words.page_hero_introduction }}</p>
     
     
   </div>

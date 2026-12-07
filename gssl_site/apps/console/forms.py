@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from django import forms
 
+from django.core.exceptions import ValidationError
+from django.utils.html import escape
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, SetPasswordForm
 
@@ -316,12 +318,75 @@ class ProgrammeForm(ConsoleModelForm):
         from apps.content.models import Programme
 
         model = Programme
-        fields = ("label", "stage", "summary", "priority", "show_on_website", "sort_order")
+        fields = ("label", "stage", "priority", "show_on_website", "sort_order")
 
     fieldsets = (
-        ("The programme", ("label", "stage", "summary")),
+        ("The programme", ("label", "stage")),
         ("On the website", ("priority", "show_on_website", "sort_order")),
     )
+
+
+# --- Page text ----------------------------------------------------------------
+
+class PageWordsForm(ConsoleFormMixin, forms.Form):
+    """
+    Every piece of text on one page, each a field, grouped by the band of the
+    page it sits in -- the page's own headings, in the page's own order.
+
+    A field says what it was first written as once it has been changed, so
+    putting the original back never needs a developer.
+    """
+
+    LONG = 90
+
+    def __init__(self, rows, *args, **kwargs):
+        from apps.content.page_text import seed_text
+
+        forms.Form.__init__(self, *args, **kwargs)
+        self.rows = {}
+        groups: dict[str, list[str]] = {}
+        for row in rows:
+            name = f"w{row.pk}"
+            self.rows[name] = row
+            section, _, role = row.label.partition(" · ")
+            original = seed_text(row.page, row.key)
+            notes = []
+            if row.rich:
+                notes.append("You can use &lt;strong&gt;, &lt;em&gt;, &lt;mark&gt; and &lt;br&gt;.")
+            if original is not None and original != row.text:
+                notes.append(f"First written as: “{escape(original)}”")
+            long = len(row.text) > self.LONG or "\n" in row.text or row.rich
+            self.fields[name] = forms.CharField(
+                label=(role or row.label)[:1].upper() + (role or row.label)[1:],
+                initial=row.text,
+                max_length=4000,
+                widget=forms.Textarea(attrs={"rows": 3}) if long else forms.TextInput(),
+                help_text=" ".join(notes),
+            )
+            groups.setdefault(section if role else "", []).append(name)
+        self.fieldsets = tuple(groups.items())
+        theme(self)
+
+    def clean(self):
+        cleaned = super().clean()
+        for name, row in self.rows.items():
+            if name not in cleaned:
+                continue
+            probe = type(row)(page=row.page, key=row.key, text=cleaned[name], rich=row.rich)
+            try:
+                probe.clean()
+            except ValidationError as exc:
+                for message in exc.message_dict.get("text", exc.messages):
+                    self.add_error(name, message)
+        return cleaned
+
+    def changed_rows(self):
+        """[(row, old words, new words)] for every field that was changed."""
+        return [
+            (row, row.text, self.cleaned_data[name])
+            for name, row in self.rows.items()
+            if self.cleaned_data.get(name) is not None and self.cleaned_data[name] != row.text
+        ]
 
 
 # --- Places -------------------------------------------------------------------
@@ -344,6 +409,27 @@ class ParentSelect(forms.Select):
         if parent:
             option["attrs"]["data-parent"] = parent
         return option
+
+
+class GroupParentSelect(forms.Select):
+    """
+    A grouped list narrowed by another: every option in a group belongs to
+    the same parent row. Keyed by group rather than by value, because two
+    upazilas can each have a union with the same name.
+    """
+
+    def __init__(self, *args, group_parents=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.group_parents = group_parents or {}
+
+    def optgroups(self, name, value, attrs=None):
+        groups = super().optgroups(name, value, attrs)
+        for group_name, options, _index in groups:
+            parent = self.group_parents.get(group_name)
+            if parent:
+                for option in options:
+                    option["attrs"]["data-parent"] = parent
+        return groups
 
 
 def narrowed_by(form, child: str, parent: str, parents: dict) -> None:
@@ -491,17 +577,40 @@ class UpazilaForm(ConsoleModelForm):
         return upazila
 
 
+class UnionForm(ConsoleModelForm):
+    """A union under its upazila. The upazila list says which district each is in."""
+
+    class Meta:
+        from apps.operations.models import Union
+
+        model = Union
+        fields = ("name", "upazila")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields["upazila"]
+        field.queryset = field.queryset.select_related("district").order_by("district__name", "name")
+        field.label_from_instance = lambda upazila: f"{upazila.name} ({upazila.district.name})"
+
+
+OUTSIDE_THE_LIST = "Recorded before, not in the list"
+
+
 class UpazilaPickForm(ConsoleModelForm):
     """
-    For a record that names its upazila in words -- a client, a survey --
-    which is how the old panel's records came. The words are kept, so
-    nothing imported has to change, but the form offers the upazilas that
-    are in the database, by district, instead of an empty box to type in.
-    A name that is not in the list (an imported one, say) stays selected.
+    For a record that names its upazila and union in words -- a client, a
+    survey -- which is how the old panel's records came. The words are
+    kept, so nothing imported has to change, but the form offers the
+    upazilas and unions that are in the database instead of an empty box to
+    type in: upazilas by district, unions by upazila, and the union list
+    narrows to the upazila chosen. A name that is not in the list (an
+    imported one, say) stays selected.
     """
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if "union" in self.fields:
+            self.pick_union()
         if "upazila" not in self.fields:
             return
         from apps.operations.models import Upazila
@@ -517,12 +626,39 @@ class UpazilaPickForm(ConsoleModelForm):
             known.add(name)
         choices = [("", BLANK_LABEL)] + list(grouped.items())
         if current and current not in known:
-            choices.append(("Recorded before, not in the list", [(current, current)]))
+            choices.append((OUTSIDE_THE_LIST, [(current, current)]))
         self.fields["upazila"] = forms.ChoiceField(
             label=model_field.label, required=False, choices=choices,
             help_text="Upazilas are added on the Regions page.",
         )
         theme(self, names={"upazila"})
+
+    def pick_union(self):
+        from apps.operations.models import Union
+
+        model_field = self.fields["union"]
+        current = self.initial.get("union") or ""
+        grouped: dict[str, list] = {}
+        parents: dict[str, str] = {}
+        known = set()
+        for name, upazila, district in Union.objects.order_by(
+            "upazila__district__name", "upazila__name", "name",
+        ).values_list("name", "upazila__name", "upazila__district__name"):
+            label = f"{upazila} ({district})"
+            grouped.setdefault(label, []).append((name, name))
+            parents[label] = upazila
+            known.add(name)
+        choices = [("", BLANK_LABEL)] + list(grouped.items())
+        if current and current not in known:
+            choices.append((OUTSIDE_THE_LIST, [(current, current)]))
+        attrs = {"data-cns-parent": "upazila"} if "upazila" in self.fields else {}
+        self.fields["union"] = forms.ChoiceField(
+            label=model_field.label, required=False, choices=choices,
+            widget=GroupParentSelect(attrs=attrs, group_parents=parents),
+            help_text="Unions are added on the Regions page. Once an upazila is "
+                      "chosen, only its unions are offered.",
+        )
+        theme(self, names={"union"})
 
 
 # --- Roles ------------------------------------------------------------------
