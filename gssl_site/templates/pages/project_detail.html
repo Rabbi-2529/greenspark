@@ -27,7 +27,15 @@
           {% for paragraph in project.description %}<p>{{ paragraph }}</p>{% endfor %}
 <!-- loop:end project-description -->
         </div>
-        {% if project.stove_detail %}<div>
+        {% if project.stage_steps %}<div data-reveal><h2 class="h4 mb-4">Project stage</h2>{% include "partials/stage_tracker.html" with steps=project.stage_steps label="Project stage" %}</div>
+        {% endif %}{% with attributes=project.attributes.all %}{% if attributes %}<div>
+          <h2 class="h3 mb-4" data-reveal>Project attributes</h2>
+          <div class="attr-grid">
+<!-- loop:start project-attributes -->
+{% for item in attributes %}<article class="attr-card{% cycle '' ' reveal-d1' ' reveal-d2' %}" data-reveal>{% if item.icon_path %}<span class="attr-card__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="{{ item.icon_path }}"/>{% if item.icon_echo %}<path class="icon__echo" d="{{ item.icon_echo }}"/>{% endif %}</svg></span>{% endif %}<h3 class="attr-card__title">{{ item.title }}</h3>{% if item.details %}<p class="attr-card__text">{{ item.details }}</p>{% endif %}</article>
+{% endfor %}<!-- loop:end project-attributes -->
+          </div>
+        </div>{% elif project.stove_detail %}<div>
           <h2 class="h3 mb-4" data-reveal>Project attributes</h2>
           <div class="attr-grid">
 <!-- loop:start project-attributes -->
@@ -39,8 +47,12 @@
 {% if project.is_registered %}<article class="attr-card reveal-d2" data-reveal><span class="attr-card__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.09 3.04C12.69 3.31 14.48 4.19 15.69 4.66C16.89 5.14 18.71 4.71 19.31 5.89C19.92 7.07 19.73 9.83 19.33 11.73C18.93 13.63 18.14 15.73 16.92 17.28C15.7 18.83 13.61 21 12.01 21.04C10.4 21.07 8.51 19.01 7.29 17.49C6.07 15.96 5.14 13.84 4.7 11.9C4.27 9.97 4.09 7.11 4.68 5.9C5.27 4.68 7.01 5.11 8.25 4.64C9.48 4.16 10.87 3.07 12.09 3.04C13.31 3 14.99 4.21 15.57 4.44M8.63 11.84C9.46 12.54 10.2 13.33 11.06 14.26M10.91 14.4C12.36 12.89 13.79 11.35 15.36 9.56"/><path class="icon__echo" d="M12.45 2.76C13.1 3.05 15.09 4.05 16.33 4.54C17.58 5.02 19.32 4.49 19.91 5.64C20.5 6.8 20.32 9.57 19.89 11.47C19.45 13.36 18.58 15.47 17.3 17C16.01 18.54 13.81 20.64 12.19 20.68C10.56 20.72 8.79 18.76 7.56 17.25C6.34 15.74 5.27 13.56 4.84 11.64C4.41 9.72 4.35 6.95 4.99 5.71C5.64 4.46 7.47 4.69 8.72 4.2C9.96 3.71 11.2 2.67 12.45 2.76C13.71 2.85 15.62 4.4 16.25 4.73"/></svg></span><h3 class="attr-card__title">Gold Standard</h3><p class="attr-card__text">Registered with Gold Standard before credits can be issued.</p></article>{% endif %}
 <!-- loop:end project-attributes -->
           </div>
-        </div>{% endif %}
-        {% if project.gs_id %}<div class="gs-cert" data-reveal><picture><source type="image/webp" srcset="{% static 'img/logo/gold-standard-certified-sdg-impacts.webp' %}"><img class="gs-logo gs-logo--lg" src="{% static 'img/logo/gold-standard-certified-sdg-impacts.png' %}" width="451" height="107" alt="Gold Standard certified SDG impacts" loading="lazy" decoding="async"></picture><div class="gs-cert__body"><h2 class="h4">Registered with Gold Standard</h2><p>Gold Standard ID {{ project.gs_id }}. The project’s public record is on the Gold Standard Impact Registry.</p>{% if project.gs_id %}<a class="btn btn--registry " href="https://registry.goldstandard.org/projects?q={{ project.gs_id }}&amp;page=1&amp;countries=BD" target="_blank" rel="noopener"><span class="btn__label">Gold Standard registry · {{ project.gs_id }}</span><svg class="icon icon-nudge-up" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.88 3.96C15.88 4.04 17.88 4.01 20.02 3.97M20.07 3.91C20.17 5.91 20.13 7.91 20 10.09M20.1 3.81C17.11 6.68 14.2 9.64 11.2 12.76M18.06 13.98C18.09 15.98 18.08 17.98 18.02 20.08M18.03 20.03C13.36 20.2 8.69 20.13 3.88 20.06M4 19.94C4.14 15.28 4.08 10.61 4.06 5.93M3.91 5.93C5.91 5.81 7.91 5.86 10.16 6.04"/></svg><span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}</div></div>{% endif %}
+        </div>{% endif %}{% endwith %}
+        {% if project.feasibility %}<div class="prose" data-reveal>
+          <h2 class="h3">Project feasibility</h2>
+          {{ project.feasibility_html }}
+        </div>
+        {% endif %}{% if project.gs_id %}<div class="gs-cert" data-reveal><picture><source type="image/webp" srcset="{% static 'img/logo/gold-standard-certified-sdg-impacts.webp' %}"><img class="gs-logo gs-logo--lg" src="{% static 'img/logo/gold-standard-certified-sdg-impacts.png' %}" width="451" height="107" alt="Gold Standard certified SDG impacts" loading="lazy" decoding="async"></picture><div class="gs-cert__body"><h2 class="h4">Registered with Gold Standard</h2><p>Gold Standard ID {{ project.gs_id }}. The project’s public record is on the Gold Standard Impact Registry.</p>{% if project.gs_id %}<a class="btn btn--registry " href="https://registry.goldstandard.org/projects?q={{ project.gs_id }}&amp;page=1&amp;countries=BD" target="_blank" rel="noopener"><span class="btn__label">Gold Standard registry · {{ project.gs_id }}</span><svg class="icon icon-nudge-up" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.88 3.96C15.88 4.04 17.88 4.01 20.02 3.97M20.07 3.91C20.17 5.91 20.13 7.91 20 10.09M20.1 3.81C17.11 6.68 14.2 9.64 11.2 12.76M18.06 13.98C18.09 15.98 18.08 17.98 18.02 20.08M18.03 20.03C13.36 20.2 8.69 20.13 3.88 20.06M4 19.94C4.14 15.28 4.08 10.61 4.06 5.93M3.91 5.93C5.91 5.81 7.91 5.86 10.16 6.04"/></svg><span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}</div></div>{% endif %}
       </div>
       <aside class="col-lg-4 offset-lg-1">
         <div class="panel panel--sticky stack-lg" data-reveal>

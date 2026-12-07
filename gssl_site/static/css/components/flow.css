@@ -40,9 +40,9 @@
 .stage-tracker__step.is-done::before { background: var(--prog, var(--gs-leaf-500)); }
 .stage-tracker__step.is-current::before { background: linear-gradient(90deg, var(--prog, var(--gs-leaf-500)) 50%, var(--gs-color-border) 50%); }
 .stage-tracker__step.is-current { color: var(--gs-color-text); }
-.stage-tracker__name { font-weight: var(--gs-fw-medium); color: inherit; display: flex; align-items: center; gap: .4rem; }
+.stage-tracker__name { font-weight: var(--gs-fw-medium); color: inherit; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .stage-tracker__step.is-done .stage-tracker__name::after { content: "✓"; color: var(--prog-ink, var(--gs-leaf-700)); }
-.stage-tracker__step.is-current .stage-tracker__name::after { content: "Current stage"; font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-regular); padding: .1rem .45rem; border-radius: var(--gs-radius-pill); background: var(--gs-ink-900); color: var(--gs-linen-50); }
+.stage-tracker__step.is-current .stage-tracker__name::after { content: "Current stage"; white-space: nowrap; font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-regular); padding: .1rem .45rem; border-radius: var(--gs-radius-pill); background: var(--gs-ink-900); color: var(--gs-linen-50); }
 .stage-tracker__desc { font-size: var(--gs-fs-xs); line-height: 1.45; }
 @media (max-width: 575.98px) { .stage-tracker { grid-template-columns: 1fr 1fr; row-gap: 1.25rem; } }
 

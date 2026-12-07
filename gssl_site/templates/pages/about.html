@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block head_meta %}{% include "partials/page_meta.html" with title="About Us | Green Spark Solutions Australia" description="Who we are: carbon project developers in Bangladesh, Nepal and Cambodia. Our vision, our approach, and the partners we work with." og_image="img/illustrations/dawn-paddy-1280.jpg" %}{% endblock %}
+{% block head_meta %}{% include "partials/page_meta.html" with title="About Us | Green Spark Solutions Australia" description="An Australian-owned clean technology and carbon project developer in Bangladesh: clean cooking, clean drinking water and renewable energy, with credible carbon finance." og_image="img/illustrations/dawn-paddy-1280.jpg" %}{% endblock %}
 {% block body_class %}has-dark-hero{% endblock %}
 {% block modals %}{% include "partials/meet_gssl_modal.html" %}{% endblock %}
 
@@ -21,7 +21,7 @@
   <div class="container-gs">
     <div class="row g-5">
       <div class="col-lg-8"><p class="eyebrow mb-4">{{ about.intro_tag }}</p>
-        <p class="text-reveal text-reveal--wide">{{ about.intro_html }}</p></div>
+        <p class="text-reveal text-reveal--wide" data-text-reveal>{{ about.intro_html }}</p></div>
       <div class="col-lg-4 d-flex align-items-end"><div class="stats-strip w-100" data-reveal>
 {% for stat in about_stats %}        <div class="stat "><span class="stat__value">{{ stat.value }}</span><span class="stat__label">{{ stat.label }}</span></div>
 {% endfor %}      </div></div>

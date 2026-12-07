@@ -28,12 +28,13 @@ class AboutPage(Singleton):
     hero_tag = models.CharField("hero eyebrow", max_length=60, default="About us")
     hero_title = models.CharField(
         "hero heading", max_length=200,
-        default="Clean energy and healthier homes, built with communities",
+        default="Climate solutions for cleaner, healthier communities",
     )
     hero_lead = models.TextField(
-        default="Green Spark Solutions Australia drives sustainable development, clean "
-                "energy access and community empowerment, from our head office in "
-                "Rockdale, NSW, and our operations base in Manikganj, Bangladesh.",
+        default="An Australian-owned clean technology and carbon project developer, "
+                "accelerating sustainable development, reducing greenhouse gas emissions "
+                "and improving quality of life for communities, from Rockdale, NSW, and "
+                "Manikganj, Bangladesh.",
         validators=[validate_inline],
     )
     meet_label = models.CharField(
@@ -45,10 +46,11 @@ class AboutPage(Singleton):
     intro_tag = models.CharField("intro eyebrow", max_length=60, default="Who we are")
     intro_text = models.TextField(
         "intro paragraph",
-        default="We are carbon project developers who work in Bangladesh, Nepal and "
-                "Cambodia. With local communities, government agencies, NGOs and "
-                "private-sector partners, we develop programmes in clean cooking, "
-                "<mark>clean energy</mark>, safe water and low-emission farming.",
+        default="We began our work in Bangladesh in 2024 to catalyse clean technologies "
+                "and unlock international carbon markets for climate action. Our "
+                "high-integrity carbon projects in clean cooking, clean drinking water and "
+                "<mark>renewable energy</mark> support national climate goals and the UN "
+                "Sustainable Development Goals.",
         validators=[validate_inline],
         help_text="One paragraph. &lt;mark&gt; highlights a phrase as the paragraph "
                   "reveals itself; &lt;strong&gt;, &lt;em&gt; and a link are allowed too.",
@@ -58,11 +60,12 @@ class AboutPage(Singleton):
     vision_tag = models.CharField("vision eyebrow", max_length=60, default="Our vision")
     vision_title = models.CharField(
         "vision heading", max_length=200,
-        default="A world where everyone has clean energy and a healthy environment",
+        default="A cleaner, healthier and more sustainable future",
     )
     vision_lead = models.TextField(
-        default="Green Spark Solutions Australia drives sustainable development, clean "
-                "energy access and community empowerment.",
+        default="We aim to connect international investment, climate innovation and local "
+                "implementation, and to grow our portfolio of clean technology and carbon "
+                "reduction projects across Bangladesh and in other emerging markets.",
         validators=[validate_inline],
     )
 
@@ -70,10 +73,11 @@ class AboutPage(Singleton):
     approach_tag = models.CharField("approach eyebrow", max_length=60, default="Our approach")
     approach_title = models.CharField(
         "approach heading", max_length=200,
-        default="A holistic approach to every project",
+        default="Three pillars of climate action",
     )
     approach_lead = models.TextField(
-        default="We focus on three things that make programmes last.",
+        default="Our flagship project portfolio is organised around clean cooking, clean "
+                "drinking water and renewable energy.",
         validators=[validate_inline],
     )
 
@@ -83,7 +87,7 @@ class AboutPage(Singleton):
     )
     partners_title = models.CharField(
         "partners heading", max_length=200,
-        default="Partners from the village to the carbon market",
+        default="Strategic alliances that scale clean technology",
     )
 
     # --- careers ---
@@ -176,7 +180,7 @@ class VisionAttribute(models.Model):
 
 class AboutStat(models.Model):
     """
-    One of the three figures beside “Who we are”: 2 offices, 3 countries,
+    One of the three figures beside “Who we are”: 2 offices, 3 pillars,
     2 registered phases.
 
     Not a ``Counter``. A counter is a claim about impact that a publisher has to

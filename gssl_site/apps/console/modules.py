@@ -145,7 +145,7 @@ registry.register(Module(
         ),
         Inline(
             model=ProjectAttribute,
-            label_plural="Key details",
+            label_plural="Project attributes",
             fields=("icon", "title", "details", "sort_order"),
             order_field="sort_order",
             extra=1,

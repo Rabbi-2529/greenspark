@@ -17,7 +17,10 @@ they are marked as such in the console.
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from ..icons import CHOICES as ICON_CHOICES
 from ..icons import IconMixin
+from ..richtext import ALLOWED_TAGS_HELP
+from ..richtext import render as render_inline
 from ..richtext import validate as validate_inline
 
 from .programmes import Programme
@@ -40,6 +43,15 @@ PROGRAMME_ICONS = {
     "rice": "sprout",
 }
 
+# The four steps of the stage bar, with the words the programme pages use
+# under each one, so a project's bar reads the same as its programme's.
+STAGE_STEPS = (
+    ("concept", "Concept", "Idea shaped with communities and partners."),
+    ("feasibility", "Feasibility", "Technical, social and carbon feasibility studies."),
+    ("pilot", "Pilot", "A small pilot to test the approach in the field."),
+    ("active", "Active", "Running at scale and monitored."),
+)
+
 # Every chip the project grid knows how to filter by.
 KNOWN_TAGS = set(BADGE_CLASSES) | {"cookstove", "rooftop", "water", "irrigation", "rural", "rice"}
 
@@ -61,6 +73,18 @@ class Project(IconMixin, models.Model):
     )
     location = models.CharField(max_length=160)
     stage = models.CharField(max_length=80, help_text="e.g. “Installed · monitoring”.")
+    stage_step = models.CharField(
+        "stage bar", max_length=20, blank=True,
+        choices=[(key, label) for key, label, _ in STAGE_STEPS],
+        help_text="Where the project stands on the Concept, Feasibility, Pilot, Active bar. "
+                  "Leave empty and the page shows no bar.",
+    )
+    feasibility = models.TextField(
+        "project feasibility", blank=True, validators=[validate_inline],
+        help_text="What is being assessed before the project goes ahead. Paragraphs and lists; "
+                  f"the tags allowed here are {ALLOWED_TAGS_HELP}. Leave empty and the page "
+                  "has no feasibility block.",
+    )
     photo = models.CharField(
         max_length=80,
         help_text="The photo's base name under img/photos, without the size or extension.",
@@ -130,6 +154,9 @@ class Project(IconMixin, models.Model):
 
     objects = ProjectQuerySet.as_manager()
 
+    # Printed as markup, so the console gives it the rich-text editor.
+    MARKUP_FIELDS = ("feasibility",)
+
     class Meta:
         ordering = ["sort_order", "pk"]
 
@@ -191,6 +218,23 @@ class Project(IconMixin, models.Model):
         return self.programme.route if self.programme else ""
 
     @property
+    def feasibility_html(self):
+        return render_inline(self.feasibility)
+
+    @property
+    def stage_steps(self) -> list[dict]:
+        """The stage bar, step by step: done, current, or still to come."""
+        keys = [key for key, _, _ in STAGE_STEPS]
+        if self.stage_step not in keys:
+            return []
+        current = keys.index(self.stage_step)
+        return [
+            {"name": label, "desc": desc,
+             "state": "is-done" if i < current else "is-current" if i == current else ""}
+            for i, (_, label, desc) in enumerate(STAGE_STEPS)
+        ]
+
+    @property
     def description(self) -> list[str]:
         return [paragraph.body for paragraph in self.paragraphs.all()]
 
@@ -222,11 +266,14 @@ class ProjectParagraph(models.Model):
         return self.body[:60]
 
 
-class ProjectAttribute(models.Model):
-    """One of the “Key details” rows."""
+class ProjectAttribute(IconMixin, models.Model):
+    """One of the “Project attributes” cards."""
 
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="attributes")
-    icon = models.CharField(max_length=40, blank=True)
+    icon = models.CharField(
+        max_length=40, blank=True, choices=ICON_CHOICES,
+        help_text="The picture on the card. Leave it empty for a card with no icon.",
+    )
     title = models.CharField(max_length=120)
     details = models.CharField(max_length=250, blank=True)
     sort_order = models.PositiveIntegerField(default=0)

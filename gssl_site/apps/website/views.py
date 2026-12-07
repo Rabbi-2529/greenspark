@@ -455,6 +455,7 @@ class ProjectDetailView(TemplateView):
     def get_context_data(self, **kwargs):
         project = (
             Project.objects.on_website().select_related("programme")
+            .prefetch_related("paragraphs", "attributes")
             .filter(slug=kwargs.get("slug"))
             .first()
         )

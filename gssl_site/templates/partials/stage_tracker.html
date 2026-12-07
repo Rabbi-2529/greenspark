@@ -1,0 +1,1 @@
+<div class="stage-tracker" role="list" aria-label="{{ label }}">{% for step in steps %}<div role="listitem" class="stage-tracker__step{% if step.state %} {{ step.state }}{% endif %}"><span class="stage-tracker__name">{{ step.name }}</span><span class="stage-tracker__desc">{{ step.desc }}</span></div>{% endfor %}</div>

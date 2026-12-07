@@ -34,9 +34,9 @@ class AboutSeedTests(TestCase):
         self.assertEqual(
             [item.title for item in VisionAttribute.objects.all()],
             [
-                "Environmental and social impact",
-                "Global access to clean energy",
-                "Innovative solutions and community empowerment",
+                "Environmental integrity",
+                "Benefits for communities",
+                "International climate finance",
             ],
         )
 
@@ -46,7 +46,7 @@ class AboutSeedTests(TestCase):
             for item in ApproachItem.objects.filter(kind=ApproachItem.ABOUT)
         ]
         self.assertEqual(
-            titles, ["Community engagement", "Partnerships", "Research and development"],
+            titles, ["Clean cooking", "Clean drinking water", "Renewable energy"],
         )
 
     def test_the_home_page_cards_are_untouched_by_the_new_kind(self):
@@ -66,8 +66,8 @@ class AboutSeedTests(TestCase):
     def test_the_six_partner_types_are_seeded_with_icons(self):
         partners = list(Audience.objects.all())
         self.assertEqual(len(partners), 6)
-        self.assertEqual(partners[0].title, "Communities")
-        self.assertEqual(partners[-1].title, "Press and job seekers")
+        self.assertEqual(partners[0].title, "Technology providers")
+        self.assertEqual(partners[-1].title, "Government stakeholders")
         for partner in partners:
             self.assertTrue(partner.icon_path, f"{partner.title} draws no icon")
 
@@ -93,7 +93,7 @@ class AboutRenderTests(TestCase):
         # Nothing seeds AboutPage: the field defaults are the wording, so the
         # page has to render from an unsaved instance.
         self.assertFalse(AboutPage.objects.exists())
-        self.assertIn("Clean energy and healthier homes, built with communities", self.body())
+        self.assertIn("Climate solutions for cleaner, healthier communities", self.body())
         self.assertFalse(AboutPage.objects.exists(), "rendering the page wrote a row")
 
     def test_changing_the_hero_heading_changes_the_page(self):
@@ -101,7 +101,7 @@ class AboutRenderTests(TestCase):
         self.assertIn("Something else entirely", self.body())
 
     def test_the_intro_paragraph_keeps_its_highlight(self):
-        self.assertIn("<mark>clean energy</mark>", self.body())
+        self.assertIn("<mark>renewable energy</mark>", self.body())
 
     def test_the_intro_paragraph_cannot_smuggle_a_script_onto_the_page(self):
         AboutPage.objects.create(intro_text="Hello <script>alert(1)</script>")
@@ -113,10 +113,10 @@ class AboutRenderTests(TestCase):
         body = self.body()
         self.assertIn('class="attr-card attr-card--plain" data-reveal>'
                       '<h3 class="attr-card__title glow-text">'
-                      "Environmental and social impact", body)
+                      "Environmental integrity", body)
         self.assertIn('class="attr-card attr-card--plain reveal-d2" data-reveal>'
                       '<h3 class="attr-card__title glow-text">'
-                      "Innovative solutions and community empowerment", body)
+                      "International climate finance", body)
 
     def test_reordering_the_vision_cards_moves_the_delays_with_them(self):
         first, *_, last = list(VisionAttribute.objects.all())
@@ -134,7 +134,7 @@ class AboutRenderTests(TestCase):
         body = self.body()
         self.assertNotIn('<span class="impact-grid__icon"></span>', body)
         self.assertNotIn('<span class="impact-grid__icon"><svg', body)
-        self.assertIn("Communities", body)
+        self.assertIn("Technology providers", body)
 
     def test_a_partner_type_naming_an_icon_that_has_gone_still_renders(self):
         Audience.objects.update(icon="no-such-icon")
