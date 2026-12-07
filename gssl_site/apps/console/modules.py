@@ -1543,8 +1543,15 @@ registry.register(Module(
     icon="cart",
     blurb="One stove going to one household.",
 
-    fields=("client", "product", "region", "quantity", "price", "sold_on",
-            "status", "notes"),
+    fieldsets=(
+        ("The sale", ("client", "product", "region", "quantity", "price", "sold_on",
+                      "status", "notes")),
+        ("The installation", ("form_no", "installation_date", "green_ics_serial_no",
+                              "installed_area", "next_monitoring_date",
+                              "location_latitude", "location_longitude", "ics_code")),
+        ("Who installed it", ("installer_name", "installer_id", "area_manager",
+                              "head_office_location", "device_id")),
+    ),
     columns=(
         Column("sold_on", "Sold", kind="date"),
         Column("product", "Product", link=True),
@@ -1553,7 +1560,8 @@ registry.register(Module(
         Column("quantity", "Quantity", kind="number", align="center"),
         Column("status", "Status", kind="badge"),
     ),
-    search_fields=("client__name", "product__title", "notes"),
+    search_fields=("client__name", "product__title", "notes", "form_no",
+                   "green_ics_serial_no", "installer_name"),
     filters=(
         Filter("status", "Status", choices=tuple(RECORD_STATUSES)),
         Filter("region", "Region", lookup="region__pk", choices=region_choices),

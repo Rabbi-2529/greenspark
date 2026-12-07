@@ -167,7 +167,9 @@ SEXES = [("male", "Male"), ("female", "Female"), ("other", "Other")]
 COOKING_DEVICES = [
     ("traditional", "Traditional"), ("gas", "Gas"), ("electrical", "Electrical"),
 ]
-COOKING_PLACES = [("indoor", "Indoor"), ("outdoor", "Outdoor")]
+COOKING_PLACES = [("indoor", "Indoor"), ("semi_indoor", "Semi indoor"), ("outdoor", "Outdoor")]
+# The old panel stored a number and showed a range: "3" was "3-4" times.
+TIMES_COOKED = [(1, "1-2"), (2, "2-3"), (3, "3-4")]
 FUELS = [("wood_bio_mixed", "Wood / biomass mixed"), ("gas", "Gas")]
 ICS_TYPES = [("single", "Single burner"), ("double", "Double burner")]
 RECORD_STATUSES = [
@@ -236,7 +238,7 @@ class Client(LegacyModel):
     cooking_device = models.CharField(max_length=20, choices=COOKING_DEVICES, blank=True)
     place_for_cooking = models.CharField(max_length=20, choices=COOKING_PLACES, blank=True)
     type_of_fuel_used = models.CharField(max_length=20, choices=FUELS, blank=True)
-    times_cook_per_day = models.PositiveIntegerField(null=True, blank=True)
+    times_cook_per_day = models.PositiveIntegerField(choices=TIMES_COOKED, null=True, blank=True)
 
     # The stove.
     type_of_green_ics_offered = models.CharField(
@@ -348,6 +350,38 @@ class Sale(LegacyModel):
         max_length=20, choices=RECORD_STATUSES, default="created", db_index=True,
     )
     notes = models.TextField("internal notes", blank=True)
+
+    # The stove installation form, in the old panel's own field names.
+    form_no = models.CharField("form number", max_length=20, blank=True)
+    installation_date = models.DateField("date on the form", null=True, blank=True)
+    installer_name = models.CharField(max_length=160, blank=True)
+    installer_id = models.CharField("installer ID", max_length=60, blank=True)
+    head_office_location = models.CharField(max_length=200, blank=True)
+    area_manager = models.CharField(max_length=160, blank=True)
+    device_id = models.CharField(
+        "device ID", max_length=60, blank=True,
+        help_text="The tablet or phone the form was filled in on.",
+    )
+    installed_area = models.CharField(
+        "installed", max_length=20, choices=COOKING_PLACES, blank=True,
+    )
+    green_ics_serial_no = models.CharField("stove serial number", max_length=50, blank=True)
+    ics_code = models.CharField("ICS code", max_length=50, blank=True)
+    next_monitoring_date = models.DateField("next monitoring", null=True, blank=True)
+    location_latitude = models.DecimalField(
+        "latitude", max_digits=14, decimal_places=6, null=True, blank=True,
+    )
+    location_longitude = models.DecimalField(
+        "longitude", max_digits=14, decimal_places=6, null=True, blank=True,
+    )
+    legacy_pdf = models.CharField(
+        "signed form, on the old server", max_length=300, blank=True,
+        help_text="The address the file had there. The file itself is still on "
+                  "that server: copying them over is its own job.",
+    )
+    legacy_images = models.JSONField(
+        "photographs, on the old server", default=list, blank=True,
+    )
 
     class Meta:
         ordering = ["-sold_on", "-pk"]

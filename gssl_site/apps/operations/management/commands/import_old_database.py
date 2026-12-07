@@ -1,0 +1,437 @@
+"""
+Load the old system's database, from the backup's rebuild of it.
+
+The backup taken of the live system ("Green Spark Existing Backup") holds its
+whole backend database in ``5-django-backend/db.sqlite3``: the places, the
+clients, the two stoves, every sale and installation, the household surveys
+and the staff accounts, each with the id it had on the live server. This
+reads that file -- it never writes to it -- and loads it here:
+
+    python manage.py import_old_database "…/5-django-backend/db.sqlite3" --dry-run
+    python manage.py import_old_database "…/5-django-backend/db.sqlite3"
+
+Like ``import_operations``, every row is matched on the id it had in the old
+system, so a second run updates rather than duplicates, and anything that
+does not come across is said out loud at the end.
+
+What changes shape on the way:
+
+* **Unions** belonged to a region there. Here they belong to the region's
+  upazila.
+* **A client's** upazila, union, village, head office and field staff were
+  links there. Here they are the names.
+* **A sale** had no product, only "single" or "double", and the old dashboard
+  counted it against the stove of that name. Here it gets that product.
+* **Stock** was worked out there: what the stock deliveries brought in, less
+  the stoves sold. A product's "in stock" starts at the figure the old
+  dashboard showed, and is not touched again by a later run.
+* **Staff accounts** come without passwords, which the backup does not hold,
+  and switched off. An administrator sets a password and switches on the
+  ones still in use.
+* **Photographs and signed forms** keep their addresses on the old server.
+  The files themselves are in the backup's media zips.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from collections import Counter
+from datetime import timezone as dt_timezone
+from decimal import Decimal
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from django.utils import timezone
+from django.utils.dateparse import parse_date, parse_datetime
+
+from apps.console.models import Role
+from apps.operations.models import (
+    Client, District, Division, Product, Region, Sale, Survey, Union, Upazila,
+)
+
+from .import_operations import Command as FromTheApi
+
+# Where the old server served its files from. Kept in front of each file's
+# path, the same address import_operations keeps from the API.
+OLD_MEDIA = "https://ics.greensparksolutions.com/media/"
+
+# The old staff roles, and the console role each one becomes. A field
+# supervisor has no role of its own here; an administrator gives them one.
+ROLE_OF = {"admin": "Office admin", "field_user": "Field officer"}
+
+# Stove parts, as the old stock deliveries counted them. The burner is the
+# stove: the old dashboard's stock of each stove was its burners on hand.
+BURNER_OF = {"single": "single_burner", "double": "double_burner"}
+
+CLIENT_TEXT = (
+    "form_no", "representative_name", "representative_id", "area_manager",
+    "name", "national_id", "sex", "address", "house_no", "word_no",
+    "family_member_age_group", "contact_no_mobile", "email", "device_id",
+    "cooking_device", "place_for_cooking", "type_of_fuel_used",
+    "type_of_green_ics_offered", "status",
+)
+CLIENT_NUMBERS = (
+    "total_family_members", "no_of_adult_household", "no_of_children",
+    "age_group_count_0_14", "age_group_count_15_59", "age_group_count_60_plus",
+    "times_cook_per_day",
+)
+CLIENT_DATES = ("introducer_date", "date_of_birth", "date_of_collection", "date_of_installation")
+
+SALE_TEXT = (
+    "form_no", "installer_name", "installer_id", "area_manager", "device_id",
+    "installed_area", "green_ics_serial_no", "ics_code",
+)
+SALE_DATES = ("installation_date", "next_monitoring_date")
+
+SURVEY_TEXT = (
+    "name", "household_address", "union", "upazila", "cooking_device_types",
+    "place_for_cooking", "type_of_fuel_used", "quantity_fuel_month",
+    "baseline_fuel_procurement", "other_fuel", "quantity_other_fuel",
+    "distance_to_collect_fuel", "time_spent_collecting_fuel", "enough_fuel",
+    "stove_burning_hours", "purchase_frequency", "estimated_monthly_spending",
+    "main_source_of_income", "family_members_age_group", "meals_cooked_per_day",
+    "other_stove_usage", "ash_disposal_method",
+)
+SURVEY_NUMBERS = (
+    "serial_no", "form_no", "total_family_members", "total_female_members",
+    "total_male_members",
+)
+
+
+class Command(BaseCommand):
+    help = "Load the old system's database from the backup (5-django-backend/db.sqlite3)."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "database", help="The backup's database: 5-django-backend/db.sqlite3.",
+        )
+        parser.add_argument(
+            "--dry-run", action="store_true",
+            help="Read everything and report, without writing a row.",
+        )
+
+    def handle(self, *args, **options):
+        path = Path(options["database"])
+        if not path.is_file():
+            raise CommandError(f"{path} is not a file.")
+        try:
+            # Read-only: the backup is evidence, and stays as it was.
+            self.old = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+            self.old.row_factory = sqlite3.Row
+            self.rows("api_client")
+        except sqlite3.Error as exc:
+            raise CommandError(f"{path} is not the old system's database ({exc}).") from exc
+
+        self.tally: dict[str, Counter] = {}
+        self.left_out: list[str] = []
+        self.with_files = 0
+        with transaction.atomic():
+            self.places()
+            self.products()
+            self.people()
+            self.clients()
+            self.sales()
+            self.surveys()
+            self.staff()
+            self.report(options["dry_run"])
+            if options["dry_run"]:
+                transaction.set_rollback(True)
+        self.old.close()
+
+    # --- reading ---
+
+    def rows(self, table: str) -> list[dict]:
+        return [dict(row) for row in self.old.execute(f'SELECT * FROM "{table}" ORDER BY id')]
+
+    @staticmethod
+    def text(value) -> str:
+        return "" if value is None else str(value).strip()
+
+    @staticmethod
+    def number(value):
+        try:
+            return None if value in (None, "") else int(value)
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def date(value):
+        return parse_date(str(value)[:10]) if value else None
+
+    @staticmethod
+    def moment(value):
+        """The old timestamps are UTC, written without a zone."""
+        parsed = parse_datetime(str(value)) if value else None
+        if parsed and timezone.is_naive(parsed):
+            parsed = timezone.make_aware(parsed, dt_timezone.utc)
+        return parsed
+
+    @staticmethod
+    def place(value):
+        """A latitude or longitude, to the six places the columns here keep."""
+        if value in (None, ""):
+            return None
+        return Decimal(str(round(float(value), 6)))
+
+    @staticmethod
+    def address(value) -> str:
+        return f"{OLD_MEDIA}{value}" if value else ""
+
+    def files(self, row) -> tuple[str, list[str]]:
+        pdf = self.address(row.get("pdf_file"))
+        pictures = [self.address(row.get(name)) for name in ("image1", "image2", "image3")]
+        pictures = [picture for picture in pictures if picture]
+        self.with_files += bool(pdf or pictures)
+        return pdf, pictures
+
+    # --- writing ---
+
+    def keep(self, model, legacy_id, values, match=None):
+        """
+        The row this old id became here, brought up to date.
+
+        A row already here with the same name and no old id -- a division
+        somebody typed in before the import -- is taken over rather than
+        doubled.
+        """
+        obj = model.objects.filter(legacy_id=legacy_id).first()
+        if obj is None and match:
+            obj = model.objects.filter(legacy_id=None, **match).first()
+        created = obj is None
+        if created:
+            obj = model()
+        for name, value in values.items():
+            setattr(obj, name, value)
+        obj.legacy_id = legacy_id
+        obj.save()
+        self.tally.setdefault(model._meta.verbose_name_plural, Counter())[
+            "new" if created else "updated"
+        ] += 1
+        return obj
+
+    def dated(self, model, obj, row) -> None:
+        """Keep when the old system first recorded the row, so lists stay in its order."""
+        stamps = {name: self.moment(row.get(name)) for name in ("created_at", "updated_at")}
+        stamps = {name: value for name, value in stamps.items() if value}
+        if stamps:
+            model.objects.filter(pk=obj.pk).update(**stamps)
+
+    def places(self) -> None:
+        self.division, self.district, self.upazila, self.region = {}, {}, {}, {}
+        for row in self.rows("api_division"):
+            name = self.text(row["name"])
+            self.division[row["id"]] = self.keep(Division, row["id"], {"name": name}, {"name": name})
+        for row in self.rows("api_district"):
+            values = {"name": self.text(row["name"]), "division": self.division[row["division_id"]]}
+            self.district[row["id"]] = self.keep(District, row["id"], values, values)
+        for row in self.rows("api_upazila"):
+            values = {"name": self.text(row["name"]), "district": self.district[row["district_id"]]}
+            self.upazila[row["id"]] = self.keep(
+                Upazila, row["id"], {**values, "division": self.division[row["division_id"]]}, values,
+            )
+        for row in self.rows("api_region"):
+            match = {"name": self.text(row["name"]), "upazila": self.upazila[row["upazila_id"]]}
+            self.region[row["id"]] = self.keep(Region, row["id"], {
+                **match,
+                "division": self.division[row["division_id"]],
+                "district": self.district[row["district_id"]],
+                "latitude": self.place(row["latitude"]),
+                "longitude": self.place(row["longitude"]),
+            }, match)
+
+        self.union_name = {}
+        for row in self.rows("api_union"):
+            values = {"name": self.text(row["name"]), "upazila": self.region[row["region_id"]].upazila}
+            self.keep(Union, row["id"], values, values)
+            self.union_name[row["id"]] = values["name"]
+        self.village_name = {row["id"]: self.text(row["name"]) for row in self.rows("api_village")}
+        if self.village_name:
+            self.left_out.append(
+                f"Villages ({len(self.village_name)}): there is no village list here; "
+                "each client keeps its village's name."
+            )
+
+    def products(self) -> None:
+        self.old_sales = self.rows("api_saleinstallation")
+        sold = Counter(self.text(row["type_of_green_ics_offered"]) for row in self.old_sales)
+        deliveries = self.rows("api_inventorytransaction")
+        received = Counter()
+        for row in deliveries:
+            for part in BURNER_OF.values():
+                received[part] += row[part] or 0
+
+        self.product_of: dict[str, Product] = {}
+        for row in self.rows("api_product"):
+            title = self.text(row["title"])
+            kind = next((kind for kind in BURNER_OF if kind in title.lower()), None)
+            existing = Product.objects.filter(legacy_id=row["id"]).exists()
+            values = {"title": title}
+            if kind and not existing:
+                values["quantity"] = received[BURNER_OF[kind]] - sold[kind]
+            product = self.keep(Product, row["id"], values, {"title": title})
+            if kind:
+                self.product_of[kind] = product
+        if deliveries:
+            self.left_out.append(
+                f"Stock deliveries ({len(deliveries)}): there is no delivery list here. "
+                "What they add up to, less the stoves sold, is each stove's “in stock”."
+            )
+        photos = len(self.rows("api_productimage"))
+        if photos:
+            self.left_out.append(
+                f"Product photographs ({photos}): the files are in the backup's media zips."
+            )
+
+    def people(self) -> None:
+        """Who each old account was, by name, for the clients that name them."""
+        self.person = {}
+        for row in self.rows("accounts_user"):
+            name = f"{self.text(row['first_name'])} {self.text(row['last_name'])}".strip()
+            self.person[row["id"]] = name or self.text(row["username"])
+
+    def clients(self) -> None:
+        upazila_name = {pk: obj.name for pk, obj in self.upazila.items()}
+        # The old client had no monitoring date of its own; its sale did.
+        due = {}
+        for row in self.old_sales:
+            when = self.date(row["next_monitoring_date"])
+            if row["client_id"] and when:
+                due[row["client_id"]] = max(when, due.get(row["client_id"], when))
+
+        self.client = {}
+        for row in self.rows("api_client"):
+            pdf, pictures = self.files(row)
+            values = {name: self.text(row[name]) for name in CLIENT_TEXT}
+            values.update({name: self.number(row[name]) for name in CLIENT_NUMBERS})
+            values.update({name: self.date(row[name]) for name in CLIENT_DATES})
+            values.update({
+                "head_office_location": upazila_name.get(row["head_office_location_id"], ""),
+                "field_supervisor": self.person.get(row["field_supervisor_id"], ""),
+                "field_user": self.person.get(row["field_user_id"], ""),
+                "village": self.village_name.get(row["village_id"], ""),
+                "union": self.union_name.get(row["union_id"], ""),
+                "upazila": upazila_name.get(row["upazila_id"], ""),
+                "region": self.region.get(row["region_id"]),
+                "home_location_latitude": self.place(row["home_location_latitude"]),
+                "home_location_longitude": self.place(row["home_location_longitude"]),
+                "date_of_scheduled_monitoring": due.get(row["id"]),
+                "is_active": bool(row["is_active"]),
+                "status": values["status"] or "created",
+                "legacy_pdf": pdf,
+                "legacy_images": pictures,
+            })
+            client = self.keep(Client, row["id"], values)
+            self.dated(Client, client, row)
+            self.client[row["id"]] = client
+
+    def sales(self) -> None:
+        upazila_name = {str(pk): obj.name for pk, obj in self.upazila.items()}
+        for row in self.old_sales:
+            pdf, pictures = self.files(row)
+            values = {name: self.text(row[name]) for name in SALE_TEXT}
+            values.update({name: self.date(row[name]) for name in SALE_DATES})
+            values.update({
+                "client": self.client.get(row["client_id"]),
+                "region": self.region.get(row["region_id"]),
+                "product": self.product_of.get(self.text(row["type_of_green_ics_offered"])),
+                "quantity": 1,
+                "sold_on": self.date(row["date_of_installation"]) or self.date(row["installation_date"]),
+                "status": self.text(row["status"]) or "pending",
+                "head_office_location": upazila_name.get(
+                    self.text(row["head_office_location_id"]), self.text(row["head_office_location_id"]),
+                ),
+                "location_latitude": self.place(row["location_latitude"]),
+                "location_longitude": self.place(row["location_longitude"]),
+                "legacy_pdf": pdf,
+                "legacy_images": pictures,
+            })
+            self.keep(Sale, row["id"], values)
+
+    def surveys(self) -> None:
+        for row in self.rows("survey_surveydata"):
+            pdf, pictures = self.files(row)
+            values = {name: self.text(row[name]) for name in SURVEY_TEXT}
+            values.update({name: self.number(row[name]) for name in SURVEY_NUMBERS})
+            written = self.text(row["survey_date"])
+            when = FromTheApi.as_date(written)
+            values.update({
+                "survey_date": when,
+                "latitude": self.place(row["latitude"]),
+                "longitude": self.place(row["longitude"]),
+                "legacy_pdf": pdf,
+                "legacy_images": pictures,
+            })
+            if written and when is None:
+                # Not a date anyone can read: kept as it was written.
+                values["extra"] = {"survey_date": written}
+            survey = self.keep(Survey, row["id"], values)
+            self.dated(Survey, survey, row)
+
+        batches = self.old.execute("SELECT COUNT(*) FROM survey_survey").fetchone()[0]
+        if batches:
+            self.left_out.append(
+                f"Survey batches ({batches}): no survey record points at one, and they "
+                "hold only a project code, a surveyor and dates."
+            )
+
+    def staff(self) -> None:
+        User = get_user_model()
+        roles = {role.name: role for role in Role.objects.select_related("group")}
+        counts = Counter()
+        for row in self.rows("accounts_user"):
+            username = self.text(row["username"])
+            if User.objects.filter(username__iexact=username).exists():
+                counts["already here, left as they are"] += 1
+                continue
+            user = User(
+                username=username,
+                first_name=self.text(row["first_name"]),
+                last_name=self.text(row["last_name"]),
+                email=self.text(row["email"]),
+                is_staff=True,
+                is_active=False,
+                date_joined=self.moment(row["created_at"]) or timezone.now(),
+            )
+            user.set_unusable_password()
+            user.save()
+            role = roles.get(ROLE_OF.get(row["role"], ""))
+            if role is not None:
+                user.groups.add(role.group)
+            counts["new, switched off"] += 1
+        if counts:
+            self.tally["staff accounts"] = counts
+            self.left_out.append(
+                "Staff phone numbers, regions and profile pictures: staff accounts "
+                "here have no column for them."
+            )
+
+    # --- saying what happened ---
+
+    def report(self, dry_run: bool) -> None:
+        for name, counts in self.tally.items():
+            parts = ", ".join(f"{count} {what}" for what, count in counts.items())
+            self.stdout.write(f"{name.capitalize():18} {parts}")
+
+        unsold = sum(1 for row in self.old_sales if not row["client_id"])
+
+        self.stdout.write("")
+        self.stdout.write(self.style.WARNING("Not brought across as rows of their own:"))
+        for line in self.left_out:
+            self.stdout.write(f"  {line}")
+        if self.with_files:
+            self.stdout.write(
+                f"  Signed forms and photographs: {self.with_files} records keep their addresses on "
+                "the old server. The files are in the backup's media zips."
+            )
+        if unsold:
+            self.stdout.write("")
+            self.stdout.write(self.style.WARNING(
+                f"{unsold} sale(s) had no client in the old system, and have none here."
+            ))
+
+        FromTheApi(stdout=self.stdout, stderr=self.stderr).doubtful()
+        if dry_run:
+            self.stdout.write("")
+            self.stdout.write(self.style.SUCCESS("Dry run: nothing was written."))
