@@ -1,0 +1,11 @@
+{% with deck=event.deck %}{% if deck %}<section class="section section--surface" id="presentation">
+  <div class="container-gs">
+    <div class="section-heading section-heading--split" data-reveal><div class="stack"><p class="eyebrow">Presentation</p><h2>The full presentation</h2></div><p class="section-heading__aside text-muted-gs mb-0">{{ deck|length }} slides. Select a slide to see it full size, then use the arrows to go through the deck.</p></div>
+    <div class="slide-deck">
+<!-- loop:start slides -->
+{% for slide in deck %}<a class="slide-deck__item" href="{{ slide.largest }}" data-lightbox="deck" data-caption="Slide {{ forloop.counter }} of {{ deck|length }}{% if slide.alt %}: {{ slide.alt }}{% endif %}" data-reveal><picture>{% if slide.webp_srcset %}<source type="image/webp" srcset="{{ slide.webp_srcset }}" sizes="(min-width: 992px) 50vw, 100vw">{% endif %}<img src="{{ slide.src }}" width="960" height="540" alt="{% if slide.alt %}Slide {{ forloop.counter }}: {{ slide.alt }}{% else %}Slide {{ forloop.counter }}{% endif %}" loading="lazy" decoding="async"></picture><span class="slide-deck__num" aria-hidden="true">{{ forloop.counter }}</span></a>
+{% endfor %}
+<!-- loop:end slides -->
+    </div>
+  </div>
+</section>{% endif %}{% endwith %}

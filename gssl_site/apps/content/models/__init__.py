@@ -10,7 +10,7 @@ from .about import (
     AboutPage, AboutStat, Audience, CareerArea, JobOpening, VisionAttribute,
 )
 from .carousel import CarouselSlide, SlideBadge, SlideFact
-from .events import Event, EventAgendaItem, EventStep
+from .events import Event, EventAgendaItem, EventSlide, EventStep
 from .faq import FaqGroup, FaqItem, FaqPage
 from .gallery import Album, AlbumImage
 from .home import ApproachItem, Counter, District, HomePage
@@ -38,6 +38,7 @@ __all__ = [
     "District",
     "Event",
     "EventAgendaItem",
+    "EventSlide",
     "EventStep",
     "FaqGroup",
     "FaqItem",

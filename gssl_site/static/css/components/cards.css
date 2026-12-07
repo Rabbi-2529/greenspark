@@ -209,3 +209,32 @@
 .feature-figure { margin: 0; border-radius: var(--gs-radius-md); overflow: hidden; background: var(--gs-linen-200); box-shadow: var(--gs-shadow-md); }
 .feature-figure picture, .feature-figure img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
 .feature-figure figcaption { padding: .8rem 1.1rem; font-size: var(--gs-fs-xs); color: var(--gs-color-text-muted); background: var(--gs-color-surface); }
+
+/* ---- Event block: the first slide, a short title, and the whole block a link */
+.event-blocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--gs-gutter); }
+.event-blocks--2 { grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); }
+.event-block { position: relative; display: flex; flex-direction: column; border-radius: var(--gs-radius-sm); background: var(--gs-color-surface); border: 1px solid var(--gs-color-border); overflow: hidden; cursor: pointer; transition: transform var(--gs-dur) var(--gs-ease-out), box-shadow var(--gs-dur), border-color var(--gs-dur); }
+.event-block[hidden] { display: none; }
+.event-block__media { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--gs-linen-200); }
+.event-block__media img { width: 100%; height: 100%; object-fit: cover; transition: transform .9s var(--gs-ease-out); }
+.event-block__media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6, 19, 15, 0) 55%, rgba(6, 19, 15, .55)); opacity: .7; transition: opacity var(--gs-dur); }
+.event-block__body { display: flex; flex-direction: column; gap: .7rem; padding: 1.25rem 1.35rem 1.4rem; flex: 1; }
+.event-block__title { font-size: 1.1875rem; line-height: 1.3; font-weight: var(--gs-fw-medium); letter-spacing: -.01em; margin: 0; }
+.event-block__title a { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: .2em; transition: text-decoration-color var(--gs-dur); }
+.event-block__meta { margin: 0; font-size: var(--gs-fs-small); color: var(--gs-color-text-muted); }
+.event-block__more { display: inline-flex; align-items: center; gap: .45rem; margin-top: auto; font-size: var(--gs-fs-small); font-weight: var(--gs-fw-medium); color: var(--gs-color-link); }
+.event-block__more .icon { width: 1rem; height: 1rem; transition: transform var(--gs-dur) var(--gs-ease-out); }
+.event-block:hover, .event-block:focus-within { transform: translateY(-6px); box-shadow: var(--gs-shadow-lg); border-color: transparent; }
+.event-block:hover .event-block__media img, .event-block:focus-within .event-block__media img { transform: scale(1.06); }
+.event-block:hover .event-block__media::after { opacity: 1; }
+.event-block:hover .event-block__title a, .event-block:focus-within .event-block__title a { text-decoration-color: currentColor; }
+.event-block:hover .event-block__more .icon, .event-block:focus-within .event-block__more .icon { transform: translateX(5px); }
+.event-block:focus-within { outline: 2px solid var(--gs-color-focus); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .event-block, .event-block__media img, .event-block__more .icon { transition: none; } .event-block:hover, .event-block:focus-within { transform: none; } .event-block:hover .event-block__media img { transform: none; } }
+
+/* ---- An event's presentation ---------------------------------------------- */
+.slide-deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 1.25rem; }
+.slide-deck__item { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: var(--gs-radius-sm); overflow: hidden; background: var(--gs-linen-200); box-shadow: 0 0 0 1px var(--gs-color-border); cursor: zoom-in; transition: transform var(--gs-dur) var(--gs-ease-out), box-shadow var(--gs-dur); }
+.slide-deck__item img { width: 100%; height: 100%; object-fit: cover; }
+.slide-deck__item:hover, .slide-deck__item:focus-visible { transform: translateY(-4px); box-shadow: var(--gs-shadow-md); }
+.slide-deck__num { position: absolute; right: .6rem; bottom: .6rem; min-width: 1.8rem; padding: .15rem .45rem; border-radius: 999px; background: rgba(6, 19, 15, .78); color: #fff; font-size: var(--gs-fs-xs); text-align: center; font-variant-numeric: tabular-nums; }

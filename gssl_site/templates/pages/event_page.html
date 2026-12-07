@@ -2,11 +2,12 @@
 {% load static %}
 
 {% block head_meta %}{% include "partials/page_meta.html" with title=event.title|add:" | Events | Green Spark Solutions Australia" description=event.meta_description og_image="img/illustrations/dawn-paddy-1280.jpg" %}{% endblock %}
+{% block body_end %}{% include "partials/lightbox.html" %}{% endblock %}
 {% block body_class %}has-dark-hero{% endblock %}
 
 {% block content %}
-{% if sections.page_hero %}<section class="page-hero grain">
-  <div class="page-hero__media" aria-hidden="true"><picture><source media="(max-width: 767.98px)" type="image/webp" srcset="{% static 'img/illustrations/dawn-paddy-m.webp' %}"><source media="(max-width: 767.98px)" srcset="{% static 'img/illustrations/dawn-paddy-m.jpg' %}"><source type="image/webp" srcset="{% static 'img/illustrations/dawn-paddy-1280.webp' %} 1280w, {% static 'img/illustrations/dawn-paddy-1920.webp' %} 1920w" sizes="100vw"><img src="{% static 'img/illustrations/dawn-paddy-1280.jpg' %}" srcset="{% static 'img/illustrations/dawn-paddy-1280.jpg' %} 1280w, {% static 'img/illustrations/dawn-paddy-1920.jpg' %} 1920w" sizes="100vw" width="1920" height="1080" alt="" fetchpriority="high" decoding="async"></picture></div>
+{% if sections.page_hero %}{% with cover=event.cover %}<section class="page-hero grain{% if cover %} page-hero--slide{% endif %}">
+  {% if cover %}{% include "partials/event_cover.html" %}{% else %}<div class="page-hero__media" aria-hidden="true"><picture><source media="(max-width: 767.98px)" type="image/webp" srcset="{% static 'img/illustrations/dawn-paddy-m.webp' %}"><source media="(max-width: 767.98px)" srcset="{% static 'img/illustrations/dawn-paddy-m.jpg' %}"><source type="image/webp" srcset="{% static 'img/illustrations/dawn-paddy-1280.webp' %} 1280w, {% static 'img/illustrations/dawn-paddy-1920.webp' %} 1920w" sizes="100vw"><img src="{% static 'img/illustrations/dawn-paddy-1280.jpg' %}" srcset="{% static 'img/illustrations/dawn-paddy-1280.jpg' %} 1280w, {% static 'img/illustrations/dawn-paddy-1920.jpg' %} 1920w" sizes="100vw" width="1920" height="1080" alt="" fetchpriority="high" decoding="async"></picture></div>{% endif %}
   <div class="page-hero__inner container-gs">
     <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="{% url 'website:home' %}">Home</a></li><li><a href="{% url 'website:events' %}">Events</a></li><li aria-current="page">{{ event.kind }}</li></ol></nav>
     <p class="eyebrow">{{ event.kind }}</p>
@@ -17,7 +18,7 @@
 <span class="badge badge--type">{{ event.kind }}</span></div>
     <div class="page-hero__actions"><a class="btn btn--primary " href="{{ feedback_url }}"><span class="btn__label">Give feedback</span><svg class="icon icon-nudge" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.45 11.96C9.28 12.12 14.12 12.06 19.2 11.94M13.2 6.34C15.1 8.27 17.05 10.16 19.13 12.09M19.03 11.94C17.04 13.79 15.13 15.71 13.2 17.75"/></svg></a>{% if event.map_url %}<a class="btn btn--outline-light " href="{{ event.map_url }}" target="_blank" rel="noopener"><span class="btn__label">Get directions</span><svg class="icon icon-nudge-up" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.44 17.59C10.01 14.16 13.48 10.63 17.02 6.95M8.43 6.96C11.23 7.11 14.03 7.05 16.95 6.94M16.96 6.97C17.1 9.77 17.04 12.57 17 15.52"/></svg></a>{% endif %}</div>
   </div>
-</section>{% endif %}
+</section>{% endwith %}{% endif %}
 {% if sections.about %}<section class="section">
   <div class="container-gs">
     <div class="row g-5">
@@ -60,11 +61,12 @@
     </div>
   </div>
 </section>{% endif %}
+{% if sections.about %}{% include "partials/event_slides.html" %}{% endif %}
 {% if sections.related and related %}<section class="section section--surface">
   <div class="container-gs">
     <div class="section-heading section-heading--split" data-reveal><div class="stack"><p class="eyebrow">More events</p><h2>Other consultations and events</h2></div><div class="section-heading__aside"><a class="btn btn--outline " href="{% url 'website:events' %}"><span class="btn__label">All events</span><svg class="icon icon-nudge" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.45 11.96C9.28 12.12 14.12 12.06 19.2 11.94M13.2 6.34C15.1 8.27 17.05 10.16 19.13 12.09M19.03 11.94C17.04 13.79 15.13 15.71 13.2 17.75"/></svg></a></div></div>
-    <div class="row g-4"><!-- loop:start related-events -->
-{% for other in related %}<div class="col-lg-6"><article class="event-card{% if not forloop.first %} reveal-d1{% endif %}" data-event-card data-reveal data-filter-item="{{ other.status }}"><div class="event-card__date" aria-hidden="true"><span class="event-card__day">{{ other.starts_on|date:"j" }}</span><span class="event-card__month">{{ other.starts_on|date:"M" }}</span><span class="event-card__year">{{ other.starts_on|date:"Y" }}</span></div><div class="event-card__body"><div class="event-card__badges"><span class="badge {{ other.badge_class }}" data-event-status data-start="{{ other.starts_on|date:"Y-m-d" }}"{% if other.ends_on %} data-end="{{ other.ends_on|date:"Y-m-d" }}"{% endif %}{% if other.feedback_starts_on %} data-feedback-start="{{ other.feedback_starts_on|date:"Y-m-d" }}"{% endif %}{% if other.feedback_ends_on %} data-feedback-end="{{ other.feedback_ends_on|date:"Y-m-d" }}"{% endif %}>{{ other.status_label }}</span><span class="badge badge--type">{{ other.kind }}</span></div><h3 class="event-card__title"><a class="stretched" href="{{ other.get_absolute_url }}">{{ other.title }}</a></h3>{% if other.location %}<div class="event-card__meta"><span>{{ other.location }}</span></div>{% endif %}</div></article></div>
+    <div class="event-blocks event-blocks--2"><!-- loop:start related-events -->
+{% for other in related %}{% include "partials/event_block.html" with event=other extra=forloop.first|yesno:",reveal-d1" %}
 {% endfor %}
 <!-- loop:end related-events --></div>
   </div>

@@ -55,6 +55,28 @@
     });
   });
 
+  // "Watch the video": bring the whole player into view under the header and
+  // start it. play() runs inside the click, so the browser allows sound.
+  GS.register("playVideoLink", function (ctx) {
+    GS.qsa("a[data-play-video]", ctx).forEach(function (a) {
+      if (a._gsp) return; a._gsp = true;
+      a.addEventListener("click", function (e) {
+        var box = d.querySelector(a.getAttribute("href")); if (!box) return;
+        var v = box.tagName === "VIDEO" ? box : GS.qs("video", box); if (!v) return;
+        e.preventDefault();
+        var shift = 0;
+        try { shift = new DOMMatrixReadOnly(w.getComputedStyle(box).transform).m42 || 0; } catch (err) {}
+        box.classList.add("is-revealed");
+        var head = parseFloat(w.getComputedStyle(d.documentElement).getPropertyValue("--gs-header-h")) || 80;
+        var r = v.getBoundingClientRect(), room = w.innerHeight - head;
+        var top = w.scrollY + r.top - shift - head - Math.max(12, (room - r.height) / 2);
+        w.scrollTo({ top: Math.max(0, top), behavior: GS.reducedMotion() ? "auto" : "smooth" });
+        v.preload = "auto";
+        var p = v.play(); if (p && p.catch) p.catch(function () {});
+      });
+    });
+  });
+
   GS.register("videoModal", function (ctx) {
     GS.qsa("[data-video-modal]", d).forEach(function (m) {
       if (m._gsv) return; m._gsv = true;

@@ -45,5 +45,7 @@
   border-radius: var(--gs-radius-lg); background: var(--gs-ink-950);
   box-shadow: var(--gs-shadow-md);
 }
-.media-figure__video.is-portrait { aspect-ratio: 9 / 16; width: min(100%, calc(85svh * 9 / 16)); margin-inline: auto; }
+/* Whole player in view under the header, whatever the window's shape. */
+.media-figure__video { width: min(100%, calc((100svh - var(--gs-header-h) - 2rem) * 16 / 9)); margin-inline: auto; }
+.media-figure__video.is-portrait { aspect-ratio: 9 / 16; width: min(100%, calc((100svh - var(--gs-header-h) - 2rem) * 9 / 16)); }
 .media-figure figcaption { margin-top: var(--gs-space-3); }

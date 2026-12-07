@@ -13,6 +13,7 @@ import hashlib
 from django.conf import settings
 from django.core.cache import cache
 from django.core.paginator import Paginator
+from django.db.models import prefetch_related_objects
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
@@ -156,7 +157,7 @@ class EventsView(StaticPageView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["events"] = Event.objects.published()
+        context["events"] = Event.objects.published().prefetch_related("slides")
         return context
 
 
@@ -587,9 +588,10 @@ class EventDetailView(PreviewableView):
         context = super().get_context_data(**kwargs)
         context["event"] = event
         context["previewing"] = self.previewing
-        context["related"] = (
-            Event.objects.published().exclude(pk=event.pk)[:2]
-        )
+        related = list(Event.objects.published().exclude(pk=event.pk)[:2])
+        # One query for the slides of this event and the two below it.
+        prefetch_related_objects([event, *related], "slides")
+        context["related"] = related
         # The feedback page offers WhatsApp and an email address. They come
         # from the settings records rather than from the template, so that
         # changing the number in the console changes it here too.

@@ -30,11 +30,13 @@ CMS-PLAN.md §6 Phase 6.
 
 from urllib.parse import quote_plus
 
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.text import slugify
 
+from .. import photos
 from ..icons import CHOICES as ICON_CHOICES
 from ..icons import IconMixin
 from ..publishing import Schedulable, SchedulableQuerySet
@@ -130,6 +132,12 @@ class Event(Schedulable):
         max_length=300,
         help_text="The notice's own heading, in full. A consultation notice is a "
                   "compliance record, so it is written out rather than shortened.",
+    )
+    short_title = models.CharField(
+        "short title", max_length=70, blank=True,
+        help_text="The few words on the event's block on the Events page, "
+                  "e.g. “Khagrachhari consultation”. Left empty, the block "
+                  "uses the full title.",
     )
     slug = models.SlugField(
         "web address", max_length=120, unique=True, blank=True,
@@ -285,6 +293,21 @@ class Event(Schedulable):
     def steps(self):
         """The "how to take part" cards. Empty is the normal case."""
         return list(self.take_part.all())
+
+    @property
+    def card_title(self) -> str:
+        return self.short_title or self.title
+
+    @property
+    def deck(self):
+        """The presentation's slides, in order. Prefetch ``slides``."""
+        return list(self.slides.all())
+
+    @property
+    def cover(self):
+        """The first slide: the picture on the block and behind the title."""
+        deck = self.deck
+        return deck[0] if deck else None
 
     @property
     def map_url(self) -> str:
@@ -466,3 +489,80 @@ class EventStep(IconMixin, models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+
+# Where the slides that ship with the site are, under the static root.
+SLIDE_DIR = "img/events"
+
+
+class EventSlide(models.Model):
+    """
+    One slide of the presentation shown at an event.
+
+    The first slide is the event's picture: on its block on the Events page
+    and behind the title on its own page. The rest follow it on the event's
+    page, each opening full size.
+    """
+
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, related_name="slides",
+    )
+    upload = models.ImageField(
+        "slide", upload_to="events/", blank=True,
+        validators=[photos.validate_upload],
+        help_text="The slide exported as a picture: jpg, png or webp, 16:9, "
+                  "up to 10 MB. Anything wider than 1600 pixels is scaled down.",
+    )
+    image = models.CharField(
+        "slide that ships with the site", max_length=120, blank=True,
+        help_text="Instead of an upload: the slide's name under img/events, "
+                  "e.g. “ics-part-2-review/01”.",
+    )
+    alt = models.CharField(
+        "what it shows", max_length=200, blank=True,
+        help_text="For someone who cannot see it, e.g. “Project overview”.",
+    )
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "pk"]
+        verbose_name = "slide"
+        verbose_name_plural = "slides"
+
+    def __str__(self) -> str:
+        return self.alt or self.image or f"Slide {self.sort_order}"
+
+    def clean(self):
+        if not self.upload and not self.image:
+            raise ValidationError({"upload": "Upload the slide, or name one that ships with the site."})
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.upload:
+            try:
+                photos.shrink(self.upload.path)
+            except (NotImplementedError, ValueError):
+                pass
+
+    def _static(self, width, ext):
+        return photos.static_url(f"{SLIDE_DIR}/{self.image}-{width}.{ext}")
+
+    @property
+    def src(self) -> str:
+        """The size a block or a grid cell needs."""
+        return self.upload.url if self.upload else self._static(960, "jpg")
+
+    @property
+    def webp_srcset(self) -> str:
+        if self.upload:
+            return ""
+        return ", ".join(
+            f"{url} {w}w" for w in (960, 1600) if (url := self._static(w, "webp"))
+        )
+
+    @property
+    def largest(self) -> str:
+        """What opens full size."""
+        if self.upload:
+            return self.upload.url
+        return self._static(1600, "webp") or self.src

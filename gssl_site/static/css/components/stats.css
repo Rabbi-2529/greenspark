@@ -46,3 +46,18 @@
 .collage__card { container-type: inline-size; }
 .collage__stat .stat__value { font-size: clamp(1.75rem, 16cqi, 4.5rem); }
 .impact-grid__icon .icon { width: 2.75rem; height: 2.75rem; }
+
+/* Benefit tiles: a clear response under the cursor (lift, a green rule drawn
+   across the top, the icon in brand green). translate, not transform, so it
+   does not fight the scroll reveal. */
+.impact-grid__item { position: relative; }
+.impact-grid__item::before { content: ""; position: absolute; left: -1px; right: -1px; top: -1px; height: 3px; background: var(--gs-color-brand); transform: scaleX(0); transform-origin: left center; transition: transform .45s var(--gs-ease-out); }
+.impact-grid .impact-grid__item[data-reveal] { transition: opacity var(--gs-dur-slow) var(--gs-ease-out), transform var(--gs-dur-slow) var(--gs-ease-out), translate var(--gs-dur) var(--gs-ease-out), box-shadow var(--gs-dur), background-color var(--gs-dur); }
+.impact-grid__title { transition: color var(--gs-dur); }
+@media (hover: hover) {
+  .impact-grid__item:hover { z-index: 1; translate: 0 -6px; background: var(--gs-color-surface); box-shadow: var(--gs-shadow-md); }
+  .impact-grid__item:hover::before { transform: scaleX(1); }
+  .impact-grid__item:hover .impact-grid__icon { transform: translateY(-2px) rotate(-8deg) scale(1.14); color: var(--gs-color-brand); }
+  .impact-grid__item:hover .impact-grid__title { color: var(--gs-leaf-700); }
+}
+@media (prefers-reduced-motion: reduce) { .impact-grid__item:hover { translate: none; } .impact-grid__item::before { transition: none; } }

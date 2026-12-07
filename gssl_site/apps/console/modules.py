@@ -20,7 +20,7 @@ from .registry import Column, Filter, Inline, Module, registry
 from apps.content.models import (
     AboutPage, AboutStat, Album, AlbumImage, ApproachItem, Audience,
     CarouselSlide, CareerArea,
-    ContactDetails, Counter, District, Event, EventAgendaItem, EventStep,
+    ContactDetails, Counter, District, Event, EventAgendaItem, EventSlide, EventStep,
     FaqGroup, FaqItem, FaqPage,
     MailSettings,
     HomePage,
@@ -669,9 +669,17 @@ registry.register(Module(
             order_field="sort_order",
             extra=1,
         ),
+        Inline(
+            model=EventSlide,
+            label="Slide",
+            label_plural="The presentation, slide by slide (the first is the event's picture)",
+            fields=("upload", "image", "alt", "sort_order"),
+            order_field="sort_order",
+            extra=1,
+        ),
     ),
     fieldsets=(
-        ("The notice", ("layout", "kind", "title", "slug", "summary", "about")),
+        ("The notice", ("layout", "kind", "title", "short_title", "slug", "summary", "about")),
         ("When", ("starts_on", "start_time", "end_time", "ends_on")),
         ("Feedback window", ("feedback_starts_on", "feedback_ends_on")),
         ("Where", ("location", "map_query", "language", "organiser")),

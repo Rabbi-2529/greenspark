@@ -1,0 +1,39 @@
+{
+  "_about": "Where the page-hero photographs in this folder come from. Each has -m, -1280 and -1920 renditions in jpg and webp.",
+  "cookstove-smoke": {
+    "provider": "Unsplash",
+    "id": "photo-1551982932-92d213f565a7",
+    "page": "https://unsplash.com/photos/FvsJuISjEI8",
+    "photographer": "Md. Golam Murshed",
+    "shows": "A clay pot on a wood fire between bricks, smoke rising, Bandarban, Bangladesh (Improved Cookstove hero)",
+    "licence": "Unsplash License (https://unsplash.com/license)",
+    "download": "https://images.unsplash.com/photo-1551982932-92d213f565a7?w=2400&q=85&fm=jpg"
+  },
+  "rooftop-panels": {
+    "provider": "Unsplash",
+    "id": "photo-1655300256486-4ec7251bf84e",
+    "page": "https://unsplash.com/photos/8GS8bmor8_A",
+    "photographer": "Watt A Lot",
+    "shows": "A big solar array on a building's rooftop (Rooftop Solar MRV hero)",
+    "licence": "Unsplash License (https://unsplash.com/license)",
+    "download": "https://images.unsplash.com/photo-1655300256486-4ec7251bf84e?w=2400&q=85&fm=jpg"
+  },
+  "child-water-hills": {
+    "provider": "Wikimedia Commons",
+    "id": "Boy drinks from a tap at a NEWAH WASH water project in Puware Shikhar, Udayapur District, Nepal. (10677936093).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Boy_drinks_from_a_tap_at_a_NEWAH_WASH_water_project_in_Puware_Shikhar,_Udayapur_District,_Nepal._(10677936093).jpg",
+    "photographer": "AusAID / Jim Holmes",
+    "shows": "A boy drinking clean water from a tap in a hill village (Safe Drinking Water hero)",
+    "licence": "CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/)",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/5/52/Boy_drinks_from_a_tap_at_a_NEWAH_WASH_water_project_in_Puware_Shikhar%2C_Udayapur_District%2C_Nepal._%2810677936093%29.jpg"
+  },
+  "consultation": {
+    "provider": "Green Spark Solutions",
+    "id": "Technical Committee Review deck, slide 13",
+    "page": "",
+    "photographer": "Green Spark Solutions",
+    "shows": "The local stakeholder consultation in Ramgarh Upazila, Khagrachhari (Events hero)",
+    "licence": "Green Spark's own photograph",
+    "download": ""
+  }
+}
