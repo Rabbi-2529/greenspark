@@ -1,0 +1,39 @@
+{% extends "console/base.html" %}
+{% load static %}
+
+{% block title %}{{ map_label }}{% endblock %}
+
+{% block console_styles %}
+  <link rel="stylesheet" href="{% static 'console/vendor/leaflet-1.9.4/leaflet.css' %}">
+{% endblock %}
+
+{% block content %}
+  <header class="cns-head">
+    <div>
+      <p class="cns-eyebrow">{{ module.group }}</p>
+      <h1 class="cns-h1">{{ map_label }}</h1>
+      <p class="cns-lede">
+        {{ pinned }} of {{ total }} {{ module.label_plural|lower }} have a location on the map.
+        Click a pin for a short summary and a link to the full record.
+      </p>
+    </div>
+    <div class="cns-head__actions">
+      <a class="cns-btn" href="{{ module.url }}">{{ module.label_plural }} list</a>
+    </div>
+  </header>
+
+  {% comment %}
+    The pins are in the page, as JSON the map script reads: a data block, not
+    a script, so the CSP has nothing to object to. Without JavaScript the
+    box says so rather than staying blank.
+  {% endcomment %}
+  <div class="cns-map cns-map--page" data-cns-livemap="cns-map-points" role="region" aria-label="{{ map_label }}">
+    <p class="cns-map__fallback">The map needs JavaScript. The {{ module.label_plural|lower }} list has every record.</p>
+  </div>
+  {{ layers|json_script:"cns-map-points" }}
+{% endblock %}
+
+{% block console_vendor %}
+  <script src="{% static 'console/vendor/leaflet-1.9.4/leaflet.js' %}" defer></script>
+  <script src="{% static 'console/js/maps.js' %}" defer></script>
+{% endblock %}

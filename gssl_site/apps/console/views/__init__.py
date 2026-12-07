@@ -17,15 +17,18 @@ from .crud import (
     ModuleReorderView,
 )
 from .dashboard import DashboardView
+from .maps import MapView
 from .page_text import PageTextEditView, PageTextView
 from .regions import RegionsView
 from .trash import TrashEmptyView, TrashRestoreView, TrashView
 from .files import (
     ModuleExportView, ModuleFileView, ModuleNoteView, ModuleRestoreView,
+    ModulePhotoView,
     ModuleRowFileView,
 )
 
 __all__ = [
+    "MapView",
     "PageDetailView",
     "RegionsView",
     "ConsoleLoginView",
@@ -40,6 +43,7 @@ __all__ = [
     "ModuleFileView",
     "ModuleNoteView",
     "ModuleRestoreView",
+    "ModulePhotoView",
     "ModuleRowFileView",
     "ModuleDeleteView",
     "ModuleDetailView",

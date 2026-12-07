@@ -388,6 +388,14 @@
   transition: background var(--gs-dur-fast) var(--gs-ease);
 }
 .cns-nav__item .cns-icon { color: var(--cns-side-muted); }
+/* Beside an entry whose content is not on the website now. */
+.cns-nav__item .cns-nav__off { margin-left: auto; width: 1rem; height: 1rem; color: var(--gs-prog-irrigation); }
+.cns-nav__legend {
+  display: flex; align-items: center; gap: var(--gs-space-2);
+  margin: var(--gs-space-2) var(--gs-space-3) var(--gs-space-3);
+  font-size: var(--gs-fs-xs); color: var(--cns-side-muted);
+}
+.cns-nav__legend .cns-icon { width: 1rem; height: 1rem; color: var(--gs-prog-irrigation); }
 .cns-nav__item:hover { background: var(--cns-side-hover); color: var(--gs-linen-0); }
 .cns-nav__item.is-current {
   background: var(--cns-side-current);
@@ -723,6 +731,118 @@ select.cns-select:not([multiple]) {
 .cns-field.has-error .cns-input,
 .cns-field.has-error .cns-select,
 .cns-field.has-error .cns-textarea { border-color: var(--gs-danger-700); background: var(--gs-danger-100); }
+
+/* "Not on the website now", under the heading of a screen whose content is
+   not on the site: the same mark as beside it in the menu. */
+.cns-offsite {
+  display: inline-flex; align-items: center; gap: var(--gs-space-2);
+  margin: var(--gs-space-2) 0 0; padding: 2px var(--gs-space-3);
+  border-radius: var(--gs-radius-pill);
+  background: var(--gs-prog-irrigation-tint); color: var(--gs-prog-irrigation-ink);
+  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-medium);
+}
+.cns-offsite .cns-icon { width: 1rem; height: 1rem; }
+
+/* ---- Maps -------------------------------------------------------------------
+   OpenStreetMap through Leaflet (js/maps.js). The box is its own stacking
+   context, so Leaflet's high z-indexes stay inside it and under the bar. */
+.cns-map {
+  position: relative; z-index: 0; overflow: hidden;
+  border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-md);
+  background: var(--gs-linen-100);
+  font-family: inherit;
+}
+.cns-map--page { height: min(72vh, 720px); min-height: 420px; margin-top: var(--gs-space-4); }
+.cns-map--dash { height: 420px; margin-top: var(--gs-space-4); }
+.cns-map--field { height: 280px; }
+.cns-map__fallback { margin: 0; padding: var(--gs-space-6); color: var(--gs-color-text-muted); font-size: var(--gs-fs-small); }
+.cns-mapfield { grid-column: 1 / -1; }
+.cns-map__key {
+  display: inline-block; width: 10px; height: 10px; margin-right: 6px;
+  border-radius: 50%; vertical-align: middle;
+}
+.cns-map__key--clients { background: var(--gs-leaf-700); }
+.cns-map__key--surveys { background: var(--gs-prog-water); }
+.cns-map__key--sales { background: var(--gs-prog-cookstove); }
+.cns .leaflet-popup-content-wrapper,
+.cns .leaflet-popup-tip,
+.cns .leaflet-control-layers { background: var(--gs-color-surface); color: var(--gs-color-text); }
+.cns .leaflet-popup-content { margin: 12px 14px; font-size: var(--gs-fs-small); line-height: 1.4; }
+.cns-pin { display: grid; gap: 2px; }
+.cns-pin__img {
+  display: block; width: 100%; height: 140px; object-fit: cover; margin-bottom: 6px;
+  border-radius: var(--gs-radius-sm); background: var(--gs-linen-100);
+}
+.cns .leaflet-popup-content .cns-pin__title { margin: 0; font-weight: var(--gs-fw-semibold); }
+.cns .leaflet-popup-content .cns-pin__line { margin: 0; font-size: var(--gs-fs-xs); color: var(--gs-color-text-muted); }
+.cns .leaflet-container a.cns-pin__more { justify-self: start; margin-top: 8px; color: var(--gs-color-on-primary); text-decoration: none; }
+
+/* ---- A record's files -------------------------------------------------------
+   The signed form and its photographs, as pictures in a row. */
+.cns-files {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--gs-space-4); margin: var(--gs-space-4) 0 0; padding: 0; list-style: none;
+}
+.cns-files__item {
+  display: grid; gap: var(--gs-space-1); align-content: start; justify-items: start;
+  padding: var(--gs-space-3);
+  border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-md);
+  background: var(--gs-color-surface);
+}
+.cns-files__view { display: block; width: 100%; }
+.cns-files__img, .cns-files__doc {
+  display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+  border-radius: var(--gs-radius-sm); background: var(--gs-linen-100);
+}
+.cns-files__doc { display: grid; place-items: center; color: var(--gs-color-text-muted); }
+.cns-files__doc .cns-icon { width: 2.5rem; height: 2.5rem; }
+.cns-files__label { font-weight: var(--gs-fw-semibold); font-size: var(--gs-fs-small); }
+.cns-files__name {
+  font-size: var(--gs-fs-xs); color: var(--gs-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Upload box -----------------------------------------------------------
+   The old panel's "Click to upload or drag and drop": a dashed box with the
+   real file input stretched invisibly over it, so a tap opens the phone's
+   camera or files and a dropped file lands in it, with no script. */
+.cns-drop { display: grid; gap: var(--gs-space-3); }
+.cns-drop__current {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--gs-space-3);
+  font-size: var(--gs-fs-small);
+}
+.cns-drop__thumb img {
+  display: block; width: 96px; height: 72px; object-fit: cover;
+  border-radius: var(--gs-radius-sm); border: 1px solid var(--gs-color-border);
+}
+.cns-drop__saved { margin: 0; overflow-wrap: anywhere; }
+.cns-drop__open { margin-left: var(--gs-space-2); font-weight: var(--gs-fw-semibold); color: var(--gs-color-link); text-decoration: none; }
+.cns-drop__open:hover { text-decoration: underline; }
+.cns-drop__clear { display: inline-flex; align-items: center; gap: var(--gs-space-2); color: var(--gs-color-text-muted); }
+.cns-drop__zone {
+  position: relative;
+  display: grid; justify-items: center; gap: var(--gs-space-1);
+  padding: var(--gs-space-6) var(--gs-space-4);
+  border: 1.5px dashed var(--gs-color-border-strong);
+  border-radius: var(--gs-radius-md);
+  background: var(--gs-color-surface);
+  text-align: center; color: var(--gs-color-text-muted); font-size: var(--gs-fs-small);
+  transition: border-color var(--gs-dur-fast) var(--gs-ease),
+              background-color var(--gs-dur-fast) var(--gs-ease);
+}
+.cns-drop__zone:hover, .cns-drop__zone.is-over { border-color: var(--gs-color-primary); background: var(--gs-leaf-100); }
+.cns-drop__zone:focus-within { border-color: var(--gs-color-primary); outline: 2px solid var(--gs-color-primary); outline-offset: 2px; }
+.cns-drop__icon { width: 1.75rem; height: 1.75rem; color: var(--gs-leaf-700); }
+.cns-drop__lead { margin: 0; }
+.cns-drop__lead strong { color: var(--gs-leaf-700); }
+.cns-drop__hint { margin: 0; font-size: var(--gs-fs-xs); }
+.cns-drop__picked { margin: var(--gs-space-1) 0 0; color: var(--gs-color-text); font-weight: var(--gs-fw-semibold); overflow-wrap: anywhere; }
+.cns-drop__new { max-width: 160px; max-height: 120px; border-radius: var(--gs-radius-sm); }
+.cns-drop__zone .cns-file {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  padding: 0; border: 0; opacity: 0; cursor: pointer;
+}
+.cns-field.has-error .cns-drop__zone { border-color: var(--gs-danger-700); background: var(--gs-danger-100); }
 
 .cns-checkrow { display: flex; align-items: center; gap: var(--gs-space-3); font-size: var(--gs-fs-small); cursor: pointer; }
 .cns-check { width: 1.15rem; height: 1.15rem; accent-color: var(--gs-leaf-600); }
@@ -1457,6 +1577,10 @@ select.cns-select:not([multiple]) {
   font-weight: var(--gs-fw-semibold);
 }
 .cns-programme__words { flex: 1 1 auto; min-width: 0; }
+.cns-programme__map { margin-top: var(--gs-space-5); }
+.cns-programme__maphead { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--gs-space-2) var(--gs-space-4); }
+.cns-programme__maplinks { display: flex; flex-wrap: wrap; gap: var(--gs-space-4); margin: 0 0 0 auto; }
+.cns-programme__maplinks .cns-sectionhead__more { margin-left: 0; }
 .cns-programme__name {
   margin: 0; font-size: var(--gs-fs-h4); font-weight: var(--gs-fw-semibold);
   letter-spacing: var(--gs-ls-tight); text-transform: uppercase;

@@ -1,6 +1,17 @@
 {% extends "console/base.html" %}
+{% load static %}
 
 {% block title %}Dashboard{% endblock %}
+
+{% block console_styles %}
+  {% if map_layers %}<link rel="stylesheet" href="{% static 'console/vendor/leaflet-1.9.4/leaflet.css' %}">{% endif %}
+{% endblock %}
+{% block console_vendor %}
+  {% if map_layers %}
+    <script src="{% static 'console/vendor/leaflet-1.9.4/leaflet.js' %}" defer></script>
+    <script src="{% static 'console/js/maps.js' %}" defer></script>
+  {% endif %}
+{% endblock %}
 
 {% block content %}
   <header class="cns-welcome">
@@ -93,8 +104,27 @@
               </a>
             {% endfor %}
           </div>
+          {% comment %}
+            Every client, survey and sale with a location, on one map. A pin
+            opens a short summary and the way to the record; the full map
+            views are a click away.
+          {% endcomment %}
+          {% if map_layers %}
+            <div class="cns-programme__map">
+              <div class="cns-programme__maphead">
+                <h4 class="cns-h3">On the map</h4>
+                <p class="cns-programme__maplinks">
+                  {% for link in map_links %}<a class="cns-sectionhead__more" href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
+                </p>
+              </div>
+              <div class="cns-map cns-map--dash" data-cns-livemap="cns-dash-map" role="region" aria-label="Map of the programme's clients, surveys and sales">
+                <p class="cns-map__fallback">The map needs JavaScript. The map views and lists have every record.</p>
+              </div>
+            </div>
+          {% endif %}
         </article>
       {% endfor %}
+      {% if map_layers %}{{ map_layers|json_script:"cns-dash-map" }}{% endif %}
     </section>
   {% endif %}
 

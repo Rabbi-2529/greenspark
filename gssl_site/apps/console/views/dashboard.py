@@ -26,6 +26,7 @@ from django.utils import timezone
 from django.views.generic import TemplateView
 
 from .. import roles
+from ..maps import layer, map_modules, map_url
 from ..mixins import ConsoleAccessMixin
 from ..models import AuditEntry
 from ..registry import registry
@@ -106,6 +107,13 @@ class DashboardView(ConsoleAccessMixin, TemplateView):
         context["attention"] = self.attention()
         context["pending_total"] = sum(item["count"] for item in context["attention"])
         context["programmes"] = self.programmes()
+        if context["programmes"]:
+            maps = map_modules(self.request.user)
+            context["map_layers"] = [layer(module) for module in maps]
+            context["map_links"] = [
+                {"label": module.extra["map"]["label"], "url": map_url(module)}
+                for module in maps
+            ]
         context["website"] = self.website()
         context["shortcuts"] = self.shortcuts()
         context["needs_import"] = self.needs_import()

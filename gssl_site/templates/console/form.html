@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{% static 'console/vendor/select2-4.0.13.min.css' %}">
   {% if wants_calendar %}<link rel="stylesheet" href="{% static 'console/vendor/flatpickr-4.6.13.min.css' %}">{% endif %}
   {% if wants_editor %}<link rel="stylesheet" href="{% static 'console/vendor/ckeditor5-47.6.1.css' %}">{% endif %}
+  {% if wants_map %}<link rel="stylesheet" href="{% static 'console/vendor/leaflet-1.9.4/leaflet.css' %}">{% endif %}
 {% endblock %}
 {% block console_vendor %}
   <script src="{% static 'console/vendor/select2-4.0.13.min.js' %}" defer></script>
@@ -27,6 +28,14 @@
   {% if wants_editor %}
     <script src="{% static 'console/vendor/ckeditor5-47.6.1.umd.js' %}" defer></script>
   {% endif %}
+  {% comment %}
+    A map under the latitude and longitude, on the client, survey and sale
+    forms, showing where the numbers typed point.
+  {% endcomment %}
+  {% if wants_map %}
+    <script src="{% static 'console/vendor/leaflet-1.9.4/leaflet.js' %}" defer></script>
+    <script src="{% static 'console/js/maps.js' %}" defer></script>
+  {% endif %}
 {% endblock %}
 
 {% block content %}
@@ -42,6 +51,7 @@
       <div class="cns-formbar__words">
         <p class="cns-eyebrow">{{ module.label_plural }}</p>
         <h1 class="cns-h1">{% if is_create %}New {{ module.label|lower }}{% else %}{{ object }}{% endif %}</h1>
+        {% if module_offsite %}<p class="cns-offsite"><svg class="cns-icon" aria-hidden="true"><use href="#cns-i-eyeoff"></use></svg>Not on the website now</p>{% endif %}
       </div>
       <div class="cns-formbar__actions">
         {% comment %}
@@ -172,7 +182,7 @@
           </div>
         </template>
 
-        <p class="cns-inlines__add">
+        <p class="cns-inlines__add"{% if block.formset.total_form_count >= block.formset.max_num %} hidden{% endif %}>
           <button class="cns-btn cns-btn--quiet" type="button"
                   data-inline-add="{{ block.formset.prefix }}">
             <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-plus"></use></svg>

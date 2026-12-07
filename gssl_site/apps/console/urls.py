@@ -41,6 +41,9 @@ urlpatterns = [
     path("page-text/page/<slug:scope>/", views.PageTextEditView.as_view(), {"slug": "page-text"},
          name="page_text_edit"),
 
+    # A map of the clients, the surveys or the sales, as the old panel had.
+    path("map/<slug:slug>/", views.MapView.as_view(), name="map"),
+
     # Every module, through the same six views.
     path("<slug:slug>/", views.ModuleListView.as_view(), name="list"),
     path("<slug:slug>/data/", views.ModuleDataView.as_view(), name="data"),
@@ -54,6 +57,10 @@ urlpatterns = [
     path("<slug:slug>/<int:pk>/file/<slug:field>/", views.ModuleFileView.as_view(), name="file"),
     path("<slug:slug>/<int:pk>/rows/<int:row>/file/", views.ModuleRowFileView.as_view(),
          name="row_file"),
+    path("<slug:slug>/<int:pk>/photo/<slug:field>.jpg", views.ModulePhotoView.as_view(),
+         name="photo"),
+    path("<slug:slug>/<int:pk>/rows/<int:row>/photo.jpg", views.ModulePhotoView.as_view(),
+         name="row_photo"),
     path("<slug:slug>/<int:pk>/note/", views.ModuleNoteView.as_view(), name="note"),
     path("<slug:slug>/<int:pk>/restore/<int:revision>/",
          views.ModuleRestoreView.as_view(), name="restore"),

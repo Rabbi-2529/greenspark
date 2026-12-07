@@ -76,8 +76,43 @@ class PrivateFileInput(forms.ClearableFileInput):
 
     template_name = "console/widgets/private_file.html"
 
+    # Filled in by the screen that shows the form, which knows the record:
+    # where the file already here can be opened, and a small copy of it when
+    # it is a photograph. See ModuleEditView.link_files.
+    view_url = ""
+    preview_url = ""
+    hint = ""
+
     def is_initial(self, value):
         return bool(value and getattr(value, "name", None))
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        context["widget"].update(
+            view_url=self.view_url, preview_url=self.preview_url, hint=self.hint,
+        )
+        return context
+
+
+def upload_rules(form: forms.BaseForm, name: str):
+    """
+    What a private file field takes, from its validators: the ``accept`` list
+    for the file picker and the line the upload box shows. None for a field
+    with no such rule.
+    """
+    from django.conf import settings
+
+    model = getattr(getattr(form, "_meta", None), "model", None)
+    try:
+        field = model._meta.get_field(name)
+    except Exception:
+        return None
+    for validator in getattr(field, "validators", ()):
+        accept = getattr(validator, "accept", "")
+        if accept:
+            limit = getattr(settings, validator.max_bytes_setting, 0) / 1024 / 1024
+            return accept, f"{validator.kinds}, up to {limit:.0f} MB"
+    return None
 
 
 def is_private(form: forms.BaseForm, name: str) -> bool:
@@ -105,6 +140,12 @@ def theme(form: forms.BaseForm, names=None) -> None:
         friendly_blank(field)
         if isinstance(field.widget, forms.ClearableFileInput) and is_private(form, name):
             field.widget = PrivateFileInput(attrs=field.widget.attrs)
+            # A new widget does not know its field is required, and would
+            # offer to clear a file the row cannot be without.
+            field.widget.is_required = field.required
+            rules = upload_rules(form, name)
+            if rules:
+                field.widget.attrs["accept"], field.widget.hint = rules
         widget = field.widget
         css = DEFAULT_WIDGET_CLASS
         for widget_type, class_name in WIDGET_CLASSES.items():

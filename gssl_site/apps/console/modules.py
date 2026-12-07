@@ -35,8 +35,9 @@ from apps.content.models import (
     Video, VisionAttribute, WhyGsslPage, WhyItem
 )
 from apps.operations.models import (
-    ICS_TYPES, RECORD_STATUSES, SEXES, Client, Division, Product, ProductImage,
-    Region, Sale, Survey, SurveyImage, Union, Upazila,
+    ICS_TYPES, PHOTOS_PER_RECORD, RECORD_STATUSES, SEXES, Client, ClientImage,
+    Division, Product, ProductImage, Region, Sale, SaleImage, Survey, SurveyImage,
+    Union, Upazila,
 )
 from apps.operations.models import District as OpsDistrict
 from apps.website.models import (
@@ -266,6 +267,7 @@ registry.register(Module(
 registry.register(Module(
     slug="approach",
     pages=("home", "about"),
+    bands=("home.approach", "about.approach"),
     model=ApproachItem,
     label="Approach point",
     label_plural="Approach points",
@@ -332,6 +334,7 @@ registry.register(Module(
 registry.register(Module(
     slug="districts",
     pages=("home", "programme_improved_cookstove"),
+    bands=("home.where", "programme_improved_cookstove.where"),
     model=District,
     # "District" alone would be two different things in one menu: this is the
     # ten the home page's map lights up, and Region > Districts is where a
@@ -827,6 +830,7 @@ registry.register(Module(
     slug="posts",
     group="News",
     pages=("news", "news_article", "home"),
+    bands=("news.all_posts", "news_article.article", "home.news"),
     model=Post,
     label="Article",
     label_plural="News & insights",
@@ -1059,6 +1063,7 @@ registry.register(Module(
 registry.register(Module(
     slug="carousel",
     pages=("home",),
+    bands=("home.project_carousel",),
     model=CarouselSlide,
     label="Carousel card",
     label_plural="Home carousel",
@@ -1367,6 +1372,22 @@ def division_choices():
             Division.objects.order_by("name").values_list("pk", "name")]
 
 
+def photographs(model) -> Inline:
+    """
+    The photographs on a client, survey or sale: three upload boxes, as the
+    old panel had ("Images, max 3 images").
+    """
+    return Inline(
+        model=model,
+        label="Photo",
+        label_plural="Photographs",
+        fields=("image", "caption", "sort_order"),
+        order_field="sort_order",
+        extra=PHOTOS_PER_RECORD,
+        max_num=PHOTOS_PER_RECORD,
+    )
+
+
 registry.register(Module(
     slug="clients",
     group="Clients",
@@ -1379,6 +1400,7 @@ registry.register(Module(
           "to be monitored.",
     form_base=UpazilaPickForm,
 
+    inlines=(photographs(ClientImage),),
     fieldsets=(
         ("The household", ("name", "date_of_birth", "sex", "national_id",
                            "contact_no_mobile", "email")),
@@ -1393,7 +1415,7 @@ registry.register(Module(
         ("Who registered them", ("introducer_date", "representative_name",
                                  "representative_id", "area_manager",
                                  "field_supervisor", "field_user",
-                                 "head_office_location")),
+                                 "head_office_location", "pdf_file")),
         ("Handling", ("status", "notes")),
     ),
     columns=(
@@ -1420,6 +1442,9 @@ registry.register(Module(
     extra={
         "exportable": True,
         "empty_hint": EMPTY_HINT,
+        "file_fields": ("pdf_file",),
+        "map": {"lat": "home_location_latitude", "lng": "home_location_longitude",
+                "label": "Client map view"},
         "export_columns": [
             "legacy_id", "name", "date_of_birth", "sex", "national_id",
             "contact_no_mobile", "email", "address", "house_no", "village",
@@ -1449,15 +1474,7 @@ registry.register(Module(
           "are kept off the public web, like any other record of a named person.",
     form_base=UpazilaPickForm,
 
-    inlines=(
-        Inline(
-            model=SurveyImage,
-            label_plural="Photographs",
-            fields=("image", "caption", "sort_order"),
-            order_field="sort_order",
-            extra=1,
-        ),
-    ),
+    inlines=(photographs(SurveyImage),),
     fieldsets=(
         ("The household", ("name", "household_address", "union", "upazila",
                            "client", "region")),
@@ -1492,6 +1509,7 @@ registry.register(Module(
         "exportable": True,
         "empty_hint": EMPTY_HINT,
         "file_fields": ("pdf_file",),
+        "map": {"lat": "latitude", "lng": "longitude", "label": "Survey map view"},
     },
     view_rank=roles.PUBLISHER,
     edit_rank=roles.PUBLISHER,
@@ -1543,12 +1561,14 @@ registry.register(Module(
     icon="cart",
     blurb="One stove going to one household.",
 
+    inlines=(photographs(SaleImage),),
     fieldsets=(
         ("The sale", ("client", "product", "region", "quantity", "price", "sold_on",
                       "status", "notes")),
         ("The installation", ("form_no", "installation_date", "green_ics_serial_no",
                               "installed_area", "next_monitoring_date",
-                              "location_latitude", "location_longitude", "ics_code")),
+                              "location_latitude", "location_longitude", "ics_code",
+                              "pdf_file")),
         ("Who installed it", ("installer_name", "installer_id", "area_manager",
                               "head_office_location", "device_id")),
     ),
@@ -1568,7 +1588,13 @@ registry.register(Module(
     ),
     ordering=("-sold_on", "-pk"),
     select_related=("client", "product", "region"),
-    extra={"exportable": True, "empty_hint": EMPTY_HINT},
+    extra={
+        "exportable": True,
+        "empty_hint": EMPTY_HINT,
+        "file_fields": ("pdf_file",),
+        "map": {"lat": "location_latitude", "lng": "location_longitude",
+                "label": "Sales map view"},
+    },
     view_rank=roles.PUBLISHER,
     edit_rank=roles.PUBLISHER,
     delete_rank=roles.ADMINISTRATOR,

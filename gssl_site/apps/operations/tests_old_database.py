@@ -13,16 +13,29 @@ import hashlib
 import shutil
 import sqlite3
 import tempfile
+import zipfile
 from io import StringIO
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from .management.commands import import_old_database as command
-from .models import Client, Division, Product, Region, Sale, Survey, Union
+from .models import (
+    Client,
+    ClientImage,
+    Division,
+    Product,
+    ProductImage,
+    Region,
+    Sale,
+    SaleImage,
+    Survey,
+    SurveyImage,
+    Union,
+)
 
 TABLES = {
     "api_division": ("name",),
@@ -246,3 +259,88 @@ class ImportOldDatabaseTests(TestCase):
         sqlite3.connect(other).close()
         with self.assertRaises(CommandError):
             call_command("import_old_database", str(other), stdout=StringIO())
+
+
+class ImportOldFilesTests(TestCase):
+    """
+    --media: the signed forms and photographs, read from the backup's media
+    zips and stored against the records they belong to.
+    """
+
+    # What the stand-in database names, as the old server's zip held it.
+    FILES = {
+        "media/0001_CAF.pdf": b"%PDF-1.4 client form",
+        "media/client/0001_1.jpg": b"client photo",
+        "media/SLS_1.pdf": b"%PDF-1.4 sale form",
+        "media/installation/1_1.jpg": b"stove photo one",
+        "media/installation/1_2.jpg": b"stove photo two",
+        "media/001-Form.pdf": b"%PDF-1.4 survey form",
+        # survey_image/0001-1pic.jpg is missing, as some were on the old server.
+        "media/product_images/single.jpg": b"product photo",
+    }
+
+    def setUp(self):
+        folder = Path(tempfile.mkdtemp(prefix="gssl-old-files-"))
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        self.path = build_old_database(folder)
+        self.media = folder / "4-backend-media-files"
+        self.media.mkdir()
+        with zipfile.ZipFile(self.media / "media-1.zip", "w") as archive:
+            for name, data in self.FILES.items():
+                archive.writestr(name, data)
+        storage = folder / "storage"
+        self.settings = override_settings(
+            PRIVATE_ROOT=str(storage / "private"), MEDIA_ROOT=str(storage / "public"),
+        )
+        self.settings.enable()
+        self.addCleanup(self.settings.disable)
+
+    def run_import(self, *args) -> str:
+        out = StringIO()
+        call_command(
+            "import_old_database", str(self.path), "--media", str(self.media), *args, stdout=out,
+        )
+        return out.getvalue()
+
+    def test_forms_and_photographs_go_on_their_records(self):
+        out = self.run_import()
+        client = Client.objects.get(legacy_id=93)
+        with client.pdf_file.open("rb") as handle:
+            self.assertEqual(handle.read(), b"%PDF-1.4 client form")
+        self.assertEqual(ClientImage.objects.get(client=client).sort_order, 1)
+
+        sale = Sale.objects.get(legacy_id=34)
+        self.assertTrue(sale.pdf_file.name.endswith("SLS_1.pdf"))
+        with SaleImage.objects.get(sale=sale, sort_order=2).image.open("rb") as handle:
+            self.assertEqual(handle.read(), b"stove photo two")
+
+        survey = Survey.objects.get(legacy_id=1394)
+        self.assertTrue(survey.pdf_file)
+        self.assertFalse(SurveyImage.objects.exists())
+        self.assertEqual(ProductImage.objects.get().product.legacy_id, 10)
+
+        self.assertIn("3 signed forms, 3 photographs, 1 product photographs", out)
+        self.assertIn("survey_image/0001-1pic.jpg", out)
+
+    def test_a_second_run_copies_nothing_twice(self):
+        self.run_import()
+        out = self.run_import()
+        self.assertIn("nothing new", out)
+        self.assertEqual(ClientImage.objects.count(), 1)
+        self.assertEqual(SaleImage.objects.count(), 2)
+        self.assertEqual(ProductImage.objects.count(), 1)
+
+    def test_a_dry_run_counts_and_copies_nothing(self):
+        out = self.run_import("--dry-run")
+        self.assertIn("Would copy", out)
+        self.assertIn("3 signed forms, 3 photographs", out)
+        self.assertFalse(Client.objects.exists())
+        self.assertFalse(ProductImage.objects.exists())
+
+    def test_a_media_folder_with_nothing_in_it_is_refused(self):
+        empty = self.media.with_name("empty")
+        empty.mkdir()
+        with self.assertRaises(CommandError):
+            call_command(
+                "import_old_database", str(self.path), "--media", str(empty), stdout=StringIO(),
+            )

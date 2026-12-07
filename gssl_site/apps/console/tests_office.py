@@ -7,18 +7,21 @@ officer and Validator to start with.
 
 from __future__ import annotations
 
+import io
 import shutil
 import tempfile
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.operations.models import Client as Household
 from apps.operations.models import (
-    District, Division, Product, Region, Sale, Survey, SurveyImage, Union, Upazila,
+    ClientImage, District, Division, Product, Region, Sale, SaleImage, Survey, SurveyImage,
+    Union, Upazila,
 )
 
 from . import roles
@@ -28,6 +31,36 @@ from .registry import registry
 from .tests import make_user
 
 User = get_user_model()
+
+
+def jpeg(width=1200, height=800) -> bytes:
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", (width, height), (21, 122, 63)).save(out, "JPEG")
+    return out.getvalue()
+
+
+def photo_rows(prefix: str, *files) -> dict:
+    """The rows a page sends with one upload in each."""
+    data = {
+        f"{prefix}-TOTAL_FORMS": str(len(files)), f"{prefix}-INITIAL_FORMS": "0",
+        f"{prefix}-MIN_NUM_FORMS": "0", f"{prefix}-MAX_NUM_FORMS": "3",
+    }
+    for number, upload in enumerate(files):
+        data.update({
+            f"{prefix}-{number}-image": upload, f"{prefix}-{number}-caption": "",
+            f"{prefix}-{number}-sort_order": str(number + 1),
+        })
+    return data
+
+
+def no_rows(prefix: str) -> dict:
+    """The management form a page sends for a list of rows left empty."""
+    return {
+        f"{prefix}-TOTAL_FORMS": "0", f"{prefix}-INITIAL_FORMS": "0",
+        f"{prefix}-MIN_NUM_FORMS": "0", f"{prefix}-MAX_NUM_FORMS": "3",
+    }
 
 
 def holder_of(role_name: str, username: str):
@@ -177,7 +210,7 @@ class SteppedFormTests(TestCase):
     def test_the_client_form_is_in_steps(self):
         body = self.client.get(registry.get("clients").create_url()).content.decode()
         self.assertIn("data-cns-steps", body)
-        self.assertIn("Step 1 of 7", body)
+        self.assertIn("Step 1 of 8", body)
         self.assertIn('data-cns-step="Where they live"', body)
         self.assertIn("data-cns-next", body)
 
@@ -209,7 +242,9 @@ class RoleTests(TestCase):
         self.client.force_login(officer)
         clients = registry.get("clients")
 
-        response = self.client.post(clients.create_url(), {"name": "New household", "status": "created"})
+        response = self.client.post(
+            clients.create_url(), {"name": "New household", "status": "created", **no_rows("clientimage")},
+        )
         self.assertEqual(response.status_code, 302)
         household = Household.objects.get(name="New household")
 
@@ -345,6 +380,124 @@ class RecordFilesTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 404)
 
 
+class UploadTests(TestCase):
+    """
+    A client's and a sale's signed form and up to three photographs, sent
+    with the form, as the old panel's upload buttons took them.
+    """
+
+    def setUp(self):
+        self.private = tempfile.mkdtemp(prefix="gssl-private-")
+        self.addCleanup(shutil.rmtree, self.private, True)
+        self.settings = override_settings(PRIVATE_ROOT=self.private)
+        self.settings.enable()
+        self.addCleanup(self.settings.disable)
+        self.client.force_login(make_user("upload-admin", rank=roles.ADMINISTRATOR))
+
+    def photo(self, name="kitchen.jpg"):
+        return SimpleUploadedFile(name, jpeg(), content_type="image/jpeg")
+
+    def add_client(self, *photos, **extra):
+        return self.client.post(registry.get("clients").create_url(), {
+            "name": "Uploaded household", "status": "created",
+            **photo_rows("clientimage", *photos), **extra,
+        })
+
+    def test_a_client_comes_with_a_signed_form_and_photographs(self):
+        form = SimpleUploadedFile("form.pdf", b"%PDF-1.4 signed", content_type="application/pdf")
+        response = self.add_client(self.photo("one.jpg"), self.photo("two.jpg"), pdf_file=form)
+        self.assertEqual(response.status_code, 302)
+        household = Household.objects.get(name="Uploaded household")
+        self.assertTrue(household.pdf_file.name.endswith(".pdf"))
+        self.assertEqual(ClientImage.objects.filter(client=household).count(), 2)
+
+    def test_a_fourth_photograph_is_refused_and_nothing_is_saved(self):
+        response = self.add_client(*(self.photo(f"{n}.jpg") for n in range(4)))
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Household.objects.filter(name="Uploaded household").exists())
+        self.assertFalse(ClientImage.objects.exists())
+
+    def test_a_photograph_that_is_not_one_is_refused_and_nothing_is_saved(self):
+        notes = SimpleUploadedFile("notes.txt", b"not a picture", content_type="text/plain")
+        response = self.add_client(notes)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("A photograph has to be one of", response.content.decode())
+        self.assertFalse(Household.objects.filter(name="Uploaded household").exists())
+
+    def test_a_signed_form_must_be_a_pdf_or_a_picture(self):
+        script = SimpleUploadedFile("form.exe", b"MZ", content_type="application/octet-stream")
+        response = self.add_client(pdf_file=script)
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Household.objects.filter(name="Uploaded household").exists())
+
+    def test_a_sale_refused_for_its_photograph_takes_no_stock(self):
+        stove = Product.objects.create(title="Green ICS double", quantity=10)
+        notes = SimpleUploadedFile("notes.txt", b"not a picture", content_type="text/plain")
+        response = self.client.post(registry.get("sales").create_url(), {
+            "client": "", "product": stove.pk, "region": "", "quantity": 2, "price": "",
+            "sold_on": "", "status": "created", "notes": "", **photo_rows("saleimage", notes),
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Sale.objects.exists())
+        self.assertEqual(Product.objects.get(pk=stove.pk).quantity, 10)
+
+    def test_the_form_offers_three_photographs_and_upload_boxes(self):
+        body = self.client.get(registry.get("sales").create_url()).content.decode()
+        self.assertIn('name="saleimage-MAX_NUM_FORMS" value="3"', body)
+        self.assertIn("data-cns-drop", body)
+        self.assertIn("Click to upload", body)
+
+
+class PhotoTests(TestCase):
+    """The small copy of a photograph a record's page, form and map pins show."""
+
+    def setUp(self):
+        self.private = tempfile.mkdtemp(prefix="gssl-private-")
+        self.addCleanup(shutil.rmtree, self.private, True)
+        self.settings = override_settings(PRIVATE_ROOT=self.private)
+        self.settings.enable()
+        self.addCleanup(self.settings.disable)
+        self.client.force_login(make_user("photo-admin", rank=roles.ADMINISTRATOR))
+        self.survey = Survey.objects.create(name="Photo survey")
+        self.survey.pdf_file.save("form.pdf", ContentFile(b"%PDF-1.4 signed"))
+        self.picture = SurveyImage(survey=self.survey)
+        self.picture.image.save("kitchen.jpg", ContentFile(jpeg(3000, 2000)))
+
+    def test_a_photograph_comes_back_small_and_is_not_logged(self):
+        from PIL import Image
+
+        from .models import AuditEntry
+
+        url = reverse("console:row_photo", args=["surveys", self.survey.pk, self.picture.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/jpeg")
+        self.assertEqual(Image.open(io.BytesIO(response.content)).size, (640, 427))
+        self.assertFalse(AuditEntry.objects.filter(action="download").exists())
+
+    def test_the_record_shows_it_beside_its_download(self):
+        body = self.client.get(registry.get("surveys").view_url(self.survey.pk)).content.decode()
+        self.assertIn(
+            reverse("console:row_photo", args=["surveys", self.survey.pk, self.picture.pk]), body,
+        )
+
+    def test_a_pdf_has_no_photograph(self):
+        url = reverse("console:photo", args=["surveys", self.survey.pk, "pdf_file"])
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_only_a_file_field_is_offered(self):
+        url = reverse("console:photo", args=["surveys", self.survey.pk, "name"])
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_someone_who_may_not_read_sales_sees_none_of_their_photographs(self):
+        sale = Sale.objects.create()
+        picture = SaleImage(sale=sale)
+        picture.image.save("stove.jpg", ContentFile(jpeg()))
+        self.client.force_login(holder_of("Field officer", "photo-officer"))
+        url = reverse("console:row_photo", args=["sales", sale.pk, picture.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+
 class RelatedRecordsTests(TestCase):
     """A client's record lists the surveys and sales that point at it."""
 
@@ -428,6 +581,7 @@ class StockTests(TestCase):
         return self.client.post(url, {
             "client": "", "product": (product or self.stove).pk, "region": "",
             "quantity": quantity, "price": "", "sold_on": "", "status": status, "notes": "",
+            **no_rows("saleimage"),
         })
 
     def test_a_sale_takes_its_quantity_off_the_stock(self):

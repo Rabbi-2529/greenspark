@@ -143,12 +143,21 @@ class ConsoleAccessMixin:
         A plain ``View`` has no ``get_context_data``, so the views that render
         by hand call this instead of reaching for super().
         """
+        nav = registry.nav(
+            self.request.user,
+            getattr(self, "module", None),
+            creating=bool(getattr(self, "is_create", False)),
+            path=self.request.path,
+        )
         context = {
-            "console_nav": registry.nav(
-                self.request.user,
-                getattr(self, "module", None),
-                creating=bool(getattr(self, "is_create", False)),
-                path=self.request.path,
+            "console_nav": nav,
+            # Whether the sidebar marks anything as not on the website, and
+            # so needs the line saying what the mark means.
+            "console_offsite": any(item.get("offsite") for group in nav for item in group["items"]),
+            # And whether the screen being looked at is one of them.
+            "module_offsite": any(
+                item.get("offsite") and item.get("slug") == getattr(getattr(self, "module", None), "slug", "")
+                for group in nav for item in group["items"]
             ),
             "console_pages": site_pages(),
             "current_page": self.current_page(),

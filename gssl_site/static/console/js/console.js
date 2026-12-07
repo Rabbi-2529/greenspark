@@ -225,7 +225,18 @@
         return;
       }
 
+      /* A photo album of three stops at three: the add button goes once
+         the rows reach the formset's MAX_NUM_FORMS. */
+      var max = document.querySelector('input[name="' + prefix + '-MAX_NUM_FORMS"]');
+      var limit = max ? parseInt(max.value, 10) || 0 : 0;
+      var holderP = button.closest(".cns-inlines__add") || button;
+      function atLimit() {
+        return limit > 0 && (parseInt(total.value, 10) || 0) >= limit;
+      }
+      holderP.hidden = atLimit();
+
       button.addEventListener("click", function () {
+        if (atLimit()) return;
         var index = parseInt(total.value, 10) || 0;
         var markup = template.innerHTML.split("__prefix__").join(String(index));
         var holder = document.createElement("div");
@@ -236,6 +247,7 @@
         group.appendChild(row);
         total.value = String(index + 1);
         renumber(group);
+        holderP.hidden = atLimit();
 
         /* Select2 and the rich-text editor attach on load; tell them. */
         document.dispatchEvent(
@@ -243,6 +255,47 @@
         );
         var first = row.querySelector("input, select, textarea");
         if (first) first.focus();
+      });
+    });
+  }
+
+  /* ---- Upload boxes -------------------------------------------------------
+     The file input already covers the box, so clicking and dropping work
+     without this. It names the file picked and shows a photograph before it
+     is sent -- the browser's own copy (a blob: address), nothing uploaded
+     yet -- and lights the box while a file is dragged over it. */
+
+  function wireDrop(root) {
+    (root || document).querySelectorAll("[data-cns-drop]").forEach(function (box) {
+      if (box.getAttribute("data-cns-drop-ready")) return;
+      box.setAttribute("data-cns-drop-ready", "1");
+      var zone = box.querySelector(".cns-drop__zone");
+      var input = box.querySelector('input[type="file"]');
+      var name = box.querySelector("[data-cns-drop-name]");
+      var preview = box.querySelector("[data-cns-drop-preview]");
+      if (!zone || !input) return;
+      ["dragenter", "dragover"].forEach(function (type) {
+        input.addEventListener(type, function () { zone.classList.add("is-over"); });
+      });
+      ["dragleave", "drop"].forEach(function (type) {
+        input.addEventListener(type, function () { zone.classList.remove("is-over"); });
+      });
+      input.addEventListener("change", function () {
+        var file = input.files && input.files[0];
+        if (name) {
+          name.textContent = file ? file.name : "";
+          name.hidden = !file;
+        }
+        if (preview) {
+          if (preview.src) URL.revokeObjectURL(preview.src);
+          if (file && /^image\//.test(file.type)) {
+            preview.src = URL.createObjectURL(file);
+            preview.hidden = false;
+          } else {
+            preview.removeAttribute("src");
+            preview.hidden = true;
+          }
+        }
       });
     });
   }
@@ -463,6 +516,10 @@
     wireUnsavedGuard();
     wireReorder();
     wireInlineAdd();
+    wireDrop();
+    document.addEventListener("cns:rowadded", function (event) {
+      wireDrop(event.detail && event.detail.row);
+    });
     wireNarrowing();
     wireSteps();
     wireThemeSwitch();

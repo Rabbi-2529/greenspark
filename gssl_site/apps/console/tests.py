@@ -10,6 +10,7 @@ added in a later phase is covered the day it is registered.
 
 from __future__ import annotations
 
+import datetime
 import io
 import json
 import re
@@ -1780,3 +1781,74 @@ class TrashTests(TestCase):
         self.assertTrue(
             AuditEntry.objects.filter(module="trash", note__contains="emptied").exists()
         )
+
+
+class WebsiteMarksTests(TestCase):
+    """
+    Website control marks every screen whose work is not on the website now,
+    so nobody edits a page nobody can see thinking it is live.
+    """
+
+    def setUp(self):
+        from apps.content.models import Event, Post, Section
+
+        self.Event, self.Post, self.Section = Event, Post, Section
+        self.client.force_login(make_user("marks-admin", rank=roles.ADMINISTRATOR))
+
+    def marked(self) -> set[str]:
+        from .onsite import not_on_site
+
+        return not_on_site(registry.all())
+
+    def test_what_is_offline_is_marked_and_what_is_live_is_not(self):
+        marked = self.marked()
+        # Why Green Spark and the FAQ are offline; News is, and its band on
+        # the home page is switched off.
+        for slug in ("why-page", "why-points", "faq-page", "posts"):
+            self.assertIn(slug, marked)
+        for slug in ("team-page", "privacy-page", "questions"):
+            self.assertNotIn(slug, marked)
+
+    def test_a_page_put_live_loses_its_mark(self):
+        Page.objects.filter(name="why_gssl").update(status="live")
+        self.assertNotIn("why-page", self.marked())
+
+    def test_a_band_switched_on_counts_once_something_in_it_is_published(self):
+        self.Section.objects.filter(page__name="home", key="news").update(visible=True)
+        self.Post.objects.update(published=False)
+        self.assertIn("posts", self.marked())
+        self.Post.objects.create(
+            title="On the home page", slug="on-the-home-page", published=True,
+            published_on=datetime.date(2026, 1, 5),
+        )
+        self.assertNotIn("posts", self.marked())
+
+    def test_nothing_published_is_nothing_on_the_site(self):
+        self.Event.objects.update(published=False)
+        self.assertIn("events", self.marked())
+
+    def test_the_menu_shows_the_mark_and_says_what_it_means(self):
+        body = self.client.get(reverse("console:dashboard")).content.decode()
+        self.assertIn("cns-nav__off", body)
+        self.assertIn("Not on the website now", body)
+        body = self.client.get(registry.get("posts").url()).content.decode()
+        self.assertIn("cns-offsite", body)
+
+
+class ShellNamesTests(TestCase):
+    """The names and the theme Green Spark asked for."""
+
+    def test_the_menu_says_dashboard_and_the_team(self):
+        self.client.force_login(make_user("names-admin", rank=roles.ADMINISTRATOR))
+        body = self.client.get(reverse("console:dashboard")).content.decode()
+        self.assertIn("Dashboard", body)
+        self.assertIn("The Team", body)
+        self.assertNotIn(">Overview<", body)
+        self.assertIn("cns-nav__eyebrow--office", body)
+        self.assertIn("cns-nav__eyebrow--web", body)
+
+    def test_the_panel_is_light_unless_dark_is_chosen(self):
+        css = (Path(settings.BASE_DIR) / "static/console/css/console.css").read_text()
+        self.assertNotIn("prefers-color-scheme", css)
+        js = (Path(settings.BASE_DIR) / "static/console/js/console.js").read_text()
+        self.assertIn('chosen === "dark" ? "dark" : "light"', js)

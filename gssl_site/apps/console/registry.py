@@ -142,6 +142,7 @@ class Inline:
     extra: int = 1
     order_field: str = ""    # when set, rows can be dragged
     can_delete: bool = True
+    max_num: int | None = None   # at most this many rows, when set
 
     @property
     def heading(self) -> str:
@@ -217,6 +218,10 @@ class Module:
     # Spark think about the site, rather than knowing that the hero is a
     # HomePage row and the counters are something else.
     pages: tuple[str, ...] = ()
+    # Where on those pages, when that is a band that can be switched off:
+    # "page.band key", as Section rows name them. Left empty, the module is
+    # on the site whenever one of its pages is. See onsite.py.
+    bands: tuple[str, ...] = ()
     delete_rank: int = roles.PUBLISHER
 
     # A list that lives on another module's page instead of in the menu.
@@ -571,7 +576,49 @@ class Registry:
             for name in ordered
         ]
         self.add_trash(built, user, path)
+        self.add_maps(built, path)
+        self.mark_offsite(built)
         return built
+
+    @classmethod
+    def mark_offsite(cls, groups: list[dict]) -> None:
+        """
+        Flag the website-control entries whose content is not on the website
+        now, for the sidebar's "not on the website" mark.
+        """
+        from .onsite import not_on_site
+
+        modules = [
+            module for group in groups if group["category"] == cls.WEBSITE_CONTROL
+            for module in group["modules"]
+        ]
+        offsite = not_on_site(modules)
+        for group in groups:
+            for item in group["items"]:
+                item["offsite"] = item.get("slug") in offsite and item.get("icon") != "plus"
+
+    @staticmethod
+    def add_maps(groups: list[dict], path: str) -> None:
+        """
+        "Client map view" and the others, under their lists, as the old panel
+        had them. Not modules of their own: a map is another way of looking
+        at the same records, so it goes wherever its list goes.
+        """
+        for group in groups:
+            for module in group["modules"]:
+                config = module.extra.get("map")
+                if not config:
+                    continue
+                url = reverse("console:map", args=[module.slug])
+                here = path == url
+                if here:
+                    for item in group["items"]:
+                        item["is_current"] = False
+                    group["has_current"] = True
+                group["items"].append({
+                    "label": config["label"], "url": url, "icon": "map",
+                    "slug": module.slug, "is_current": here,
+                })
 
     @staticmethod
     def add_trash(groups: list[dict], user, path: str) -> None:

@@ -55,6 +55,41 @@ class LegacyModel(models.Model):
         abstract = True
 
 
+def validate_signed_form(uploaded) -> None:
+    """
+    A signed form: a PDF, or a photograph of the paper, as the old panel took
+    both. Checked when it arrives, not again on every later save: a file
+    already on the server has passed once, or came across from the old one.
+    """
+    if getattr(uploaded, "_committed", False):
+        return
+    from apps.website.models import validate_attachment
+
+    validate_attachment(uploaded)
+
+
+def validate_photo(uploaded) -> None:
+    """A photograph from the field, checked the way the gallery's are."""
+    if getattr(uploaded, "_committed", False):
+        return
+    from apps.content.photos import validate_upload
+
+    validate_upload(uploaded)
+
+
+# What the upload boxes say they take, and offer the phone's camera or files
+# for. The checks above are what is enforced; these only describe them.
+validate_signed_form.accept = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+validate_signed_form.kinds = "PDF, JPG or PNG"
+validate_signed_form.max_bytes_setting = "ATTACHMENT_MAX_BYTES"
+validate_photo.accept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+validate_photo.kinds = "JPG, PNG or WebP"
+validate_photo.max_bytes_setting = "UPLOAD_IMAGE_MAX_BYTES"
+
+# Three photographs to a record, as the old panel had: image 1, 2 and 3.
+PHOTOS_PER_RECORD = 3
+
+
 # --- Where the programme works ----------------------------------------------
 
 class Division(LegacyModel):
@@ -259,6 +294,13 @@ class Client(LegacyModel):
     form_no = models.CharField("form number", max_length=20, blank=True)
     notes = models.TextField("internal notes", blank=True)
 
+    # The paper form the household signed, and their photographs (ClientImage,
+    # below). Private, like a survey's: see apps/website/storage.py.
+    pdf_file = models.FileField(
+        "signed form", upload_to="clients/%Y/%m", blank=True, storage=private_storage,
+        validators=[validate_signed_form],
+    )
+
     # What the old system holds that this one has no column for. Nothing is
     # dropped on the way in; see the importer.
     legacy_pdf = models.CharField(
@@ -290,6 +332,26 @@ class Client(LegacyModel):
     def where(self) -> str:
         parts = [self.village, self.union, self.upazila]
         return ", ".join(part for part in parts if part)
+
+
+class ClientImage(models.Model):
+    """A photograph taken when the household was registered. Private."""
+
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="images")
+    image = models.FileField(
+        "photo", upload_to="clients/%Y/%m", storage=private_storage,
+        validators=[validate_photo],
+    )
+    caption = models.CharField(max_length=200, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "pk"]
+        verbose_name = "client photo"
+        verbose_name_plural = "client photos"
+
+    def __str__(self) -> str:
+        return self.caption or self.image.name.rsplit("/", 1)[-1]
 
 
 # --- What the programme installs --------------------------------------------
@@ -374,6 +436,10 @@ class Sale(LegacyModel):
     location_longitude = models.DecimalField(
         "longitude", max_digits=14, decimal_places=6, null=True, blank=True,
     )
+    pdf_file = models.FileField(
+        "signed form", upload_to="sales/%Y/%m", blank=True, storage=private_storage,
+        validators=[validate_signed_form],
+    )
     legacy_pdf = models.CharField(
         "signed form, on the old server", max_length=300, blank=True,
         help_text="The address the file had there. The file itself is still on "
@@ -403,6 +469,26 @@ class Sale(LegacyModel):
         product = self.product.title if self.product else "A product"
         client = self.client.name if self.client else "a household"
         return f"{product} — {client}"
+
+
+class SaleImage(models.Model):
+    """A photograph of the stove once installed. Private."""
+
+    sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name="images")
+    image = models.FileField(
+        "photo", upload_to="sales/%Y/%m", storage=private_storage,
+        validators=[validate_photo],
+    )
+    caption = models.CharField(max_length=200, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "pk"]
+        verbose_name = "installation photo"
+        verbose_name_plural = "installation photos"
+
+    def __str__(self) -> str:
+        return self.caption or self.image.name.rsplit("/", 1)[-1]
 
 
 # --- What the field teams find ----------------------------------------------
@@ -479,6 +565,7 @@ class Survey(LegacyModel):
     # over by the console. See apps/website/storage.py.
     pdf_file = models.FileField(
         "signed form", upload_to="surveys/%Y/%m", blank=True, storage=private_storage,
+        validators=[validate_signed_form],
     )
     legacy_pdf = models.CharField(
         "signed form, on the old server", max_length=300, blank=True,
@@ -512,7 +599,10 @@ class SurveyImage(models.Model):
     """A photograph taken during a survey. Private, like the form itself."""
 
     survey = models.ForeignKey(Survey, on_delete=models.CASCADE, related_name="images")
-    image = models.FileField(upload_to="surveys/%Y/%m", storage=private_storage)
+    image = models.FileField(
+        "photo", upload_to="surveys/%Y/%m", storage=private_storage,
+        validators=[validate_photo],
+    )
     caption = models.CharField(max_length=200, blank=True)
     sort_order = models.PositiveIntegerField(default=0)
 

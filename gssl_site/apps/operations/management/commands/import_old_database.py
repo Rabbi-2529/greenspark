@@ -29,18 +29,31 @@ What changes shape on the way:
   and switched off. An administrator sets a password and switches on the
   ones still in use.
 * **Photographs and signed forms** keep their addresses on the old server.
-  The files themselves are in the backup's media zips.
+  With ``--media``, the files themselves are copied in as well, from the
+  backup's media zips (``4-backend-media-files``) or a folder they were
+  unpacked into:
+
+      python manage.py import_old_database "…/db.sqlite3" --media "…/4-backend-media-files"
+
+  Each signed form becomes the record's "signed form" and image 1, 2 and 3
+  its photographs, in the console's private storage; a stove's photographs
+  go on the product. The website's own pictures in the zips are not
+  touched. This part runs after the records are saved, one record at a
+  time, so it can be stopped and run again: a record that already has its
+  form or photographs keeps them.
 """
 
 from __future__ import annotations
 
 import sqlite3
+import zipfile
 from collections import Counter
 from datetime import timezone as dt_timezone
 from decimal import Decimal
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -48,7 +61,8 @@ from django.utils.dateparse import parse_date, parse_datetime
 
 from apps.console.models import Role
 from apps.operations.models import (
-    Client, District, Division, Product, Region, Sale, Survey, Union, Upazila,
+    Client, ClientImage, District, Division, Product, ProductImage, Region, Sale,
+    SaleImage, Survey, SurveyImage, Union, Upazila,
 )
 
 from .import_operations import Command as FromTheApi
@@ -100,6 +114,52 @@ SURVEY_NUMBERS = (
 )
 
 
+class OldFiles:
+    """
+    The old server's media folder: the backup's media-*.zip files, read in
+    place, or a folder they were unpacked into. Files are found by the path
+    the old database gives them ("client/0001_1.jpg").
+    """
+
+    def __init__(self, root: Path):
+        self.where: dict[str, tuple] = {}
+        self.archives: list[zipfile.ZipFile] = []
+        archives = sorted(root.glob("media-*.zip"))
+        if archives:
+            for path in archives:
+                archive = zipfile.ZipFile(path)
+                self.archives.append(archive)
+                for info in archive.infolist():
+                    if not info.is_dir():
+                        self.where[self.key(info.filename)] = (archive, info.filename)
+        else:
+            for path in root.rglob("*"):
+                if path.is_file():
+                    self.where[self.key(path.relative_to(root).as_posix())] = (None, path)
+
+    @staticmethod
+    def key(name: str) -> str:
+        name = (name or "").lstrip("/")
+        return name[len("media/"):] if name.startswith("media/") else name
+
+    def __len__(self) -> int:
+        return len(self.where)
+
+    def __contains__(self, name) -> bool:
+        return self.key(name) in self.where
+
+    def read(self, name: str) -> bytes | None:
+        found = self.where.get(self.key(name))
+        if found is None:
+            return None
+        archive, member = found
+        return archive.read(member) if archive else Path(member).read_bytes()
+
+    def close(self) -> None:
+        for archive in self.archives:
+            archive.close()
+
+
 class Command(BaseCommand):
     help = "Load the old system's database from the backup (5-django-backend/db.sqlite3)."
 
@@ -110,6 +170,11 @@ class Command(BaseCommand):
         parser.add_argument(
             "--dry-run", action="store_true",
             help="Read everything and report, without writing a row.",
+        )
+        parser.add_argument(
+            "--media", metavar="FOLDER",
+            help="Also copy in the signed forms and photographs: the backup's "
+                 "4-backend-media-files folder, or a folder its zips were unpacked into.",
         )
 
     def handle(self, *args, **options):
@@ -124,9 +189,19 @@ class Command(BaseCommand):
         except sqlite3.Error as exc:
             raise CommandError(f"{path} is not the old system's database ({exc}).") from exc
 
+        media = None
+        if options["media"]:
+            folder = Path(options["media"])
+            if not folder.is_dir():
+                raise CommandError(f"{folder} is not a folder.")
+            media = OldFiles(folder)
+            if not len(media):
+                raise CommandError(f"There are no files in {folder}.")
+
         self.tally: dict[str, Counter] = {}
         self.left_out: list[str] = []
         self.with_files = 0
+        self.copying = media is not None
         with transaction.atomic():
             self.places()
             self.products()
@@ -138,6 +213,12 @@ class Command(BaseCommand):
             self.report(options["dry_run"])
             if options["dry_run"]:
                 transaction.set_rollback(True)
+        if media is not None:
+            # Outside the transaction above, on purpose: fifteen gigabytes is
+            # a long copy, and the records should not wait on it. Each record
+            # is finished on its own, so a stopped run picks up where it was.
+            self.copy_files(media, options["dry_run"])
+            media.close()
         self.old.close()
 
     # --- reading ---
@@ -279,7 +360,7 @@ class Command(BaseCommand):
                 "What they add up to, less the stoves sold, is each stove's “in stock”."
             )
         photos = len(self.rows("api_productimage"))
-        if photos:
+        if photos and not self.copying:
             self.left_out.append(
                 f"Product photographs ({photos}): the files are in the backup's media zips."
             )
@@ -407,6 +488,118 @@ class Command(BaseCommand):
                 "here have no column for them."
             )
 
+    # --- the files ---
+
+    # Each old table, the records it became, and where its photographs go.
+    WITH_FILES = (
+        ("api_client", Client, ClientImage, "client"),
+        ("api_saleinstallation", Sale, SaleImage, "sale"),
+        ("survey_surveydata", Survey, SurveyImage, "survey"),
+    )
+
+    def copy_files(self, media: OldFiles, dry_run: bool) -> None:
+        """
+        Copy each record's signed form and photographs from the old server's
+        media into this one's private storage.
+        """
+        counts = Counter()
+        missing: list[str] = []
+
+        if dry_run:
+            # The records were not kept, so there is nothing to copy onto:
+            # say what the media holds of what the old database names.
+            for table, *_rest in self.WITH_FILES:
+                for row in self.rows(table):
+                    for column in ("pdf_file", "image1", "image2", "image3"):
+                        name = self.text(row.get(column))
+                        if not name:
+                            continue
+                        if name in media:
+                            counts["signed forms" if column == "pdf_file" else "photographs"] += 1
+                        else:
+                            missing.append(name)
+            for row in self.rows("api_productimage"):
+                name = self.text(row.get("image"))
+                if name in media:
+                    counts["product photographs"] += 1
+                elif name:
+                    missing.append(name)
+            self.files_report(counts, missing, dry_run)
+            return
+
+        def take(name: str):
+            if name not in media:
+                missing.append(name)
+                return None
+            return media.read(name)
+
+        next_report = 500
+        for table, model, photo_model, link in self.WITH_FILES:
+            here = dict(model.objects.filter(legacy_id__isnull=False).values_list("legacy_id", "pk"))
+            has_photos = set(photo_model.objects.values_list(f"{link}_id", flat=True))
+            for row in self.rows(table):
+                pk = here.get(row["id"])
+                if pk is None:
+                    continue
+                obj = model.objects.get(pk=pk)
+                form = self.text(row.get("pdf_file"))
+                if form and not obj.pdf_file:
+                    data = take(form)
+                    if data is not None:
+                        counts["signed forms"] += 1
+                        field = model._meta.get_field("pdf_file")
+                        stored = field.storage.save(
+                            field.generate_filename(obj, Path(form).name), ContentFile(data),
+                        )
+                        # Not obj.save(): that would stamp it changed today
+                        # and, for a sale, wake the stock signals.
+                        model.objects.filter(pk=pk).update(pdf_file=stored)
+                if pk in has_photos:
+                    continue
+                for number, column in enumerate(("image1", "image2", "image3"), start=1):
+                    picture = self.text(row.get(column))
+                    if not picture:
+                        continue
+                    data = take(picture)
+                    if data is None:
+                        continue
+                    counts["photographs"] += 1
+                    photo = photo_model(**{link: obj}, sort_order=number)
+                    photo.image.save(Path(picture).name, ContentFile(data), save=False)
+                    photo.save()
+                copied = counts["signed forms"] + counts["photographs"]
+                if copied >= next_report:
+                    self.stdout.write(f"  … {copied} files so far")
+                    next_report += 500
+
+        products = dict(Product.objects.filter(legacy_id__isnull=False).values_list("legacy_id", "pk"))
+        pictured = set(ProductImage.objects.values_list("product_id", flat=True))
+        for row in self.rows("api_productimage"):
+            pk = products.get(row["product_id"])
+            picture = self.text(row.get("image"))
+            if pk is None or pk in pictured or not picture:
+                continue
+            data = take(picture)
+            if data is None:
+                continue
+            counts["product photographs"] += 1
+            product = Product.objects.get(pk=pk)
+            photo = ProductImage(product=product, alt=product.title, sort_order=row["id"])
+            photo.image.save(Path(picture).name, ContentFile(data), save=False)
+            photo.save()
+        self.files_report(counts, missing, dry_run)
+
+    def files_report(self, counts: Counter, missing: list[str], dry_run: bool) -> None:
+        self.stdout.write("")
+        verb = "Would copy" if dry_run else "Copied"
+        parts = ", ".join(f"{count} {what}" for what, count in counts.items()) or "nothing new"
+        self.stdout.write(self.style.SUCCESS(f"{verb} from the old server's media: {parts}."))
+        if missing:
+            self.stdout.write(self.style.WARNING(
+                f"{len(missing)} file(s) the old database names are not in the media given, "
+                f"for example: {', '.join(missing[:5])}."
+            ))
+
     # --- saying what happened ---
 
     def report(self, dry_run: bool) -> None:
@@ -420,10 +613,11 @@ class Command(BaseCommand):
         self.stdout.write(self.style.WARNING("Not brought across as rows of their own:"))
         for line in self.left_out:
             self.stdout.write(f"  {line}")
-        if self.with_files:
+        if self.with_files and not self.copying:
             self.stdout.write(
                 f"  Signed forms and photographs: {self.with_files} records keep their addresses on "
-                "the old server. The files are in the backup's media zips."
+                "the old server. The files are in the backup's media zips: run again with "
+                "--media to copy them in."
             )
         if unsold:
             self.stdout.write("")

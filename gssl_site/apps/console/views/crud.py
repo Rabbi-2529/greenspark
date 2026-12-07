@@ -17,7 +17,7 @@ import json
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ImproperlyConfigured
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.forms import inlineformset_factory, modelform_factory
 from django.http import Http404, HttpResponseBadRequest, JsonResponse
@@ -359,6 +359,8 @@ class ModuleEditView(ModuleMixin, View):
                 extra=inline.extra,
                 can_delete=inline.can_delete,
                 fk_name=inline.fk_name or None,
+                **({"max_num": inline.max_num, "validate_max": True}
+                   if inline.max_num else {}),
             )
             out.append({
                 "inline": inline,
@@ -375,17 +377,18 @@ class ModuleEditView(ModuleMixin, View):
         instance = None if self.is_create else self.get_object_or_404()
         form = self.form_class()(request.POST, request.FILES, instance=instance)
 
-        if not form.is_valid():
-            return self.render(form, self.formsets(instance, request.POST, request.FILES), instance, status=400)
-
-        obj = form.save()
-        blocks = self.formsets(obj, request.POST, request.FILES)
-        if any(not block["formset"].is_valid() for block in blocks):
-            # The parent is saved but a child is not: show the errors rather
-            # than silently dropping the child rows.
-            return self.render(form, blocks, obj, status=400)
-        for block in blocks:
-            block["formset"].save()
+        # The record and its rows (a client's photographs) are checked
+        # together and saved together, or not at all: saving the record
+        # before its rows are known to be good would leave it saved behind
+        # an error, and sending the form again would make a second one.
+        form_ok = form.is_valid()
+        blocks = self.formsets(form.instance, request.POST, request.FILES)
+        if not all([form_ok] + [block["formset"].is_valid() for block in blocks]):
+            return self.render(form, blocks, instance, status=400)
+        with transaction.atomic():
+            obj = form.save()
+            for block in blocks:
+                block["formset"].save()
 
         audit.record(
             request,
@@ -406,7 +409,60 @@ class ModuleEditView(ModuleMixin, View):
         )
         return redirect(self.module.home.url())
 
+    def link_files(self, form, blocks, instance):
+        """
+        Tell each upload box on the form where its saved file can be opened,
+        and where a small copy of it is if it is a photograph. Only a record
+        already saved has either.
+        """
+        from ..forms import PrivateFileInput
+
+        module = self.module
+        if instance is not None and instance.pk:
+            for name in module.extra.get("file_fields") or ():
+                field = form.fields.get(name)
+                handle = getattr(instance, name, None)
+                if field is None or not isinstance(field.widget, PrivateFileInput) or not handle:
+                    continue
+                field.widget.view_url = module.file_url(instance.pk, name)
+                if is_photo(handle.name):
+                    field.widget.preview_url = reverse(
+                        "console:photo", args=[module.slug, instance.pk, name])
+        for block in blocks:
+            name = file_field_of(block["inline"].model)
+            if not name:
+                continue
+            for subform in block["formset"]:
+                row = subform.instance
+                field = subform.fields.get(name)
+                handle = getattr(row, name, None)
+                if not row.pk or field is None or not handle or instance is None:
+                    continue
+                if not isinstance(field.widget, PrivateFileInput):
+                    continue
+                args = [module.slug, instance.pk, row.pk]
+                field.widget.view_url = reverse("console:row_file", args=args)
+                if is_photo(handle.name):
+                    field.widget.preview_url = reverse("console:row_photo", args=args)
+
+    def mark_map(self, form) -> bool:
+        """
+        Mark the latitude and longitude boxes, so maps.js can put a map
+        under them. Whether this form has them.
+        """
+        config = self.module.extra.get("map")
+        if not config:
+            return False
+        lat, lng = form.fields.get(config["lat"]), form.fields.get(config["lng"])
+        if lat is None or lng is None:
+            return False
+        lat.widget.attrs["data-cns-map"] = "lat"
+        lng.widget.attrs["data-cns-map"] = "lng"
+        return True
+
     def render(self, form, blocks, instance, status=200):
+        self.link_files(form, blocks, instance)
+        wants_map = self.mark_map(form)
         groups = form.grouped_fields() if hasattr(form, "grouped_fields") else [("", list(form))]
         steps = [heading or "Details" for heading, _fields in groups]
         steps += [block["inline"].heading for block in blocks]
@@ -424,6 +480,7 @@ class ModuleEditView(ModuleMixin, View):
             ),
             wants_calendar=wants("has_dates", form, blocks),
             wants_editor=wants("has_richtext", form, blocks),
+            wants_map=wants_map,
             public=public_link(instance, self.module),
         )
         return render(self.request, self.template_name, context, status=status)
@@ -504,6 +561,27 @@ def file_field_of(model) -> str:
     return ""
 
 
+# A file the console can show a small copy of. Anything else -- a PDF -- is
+# offered to open, not shown.
+PHOTO_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".gif")
+
+
+def is_photo(name: str) -> bool:
+    return (name or "").lower().endswith(PHOTO_SUFFIXES)
+
+
+def row_file(module, obj, row_pk):
+    """The file on one of a record's own rows (a photograph), or None."""
+    for inline in module.inlines:
+        name = file_field_of(inline.model)
+        if not name:
+            continue
+        row = inline_rows(module, inline, obj).filter(pk=row_pk).first()
+        if row is not None:
+            return getattr(row, name, None) or None
+    return None
+
+
 def inline_rows(module, inline, obj):
     """The rows of one inline that belong to this record."""
     fk = inline.fk_name or next(
@@ -569,6 +647,10 @@ class ModuleDetailView(ModuleMixin, View):
                 "label": str(field.verbose_name).capitalize(),
                 "name": handle.name.rsplit("/", 1)[-1],
                 "url": self.module.file_url(obj.pk, name),
+                "photo": (
+                    reverse("console:photo", args=[self.module.slug, obj.pk, name])
+                    if is_photo(handle.name) else ""
+                ),
             })
         return out
 
@@ -583,14 +665,20 @@ class ModuleDetailView(ModuleMixin, View):
             name = file_field_of(inline.model)
             if not name:
                 continue
+            number = 0
             for row in inline_rows(self.module, inline, obj):
                 handle = getattr(row, name, None)
                 if not handle:
                     continue
+                number += 1
                 out.append({
-                    "label": inline.item_label,
+                    "label": f"{inline.item_label} {number}",
                     "name": handle.name.rsplit("/", 1)[-1],
                     "url": reverse("console:row_file", args=[self.module.slug, obj.pk, row.pk]),
+                    "photo": (
+                        reverse("console:row_photo", args=[self.module.slug, obj.pk, row.pk])
+                        if is_photo(handle.name) else ""
+                    ),
                 })
         return out
 

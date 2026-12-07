@@ -277,11 +277,12 @@ CONTENT_SECURITY_POLICY = "; ".join([
 # site's own policy and three tests enforce it.
 #
 # The console holds itself to the site's own policy: its CSS and JS are files,
-# never inline. The one addition is blob: images, so an upload can be previewed
-# before it is saved. Tests enforce that no console template carries an inline
+# never inline. Two additions, both images: blob:, so an upload can be
+# previewed before it is saved, and OpenStreetMap's tile server, for the maps
+# (the map script itself is a file here, static/console/vendor/leaflet-*). Tests enforce that no console template carries an inline
 # style attribute, an inline <script> or an on*= handler.
 CONTENT_SECURITY_POLICY_CONSOLE = CONTENT_SECURITY_POLICY.replace(
-    "img-src 'self' data:", "img-src 'self' data: blob:"
+    "img-src 'self' data:", "img-src 'self' data: blob: https://tile.openstreetmap.org"
 )
 CONTENT_SECURITY_POLICY_REPORT_ONLY = False
 

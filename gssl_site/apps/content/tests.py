@@ -257,9 +257,9 @@ class PageStatusTests(TestCase):
     """Status is read per request, so the console can take a page down."""
 
     def test_taking_a_live_page_offline_makes_it_404(self):
-        self.assertEqual(self.client.get(reverse("website:faq")).status_code, 200)
-        Page.objects.filter(name="faq").update(status=OFFLINE)
-        self.assertEqual(self.client.get(reverse("website:faq")).status_code, 404)
+        self.assertEqual(self.client.get(reverse("website:team")).status_code, 200)
+        Page.objects.filter(name="team").update(status=OFFLINE)
+        self.assertEqual(self.client.get(reverse("website:team")).status_code, 404)
 
     def test_bringing_an_offline_page_back_makes_it_200(self):
         self.assertEqual(self.client.get(reverse("website:news")).status_code, 404)
@@ -274,7 +274,7 @@ class PageStatusTests(TestCase):
         self.assertNotIn(reverse("website:faq"), sitemap)
 
     def test_a_live_page_is_listed_and_indexable(self):
-        # faq ships unlisted, so this uses a page that is live.
+        # faq is offline, so this uses a page that is live.
         body = self.client.get(reverse("website:about")).content.decode()
         self.assertNotIn('name="robots" content="noindex"', body)
         self.assertIn(self.loc("about"), self.sitemap())
@@ -299,7 +299,7 @@ class PageStatusTests(TestCase):
     def test_a_page_with_no_row_still_renders_from_the_code_map(self):
         """A fresh install, before the seed migration, must still serve the site."""
         Page.objects.all().delete()
-        for name in ("home", "about", "faq"):
+        for name in ("home", "about", "team"):
             with self.subTest(page=name):
                 self.assertEqual(self.client.get(reverse(f"website:{name}")).status_code, 200)
 

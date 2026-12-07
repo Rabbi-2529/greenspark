@@ -1,5 +1,38 @@
-{% if widget.is_initial %}{{ widget.initial_text }}: <span class="cns-file__name">{{ widget.value }}</span> <span class="cns-help">(kept private; download it from the record's page)</span>{% if not widget.required %}
-<input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}"{% if widget.attrs.disabled %} disabled{% endif %}{% if widget.attrs.checked %} checked{% endif %}>
-<label for="{{ widget.checkbox_id }}">{{ widget.clear_checkbox_label }}</label>{% endif %}<br>
-{{ widget.input_text }}:{% endif %}
-<input type="{{ widget.type }}" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>
+{% comment %}
+  The upload box for a private file: a signed form or a photograph. Like the
+  old panel's, it says "click to upload or drag and drop" and what it takes;
+  the real file input lies over the whole box, so a click or a dropped file
+  both reach it with no script. console.js only names the file picked and
+  shows a photograph before it is sent.
+
+  A file already here is shown above the box -- a small copy if it is a
+  photograph -- with a link to open it. It has no address of its own: it is
+  handed over by the console, which logs it.
+{% endcomment %}
+<div class="cns-drop" data-cns-drop>
+  {% if widget.is_initial %}
+    <div class="cns-drop__current">
+      {% if widget.preview_url %}
+        <a class="cns-drop__thumb" href="{{ widget.view_url|default:widget.preview_url }}"><img src="{{ widget.preview_url }}" alt="The photograph saved here" loading="lazy"></a>
+      {% endif %}
+      <p class="cns-drop__saved">
+        {{ widget.initial_text }}: <span class="cns-file__name">{{ widget.value }}</span>
+        {% if widget.view_url %}<a class="cns-drop__open" href="{{ widget.view_url }}">Open</a>{% endif %}
+      </p>
+      {% if not widget.required %}
+        <label class="cns-drop__clear" for="{{ widget.checkbox_id }}">
+          <input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}"{% if widget.attrs.disabled %} disabled{% endif %}{% if widget.attrs.checked %} checked{% endif %}>
+          {{ widget.clear_checkbox_label }}
+        </label>
+      {% endif %}
+    </div>
+  {% endif %}
+  <div class="cns-drop__zone">
+    <svg class="cns-icon cns-drop__icon" aria-hidden="true"><use href="#cns-i-upload"></use></svg>
+    <p class="cns-drop__lead"><strong>{% if widget.is_initial %}Click to replace{% else %}Click to upload{% endif %}</strong> or drag and drop</p>
+    {% if widget.hint %}<p class="cns-drop__hint">{{ widget.hint }}</p>{% endif %}
+    <p class="cns-drop__picked" data-cns-drop-name hidden></p>
+    <img class="cns-drop__new" alt="The photograph you picked" data-cns-drop-preview hidden>
+    <input type="{{ widget.type }}" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>
+  </div>
+</div>
