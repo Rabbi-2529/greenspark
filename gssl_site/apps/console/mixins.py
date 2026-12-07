@@ -23,6 +23,8 @@ from .models import AuditEntry
 from .registry import registry
 
 SEEN_KEY = "console_seen_at"
+# Set when someone ticked "Remember me": no idle sign-out for that session.
+REMEMBER_KEY = "console_remember"
 # Don't rewrite the session on every single request.
 TOUCH_EVERY = 60
 
@@ -111,7 +113,8 @@ class ConsoleAccessMixin:
         """Sign out a session that has sat untouched for too long."""
         now = int(time.time())
         seen = request.session.get(SEEN_KEY)
-        if seen and now - seen > settings.CONSOLE_IDLE_SECONDS:
+        remembered = request.session.get(REMEMBER_KEY)
+        if seen and not remembered and now - seen > settings.CONSOLE_IDLE_SECONDS:
             audit.record(request, AuditEntry.LOGOUT, note="idle timeout")
             logout(request)
             return redirect(f"{reverse('console:login')}?timeout=1")

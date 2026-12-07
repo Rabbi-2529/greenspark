@@ -24,7 +24,7 @@ from django.views.generic import FormView
 
 from .. import audit, roles
 from ..forms import ConsolePasswordChangeForm, ConsoleSetPasswordForm, ConsoleAuthenticationForm
-from ..mixins import SEEN_KEY, ConsoleAccessMixin
+from ..mixins import REMEMBER_KEY, SEEN_KEY, ConsoleAccessMixin
 from ..models import AuditEntry
 from ..registry import registry
 
@@ -95,6 +95,14 @@ class ConsoleLoginView(LoginView):
         _clear_failures(self.request, form.cleaned_data.get("username", ""))
         # Start the idle clock the moment the session begins.
         self.request.session[SEEN_KEY] = int(time.time())
+        # Remembered: a cookie that outlives the browser, renewed by every
+        # visit (the idle clock above rewrites the session at most once a
+        # minute). Not remembered: gone when the browser closes.
+        if form.cleaned_data.get("remember"):
+            self.request.session[REMEMBER_KEY] = True
+            self.request.session.set_expiry(settings.CONSOLE_REMEMBER_SECONDS)
+        else:
+            self.request.session.set_expiry(0)
         audit.record(self.request, AuditEntry.LOGIN)
         return response
 

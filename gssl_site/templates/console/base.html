@@ -25,73 +25,88 @@
 
 <div class="cns-shell">
   <nav class="cns-side" aria-label="Console sections">
-    <a class="cns-brand" href="{% url 'console:dashboard' %}">
-      <span class="cns-brand__mark" aria-hidden="true"></span>
-      <span class="cns-brand__text">
-        <strong>Green Spark</strong>
-        <span>Solutions Australia</span>
-      </span>
-    </a>
+    <div class="cns-side__top">
+      <a class="cns-brand" href="{% url 'console:dashboard' %}">
+        <img class="cns-brand__logo" src="{% static 'img/logo/gssl-logo-light.svg' %}" alt="Green Spark Solutions Australia" width="228" height="52">
+      </a>
+      {% comment %}
+        On a phone the menu folds away behind this button. A checkbox and its
+        label rather than a script: it works under the CSP with nothing to
+        load, and on a wider screen both are hidden and the menu is simply
+        there.
+      {% endcomment %}
+      <label class="cns-menubtn" for="cns-menu-toggle">
+        <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-layers"></use></svg>
+        Menu
+      </label>
+    </div>
+    <input class="cns-menu-toggle" type="checkbox" id="cns-menu-toggle" aria-label="Show the menu">
+    <div class="cns-side__menu">
     <a class="cns-nav__item{% if not module and not current_page %} is-current{% endif %}" href="{% url 'console:dashboard' %}">
       <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-dashboard"></use></svg>
       Overview
     </a>
-    <p class="cns-nav__eyebrow">Main menu</p>
 
     {% comment %}
-      details/summary rather than a button and a script: the panel runs under
-      the site's CSP, which forbids inline handlers, and this way the menus
-      open and close with no JavaScript at all. The group holding the page
-      you are on starts open.
+      Two halves, as Green Spark asked: the office's own work, then what
+      changes the website. Each group is details/summary rather than a button
+      and a script: the panel runs under the site's CSP, which forbids inline
+      handlers, and this way the menus open and close with no JavaScript at
+      all. The group holding the page you are on starts open.
     {% endcomment %}
-    {% for group in console_nav %}
-      {% with open=group.has_current %}
-      <details class="cns-nav__group"{% if open %} open{% endif %}>
-        <summary class="cns-nav__parent">
-          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-{{ group.icon }}"></use></svg>
-          <span class="cns-nav__parent-label">{{ group.name }}</span>
-          <svg class="cns-icon cns-nav__chev" aria-hidden="true"><use href="#cns-i-down"></use></svg>
-        </summary>
-        <div class="cns-nav__sub">
-          {% for item in group.items %}
-            <a class="cns-nav__item{% if item.is_current %} is-current{% endif %}"
-               href="{{ item.url }}"{% if item.is_current %} aria-current="page"{% endif %}>
-              <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-{{ item.icon }}"></use></svg>
-              {{ item.label }}
-            </a>
-          {% endfor %}
-        </div>
-      </details>
-      {% endwith %}
+    {% regroup console_nav by category as sections %}
+    {% for section in sections %}
+      <p class="cns-nav__eyebrow">{{ section.grouper }}</p>
+      {% for group in section.list %}
+        {% with open=group.has_current %}
+        <details class="cns-nav__group"{% if open %} open{% endif %}>
+          <summary class="cns-nav__parent">
+            <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-{{ group.icon }}"></use></svg>
+            <span class="cns-nav__parent-label">{{ group.name }}</span>
+            <svg class="cns-icon cns-nav__chev" aria-hidden="true"><use href="#cns-i-down"></use></svg>
+          </summary>
+          <div class="cns-nav__sub">
+            {% for item in group.items %}
+              <a class="cns-nav__item{% if item.is_current %} is-current{% endif %}"
+                 href="{{ item.url }}"{% if item.is_current %} aria-current="page"{% endif %}>
+                <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-{{ item.icon }}"></use></svg>
+                {{ item.label }}
+              </a>
+            {% endfor %}
+          </div>
+        </details>
+        {% endwith %}
+      {% endfor %}
+
+      {% if section.grouper == "Website control" and console_pages %}
+        {% comment %}
+          The site's own pages, so the menu mirrors the website: pick a page,
+          get its bands. Each one opens the sections list filtered to it --
+          the filter is "on_page", not "page", which the paginator uses.
+
+          Last, and shut unless you are in it: it is the longest menu here by
+          far, and open at the top it pushed everything else off the screen.
+          The panel Green Spark had before ended with Web too.
+        {% endcomment %}
+        <details class="cns-nav__group"{% if current_page %} open{% endif %}>
+          <summary class="cns-nav__parent">
+            <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-page"></use></svg>
+            <span class="cns-nav__parent-label">Web</span>
+            <svg class="cns-icon cns-nav__chev" aria-hidden="true"><use href="#cns-i-down"></use></svg>
+          </summary>
+          <div class="cns-nav__sub">
+            {% for page in console_pages %}
+              <a class="cns-nav__item cns-nav__item--page{% if page.name == current_page %} is-current{% endif %}"
+                 href="{% url 'console:page' page.name %}">
+                <span class="cns-nav__page-label">{{ page.label }}</span>
+                <span class="cns-nav__count">{{ page.section_count }}</span>
+              </a>
+            {% endfor %}
+          </div>
+        </details>
+      {% endif %}
     {% endfor %}
-
-    {% if console_pages %}
-      {% comment %}
-        The site's own pages, so the menu mirrors the website: pick a page,
-        get its bands. Each one opens the sections list filtered to it --
-        the filter is "on_page", not "page", which the paginator uses.
-
-        Last, and shut unless you are in it: it is the longest menu here by
-        far, and open at the top it pushed everything else off the screen.
-        The panel Green Spark had before ended with Web too.
-      {% endcomment %}
-      <details class="cns-nav__group"{% if current_page %} open{% endif %}>
-        <summary class="cns-nav__parent">
-          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-page"></use></svg>
-          <span class="cns-nav__parent-label">Web</span>
-          <svg class="cns-icon cns-nav__chev" aria-hidden="true"><use href="#cns-i-down"></use></svg>
-        </summary>
-        <div class="cns-nav__sub">
-          {% for page in console_pages %}
-            <a class="cns-nav__item cns-nav__item--page{% if page.name == current_page %} is-current{% endif %}"
-               href="{% url 'console:page' page.name %}">
-              <span class="cns-nav__page-label">{{ page.label }}</span>
-              <span class="cns-nav__count">{{ page.section_count }}</span>
-            </a>
-          {% endfor %}
-        </div>
-      </details>
-    {% endif %}
+    </div>
 
   </nav>
 

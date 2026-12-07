@@ -38,88 +38,117 @@
 /* --------------------------------------------------------------------------
    Panel palette.
 
-   Green Spark asked for the console to look like the admin panel they had
-   before (the Next.js one at admin.greensparksolutions.com), rather than
-   like the public site. These values are that panel's own tailwind.config:
-   primary #049844 -- its #5750F1 is commented out there -- on the #EFF4FB
-   page with white cards and #E6EBF1 rules.
+   Taken from Green Spark's own logo: the spark's green, #00AC36, and the
+   deep forest ink of the wordmark, #0B1D17. The green is the accent -- the
+   current menu item, the figures, the rules under headings. Buttons carry a
+   deeper cut of it, #008A2C, because white on the logo green itself is too
+   faint to read (3:1); the deeper one is 4.5:1. The sidebar is the ink, in
+   both modes, so the white-and-green logo sits on it as it does on the
+   site's footer.
 
    They are re-pointed tokens, not hard-coded colours, and they are scoped to
    .cns, so every console rule still reads a token and the public site is
    untouched. Change the look here, in one place.
 
-   One deliberate difference: that panel sets Satoshi. The site's Open Sauce
-   Sans is kept, because copying a font family across projects is a licensing
-   decision and not one to make quietly in a stylesheet.
+   One deliberate difference: the panel Green Spark had before sets Satoshi,
+   and so does this; the site's Open Sauce Sans is used where it reads
+   better, in the lists.
    -------------------------------------------------------------------------- */
 
 .cns {
-  --gs-color-bg: #EFF4FB;
+  --gs-color-bg: #F2F6F3;
   --gs-color-surface: #FFFFFF;
-  --gs-color-text: #111928;
-  --gs-color-text-muted: #4B5563;
-  --gs-color-border: #E6EBF1;
-  --gs-color-border-strong: #D1D5DB;
-  --gs-color-primary: #049844;
+  --gs-color-text: #0B1D17;
+  --gs-color-text-muted: #4F6158;
+  --gs-color-border: #E1E9E4;
+  --gs-color-border-strong: #C8D4CD;
+  --gs-color-primary: #008A2C;
+  --gs-color-primary-hover: #007A2A;
   --gs-color-on-primary: #FFFFFF;
+  --gs-color-link: #007A2A;
+  --gs-color-focus: #00AC36;
 
-  --gs-ink-900: #111928;
-  --gs-linen-100: #F3F4F6;
-  --gs-linen-200: #E5E7EB;
-  --gs-leaf-500: #22AD5C;
-  --gs-leaf-600: #1A8245;
-  --gs-leaf-700: #049844;
-  --gs-spark-400: #22AD5C;
+  --gs-ink-900: #0B1D17;
+  --gs-linen-50: #F7FAF8;
+  --gs-linen-100: #EEF3F0;
+  --gs-linen-200: #E2EAE5;
+  --gs-leaf-100: #E3F6E9;
+  --gs-leaf-500: #00AC36;
+  --gs-leaf-600: #00922E;
+  --gs-leaf-700: #007A2A;
+  --gs-spark-400: #00AC36;
 
-  --gs-success-700: #1A8245;
-  --gs-danger-100: #FEEBEB;
-  --gs-danger-700: #E10E0E;
-  --gs-warning-700: #B45309;
+  --gs-success-700: #007A2A;
+  --gs-success-100: #E3F6E9;
+  --gs-danger-100: #FDECEA;
+  --gs-danger-700: #C62828;
+  --gs-warning-100: #FFF3DB;
+  --gs-warning-700: #A15C00;
+  --gs-info-100: #E4F1F8;
+  --gs-info-700: #1B6E92;
+
+  /* The sidebar: the wordmark's ink, whatever the mode. */
+  --cns-side-bg: #0B1D17;
+  --cns-side-line: #17302A;
+  --cns-side-text: #DCE6E0;
+  --cns-side-muted: #8FA69A;
+  --cns-side-hover: #14302A;
+  --cns-side-current: #123F27;
+  --cns-side-current-text: #3DDC74;
 
   /* The panel's own geometry: 7px on nav items, 10px on cards. */
   --gs-radius-sm: 6px;
   --gs-radius-md: 7px;
   --gs-radius-lg: 10px;
-  --gs-shadow-sm: 0 1px 2px rgba(17, 25, 40, .06);
-  --gs-shadow-md: 0 2px 10px rgba(17, 25, 40, .08);
+  --gs-shadow-sm: 0 1px 2px rgba(11, 29, 23, .06);
+  --gs-shadow-md: 0 2px 10px rgba(11, 29, 23, .08);
 
   /* What hover does, in one place: every hover rule below reads these, so
      the whole panel's response to a pointer can be changed here. */
-  --cns-hover-bg: #F3F4F6;
-  --cns-hover-line: #D1D5DB;
-  --cns-raise: 0 4px 14px rgba(17, 25, 40, .10);
+  --cns-hover-bg: #EEF4F0;
+  --cns-hover-line: #B9C9BF;
+  --cns-raise: 0 4px 14px rgba(11, 29, 23, .10);
 }
 
 /* --------------------------------------------------------------------------
    Dark mode
-   The same panel's dark palette, again from its tailwind.config: the page is
-   gray.dark #122031, a card is dark.2 #1F2A37, rules are stroke-dark
-   #27303E, muted text is dark.6 #9CA3AF. The green stays: it is the brand,
-   and it reads on both.
+   The same forest, at night: the page is the logo's ink taken darker, a card
+   a step lighter, and the green brightens so it still reads as green on it.
 
    It follows the operating system, and the switch in the bar overrides it
-   for whoever wants the other one. Both are the same twenty values; nothing
-   below this block knows which mode it is in.
+   for whoever wants the other one. Both are the same values; nothing below
+   this block knows which mode it is in.
    -------------------------------------------------------------------------- */
 
 @media (prefers-color-scheme: dark) {
   .cns:not([data-cns-theme="light"]) {
-    --gs-color-bg: #122031;
-    --gs-color-surface: #1F2A37;
-    --gs-color-text: #FFFFFF;
-    --gs-color-text-muted: #9CA3AF;
-    --gs-color-border: #27303E;
-    --gs-color-border-strong: #374151;
-    --gs-ink-900: #FFFFFF;
-    --gs-linen-100: #1F2A37;
-    --gs-linen-200: #27303E;
-    --gs-leaf-100: #16351F;
-    --gs-leaf-700: #2CD673;
+    --gs-color-bg: #07140F;
+    --gs-color-surface: #0E2019;
+    --gs-color-text: #EEF5F0;
+    --gs-color-text-muted: #9DB2A6;
+    --gs-color-border: #1C3429;
+    --gs-color-border-strong: #2A4638;
+    --gs-color-link: #3DDC74;
+    --gs-ink-900: #EEF5F0;
+    --gs-linen-50: #0B1C15;
+    --gs-linen-100: #13291F;
+    --gs-linen-200: #1C3429;
+    --gs-leaf-100: #0F3320;
+    --gs-leaf-700: #3DDC74;
+    --gs-success-700: #3DDC74;
+    --gs-success-100: #0F3320;
     --gs-danger-100: #3B1A1A;
+    --gs-danger-700: #FF6B6B;
     --gs-warning-100: #3A2A10;
-    --gs-success-100: #10311F;
-    --cns-hover-bg: #27303E;
-    --cns-hover-line: #4B5563;
+    --gs-warning-700: #F2B54B;
+    --gs-info-100: #0F2A38;
+    --gs-info-700: #6CC4EA;
+    --gs-prog-cookstove-tint: #3A2114;
+    --gs-prog-cookstove-ink: #F4A574;
+    --cns-side-bg: #050F0B;
+    --cns-side-line: #13261E;
+    --cns-hover-bg: #13291F;
+    --cns-hover-line: #345646;
     --cns-raise: 0 4px 14px rgba(0, 0, 0, .45);
     --gs-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
     --gs-shadow-md: 0 2px 10px rgba(0, 0, 0, .45);
@@ -128,22 +157,33 @@
 }
 
 .cns[data-cns-theme="dark"] {
-  --gs-color-bg: #122031;
-  --gs-color-surface: #1F2A37;
-  --gs-color-text: #FFFFFF;
-  --gs-color-text-muted: #9CA3AF;
-  --gs-color-border: #27303E;
-  --gs-color-border-strong: #374151;
-  --gs-ink-900: #FFFFFF;
-  --gs-linen-100: #1F2A37;
-  --gs-linen-200: #27303E;
-  --gs-leaf-100: #16351F;
-  --gs-leaf-700: #2CD673;
+  --gs-color-bg: #07140F;
+  --gs-color-surface: #0E2019;
+  --gs-color-text: #EEF5F0;
+  --gs-color-text-muted: #9DB2A6;
+  --gs-color-border: #1C3429;
+  --gs-color-border-strong: #2A4638;
+  --gs-color-link: #3DDC74;
+  --gs-ink-900: #EEF5F0;
+  --gs-linen-50: #0B1C15;
+  --gs-linen-100: #13291F;
+  --gs-linen-200: #1C3429;
+  --gs-leaf-100: #0F3320;
+  --gs-leaf-700: #3DDC74;
+  --gs-success-700: #3DDC74;
+  --gs-success-100: #0F3320;
   --gs-danger-100: #3B1A1A;
+  --gs-danger-700: #FF6B6B;
   --gs-warning-100: #3A2A10;
-  --gs-success-100: #10311F;
-  --cns-hover-bg: #27303E;
-  --cns-hover-line: #4B5563;
+  --gs-warning-700: #F2B54B;
+  --gs-info-100: #0F2A38;
+  --gs-info-700: #6CC4EA;
+  --gs-prog-cookstove-tint: #3A2114;
+  --gs-prog-cookstove-ink: #F4A574;
+  --cns-side-bg: #050F0B;
+  --cns-side-line: #13261E;
+  --cns-hover-bg: #13291F;
+  --cns-hover-line: #345646;
   --cns-raise: 0 4px 14px rgba(0, 0, 0, .45);
   --gs-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
   --gs-shadow-md: 0 2px 10px rgba(0, 0, 0, .45);
@@ -260,22 +300,18 @@
 /* ---- The brand, now at the top of the sidebar --------------------------- */
 
 .cns-brand {
-  display: flex; align-items: center; gap: var(--gs-space-3);
-  padding: var(--gs-space-5) var(--gs-space-4) var(--gs-space-4);
-  color: var(--gs-color-text); text-decoration: none;
+  display: flex; align-items: center;
+  padding: var(--gs-space-3) var(--gs-space-3) var(--gs-space-5);
+  margin-bottom: var(--gs-space-2);
+  border-bottom: 1px solid var(--cns-side-line);
+  text-decoration: none;
 }
-.cns-brand__mark {
-  flex: none; width: 2.25rem; height: 2.25rem; border-radius: var(--gs-radius-md);
-  background: var(--gs-color-primary);
-  box-shadow: inset 0 0 0 3px var(--gs-color-surface), 0 0 0 1px var(--gs-leaf-600);
-}
-.cns-brand__text { display: flex; flex-direction: column; line-height: 1.2; }
-.cns-brand__text strong {
-  font-weight: var(--gs-fw-semibold); font-size: var(--gs-fs-body);
-}
-.cns-brand__text span {
-  font-size: var(--gs-fs-xs); color: var(--gs-color-text-muted);
-}
+.cns-brand__logo { display: block; width: 12rem; max-width: 100%; height: auto; }
+
+/* The menu's own wrapper is invisible on a wide screen; on a phone it is
+   what the Menu button shows and hides. */
+.cns-side__menu { display: contents; }
+.cns-menubtn, .cns-menu-toggle { display: none; }
 /* ---- Shell --------------------------------------------------------------- */
 
 /* The sidebar is the full height of the window and the bar lives inside the
@@ -286,6 +322,9 @@
   grid-template-columns: var(--cns-side-w) minmax(0, 1fr);
   align-items: stretch;
   min-height: 100vh;
+  /* The sidebar's colour runs the full height of a long page, below where
+     the sticky menu itself ends. */
+  background: linear-gradient(to right, var(--cns-side-bg) var(--cns-side-w), transparent 0);
 }
 
 .cns-main { display: flex; flex-direction: column; min-width: 0; }
@@ -296,8 +335,13 @@
   max-height: 100vh;
   padding: var(--gs-space-5) var(--gs-space-3);
   overflow-y: auto;
-  background: var(--gs-color-surface);
-  border-right: 1px solid var(--gs-color-border);
+  /* A long menu still scrolls, but on a hairline in the sidebar's own
+     colours rather than a grey bar beside the content. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--cns-side-line) transparent;
+  background: var(--cns-side-bg);
+  color: var(--cns-side-text);
+  border-right: 1px solid var(--cns-side-line);
 }
 
 /* The sidebar follows the panel Green Spark had before: a "Main menu"
@@ -306,10 +350,14 @@
    inline handler, which the CSP would refuse anyway. */
 
 .cns-nav__eyebrow {
-  margin: var(--gs-space-5) var(--gs-space-3) var(--gs-space-2);
+  display: flex; align-items: center; gap: var(--gs-space-2);
+  margin: var(--gs-space-6) var(--gs-space-3) var(--gs-space-2);
   font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
   letter-spacing: var(--gs-ls-caps); text-transform: uppercase;
-  color: var(--gs-color-text-muted);
+  color: var(--cns-side-muted);
+}
+.cns-nav__eyebrow::after {
+  content: ""; flex: 1 1 auto; height: 1px; background: var(--cns-side-line);
 }
 
 .cns-nav__group { margin-bottom: var(--gs-space-1); }
@@ -318,17 +366,16 @@
   display: flex; align-items: center; gap: var(--gs-space-3);
   padding: var(--gs-space-3) var(--gs-space-3);
   border-radius: var(--gs-radius-md);
-  color: var(--gs-color-text-muted); font-size: var(--gs-fs-small);
+  color: var(--cns-side-text); font-size: var(--gs-fs-small);
   font-weight: var(--gs-fw-medium); cursor: pointer;
   list-style: none; /* no disclosure triangle: there is a chevron */
   transition: background var(--gs-dur-fast) var(--gs-ease),
               color var(--gs-dur-fast) var(--gs-ease);
 }
 .cns-nav__parent::-webkit-details-marker { display: none; }
-.cns-nav__parent:hover {
-  background: var(--gs-linen-100); color: var(--gs-color-text);
-}
-.cns-nav__group[open] > .cns-nav__parent { color: var(--gs-color-text); }
+.cns-nav__parent:hover { background: var(--cns-side-hover); color: var(--gs-linen-0); }
+.cns-nav__group[open] > .cns-nav__parent { color: var(--gs-linen-0); }
+.cns-nav__parent .cns-icon { color: var(--cns-side-muted); }
 
 .cns-nav__parent-label { flex: 1 1 auto; }
 
@@ -340,8 +387,9 @@
 
 .cns-nav__sub {
   display: flex; flex-direction: column; gap: 2px;
-  margin: var(--gs-space-1) 0 var(--gs-space-2);
-  padding-left: var(--gs-space-6);
+  margin: var(--gs-space-1) 0 var(--gs-space-2) var(--gs-space-5);
+  padding-left: var(--gs-space-2);
+  border-left: 1px solid var(--cns-side-line);
 }
 .cns-nav__sub .cns-nav__item { padding-block: var(--gs-space-2); }
 
@@ -353,28 +401,30 @@
 .cns-nav__count {
   flex: none; min-width: 1.5rem; padding: 0 var(--gs-space-1);
   border-radius: var(--gs-radius-pill);
-  background: var(--gs-linen-100); color: var(--gs-color-text-muted);
+  background: var(--cns-side-hover); color: var(--cns-side-muted);
   font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-medium);
   line-height: 1.35rem; text-align: center;
 }
 .cns-nav__item.is-current .cns-nav__count {
-  background: var(--gs-color-surface); color: var(--gs-color-primary);
+  background: var(--cns-side-bg); color: var(--cns-side-current-text);
 }
 
 .cns-nav__item {
   display: flex; align-items: center; gap: var(--gs-space-3);
   padding: var(--gs-space-3) var(--gs-space-3);
   border-radius: var(--gs-radius-md);
-  color: var(--gs-color-text); font-size: var(--gs-fs-small);
+  color: var(--cns-side-text); font-size: var(--gs-fs-small);
   font-weight: var(--gs-fw-medium); text-decoration: none;
   transition: background var(--gs-dur-fast) var(--gs-ease);
 }
-.cns-nav__item:hover { background: var(--gs-linen-100); }
+.cns-nav__item .cns-icon { color: var(--cns-side-muted); }
+.cns-nav__item:hover { background: var(--cns-side-hover); color: var(--gs-linen-0); }
 .cns-nav__item.is-current {
-  background: var(--gs-leaf-100);
-  color: var(--gs-leaf-700);
+  background: var(--cns-side-current);
+  color: var(--cns-side-current-text);
   box-shadow: inset 3px 0 0 var(--gs-leaf-500);
 }
+.cns-nav__item.is-current .cns-icon { color: var(--cns-side-current-text); }
 
 /* The padding is on the content, not on <main>: the bar is inside main now
    and runs edge to edge. */
@@ -498,19 +548,56 @@
 .cns-feed__when { flex: 0 0 11rem; color: var(--gs-color-text-muted); font-variant-numeric: tabular-nums; }
 .cns-feed__what em { font-style: normal; color: var(--gs-leaf-700); }
 
-/* ---- Toolbar ------------------------------------------------------------- */
+/* ---- Filters ------------------------------------------------------------
+   A titled panel of labelled controls over the list. They apply as they
+   change (console.js), so the Apply button is only there without script. */
 
-.cns-toolbar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--gs-space-3);
+.cns-filters {
   margin-bottom: var(--gs-space-5);
-  padding: var(--gs-space-4);
+  padding: var(--gs-space-4) var(--gs-space-5) var(--gs-space-5);
   border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-lg);
   background: var(--gs-color-surface);
 }
-.cns-search { position: relative; display: flex; align-items: center; flex: 1 1 18rem; }
+.cns-filters__head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--gs-space-3);
+  margin-bottom: var(--gs-space-3);
+}
+.cns-filters__title {
+  display: flex; align-items: center; gap: var(--gs-space-2); margin: 0;
+  font-size: var(--gs-fs-body); font-weight: var(--gs-fw-semibold);
+}
+.cns-filters__title .cns-icon { color: var(--gs-leaf-500); }
+.cns-filters__clear {
+  font-size: var(--gs-fs-small); font-weight: var(--gs-fw-medium);
+  color: var(--gs-danger-700); text-decoration: none;
+}
+.cns-filters__clear:hover { text-decoration: underline; }
+.cns-filters__row {
+  display: grid; gap: var(--gs-space-3) var(--gs-space-4); align-items: end;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
+}
+.cns-filters__field { display: flex; flex-direction: column; gap: var(--gs-space-1); min-width: 0; margin: 0; padding: 0; border: 0; }
+.cns-filters__field--search { grid-column: span 2; }
+.cns-filters__field--range { grid-column: span 2; }
+.cns-filters__label {
+  padding: 0;
+  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
+  letter-spacing: var(--gs-ls-caps); text-transform: uppercase;
+  color: var(--gs-color-text-muted);
+}
+.cns-filters .cns-input, .cns-filters .cns-select { padding: 10px 14px; }
+.cns-filters.is-live .cns-filters__apply { display: none; }
+.cns-search { position: relative; display: flex; align-items: center; }
 .cns-search .cns-icon { position: absolute; left: var(--gs-space-3); color: var(--gs-color-text-muted); pointer-events: none; }
-.cns-search .cns-input { padding-left: var(--gs-space-10); }
-.cns-filter { flex: 0 1 14rem; }
+.cns-filters .cns-search .cns-input { padding-left: var(--gs-space-10); }
+.cns-range { display: flex; align-items: center; gap: var(--gs-space-2); }
+.cns-range .cns-input { min-width: 0; }
+.cns-range__to { flex: none; font-size: var(--gs-fs-xs); color: var(--gs-color-text-muted); }
+
+/* The count over the list, and a dimmed list while a new one is fetched. */
+.cns-results__count { margin: 0 0 var(--gs-space-3); font-size: var(--gs-fs-small); color: var(--gs-color-text-muted); }
+.cns-results__count strong { color: var(--gs-color-text); font-weight: var(--gs-fw-semibold); }
+.cns-results[aria-busy="true"] { opacity: .55; transition: opacity var(--gs-dur-fast) var(--gs-ease); }
 
 /* ---- Fields -------------------------------------------------------------- */
 
@@ -618,90 +705,165 @@
 .cns-check { width: 1.15rem; height: 1.15rem; accent-color: var(--gs-leaf-600); }
 .cns-checklist, .cns-radiolist { margin: 0; padding: 0; list-style: none; }
 
-/* ---- Tables -------------------------------------------------------------- */
+/* ---- Tables -------------------------------------------------------------
+   The list is the page: no box around it, the full width of the content,
+   and no sideways scrolling. Prose columns wrap and short ones do not, so
+   the table fits the space it has; where that is under 1080px -- the
+   question is the list's own width, not the window's, so the sidebar is
+   allowed for -- each row becomes a card of label and value instead.
 
-.cns-tablewrap {
-  overflow-x: auto;
-  border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-lg);
-  background: var(--gs-color-surface);
-  box-shadow: var(--gs-shadow-sm);
+   Each column is set its own way (Column.style) so a row of eight values
+   reads as eight different things: the household in bold green, the place
+   small and quiet, the region in capitals, the mobile in figures, the stove
+   in the cookstove programme's own orange, the dates in tabular figures,
+   and the status in the colour of what it means. */
+
+.cns-results { container-type: inline-size; }
+/* No overflow on the wrapper: a scrolling box would become what the sticky
+   headings stick to, and the table fits without one. */
+.cns-tablewrap { border-top: 2px solid var(--gs-leaf-500); }
+.cns-table {
+  width: 100%; border-collapse: collapse;
+  font-family: var(--gs-font-sans); font-size: var(--gs-fs-small);
 }
-/* A minimum width keeps columns readable: past it the wrapper scrolls rather
-   than squeezing every cell into a column of wrapped words. */
-.cns-table { width: 100%; min-width: 52rem; border-collapse: collapse; font-size: var(--gs-fs-small); }
 
 .cns-th {
-  position: sticky; top: 0; z-index: var(--gs-z-base);
-  padding: var(--gs-space-3) var(--gs-space-4);
-  background: var(--gs-linen-100);
+  position: sticky; top: 76px; z-index: var(--gs-z-base);
+  padding: var(--gs-space-3) var(--gs-space-2);
+  background: var(--gs-color-bg);
   border-bottom: 1px solid var(--gs-color-border-strong);
-  text-align: left; white-space: nowrap;
+  text-align: left; vertical-align: bottom;
+  font-family: "Satoshi", var(--gs-font-sans);
   font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
-  letter-spacing: var(--gs-ls-caps); text-transform: uppercase;
+  letter-spacing: .08em; text-transform: uppercase;
   color: var(--gs-color-text-muted);
 }
 .cns-th.is-center, .cns-td.is-center { text-align: center; }
 .cns-th.is-end, .cns-td.is-end { text-align: right; }
 .cns-th--drag, .cns-td--drag { width: 2.5rem; }
-.cns-th--actions, .cns-td--actions { text-align: right; white-space: nowrap; }
+.cns-th--actions, .cns-td--actions { text-align: right; white-space: nowrap; width: 1%; }
 
 .cns-sortlink {
   display: inline-flex; align-items: center; gap: var(--gs-space-1);
   color: inherit; text-decoration: none;
 }
 .cns-sortlink:hover { color: var(--gs-leaf-700); }
+.cns-th[aria-sort] .cns-sortlink { color: var(--gs-leaf-700); }
 
 .cns-td {
-  padding: var(--gs-space-3) var(--gs-space-4);
+  padding: var(--gs-space-3) var(--gs-space-2);
   border-bottom: 1px solid var(--gs-color-border);
-  vertical-align: top;
-  white-space: nowrap;
+  vertical-align: middle;
+  overflow-wrap: break-word;
 }
-/* Only the columns that hold prose wrap, and they are bounded so one long
-   message cannot push the actions off the end of the table. */
-.cns-td.is-wrap {
-  white-space: normal;
-  min-width: 16rem;
-  max-width: 30rem;
-  overflow-wrap: anywhere;
-}
-.cns-table tbody tr:last-child .cns-td { border-bottom: 0; }
-.cns-table tbody tr:hover { background: var(--gs-linen-50); }
-.cns-td--actions { display: table-cell; }
-.cns-td--actions .cns-btn { margin-left: var(--gs-space-1); }
+.cns-td.is-wrap { max-width: 22rem; min-width: 8rem; }
+.cns-table tbody tr:hover { background: var(--cns-hover-bg); }
 .cns-inlineform { display: inline-block; margin: 0; }
 
 .cns-rowlink { color: var(--gs-color-link); font-weight: var(--gs-fw-medium); text-decoration: none; }
 .cns-rowlink:hover { text-decoration: underline; }
 
+/* Edit and Delete, side by side and plainly buttons. */
+.cns-rowactions { display: inline-flex; align-items: center; gap: var(--gs-space-2); }
+.cns-btn--edit { border-color: var(--gs-leaf-500); color: var(--gs-leaf-700); }
+.cns-btn--edit:hover { background: var(--gs-leaf-100); }
+.cns-td--actions .cns-btn { padding: var(--gs-space-2) var(--gs-space-3); font-size: var(--gs-fs-small); }
+
+/* The columns, each its own way. */
+.cns-td--title .cns-rowlink { font-size: var(--gs-fs-body); font-weight: var(--gs-fw-semibold); }
+.cns-td--place { font-size: var(--gs-fs-xs); color: var(--gs-color-text-muted); line-height: 1.4; }
+.cns-td--region {
+  font-family: "Satoshi", var(--gs-font-sans);
+  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.cns-td--phone {
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .8125rem;
+}
+.cns-td--date, .cns-td--due {
+  white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: var(--gs-fw-medium);
+}
+.cns-td--due { color: var(--gs-warning-700); }
+.cns-td--tag, .cns-td--status { white-space: nowrap; }
+.cns-td--tag .cns-badge {
+  background: var(--gs-prog-cookstove-tint); color: var(--gs-prog-cookstove-ink);
+}
+
 .cns-badge {
-  display: inline-block; padding: .15em var(--gs-space-2);
+  display: inline-block; padding: .2em var(--gs-space-3);
   border-radius: var(--gs-radius-pill);
   background: var(--gs-linen-200);
-  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-medium);
-  white-space: nowrap;
+  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
+  line-height: 1.4;
 }
+/* A status reads by its colour: waiting, moving, done or refused. */
+.cns-badge--created, .cns-badge--update { background: var(--gs-info-100); color: var(--gs-info-700); }
+.cns-badge--pending, .cns-badge--unpublish { background: var(--gs-warning-100); color: var(--gs-warning-700); }
+.cns-badge--approved, .cns-badge--create, .cns-badge--publish { background: var(--gs-leaf-100); color: var(--gs-leaf-700); }
+.cns-badge--rejected, .cns-badge--delete { background: var(--gs-danger-100); color: var(--gs-danger-700); }
+
 .cns-bool { display: inline-flex; color: var(--gs-color-text-muted); }
 .cns-bool.is-yes { color: var(--gs-success-700); }
 
 .cns-drag { cursor: grab; color: var(--gs-color-text-muted); }
 .cns-table tbody tr.is-dragging { opacity: .5; }
 
+/* Narrower than a list needs: each row is a card, label over value. */
+@container (max-width: 1080px) {
+  .cns-tablewrap { border-top: 0; }
+  .cns-table, .cns-table tbody, .cns-table tr, .cns-table td { display: block; width: 100%; }
+  .cns-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cns-table tr {
+    display: grid; gap: var(--gs-space-2) var(--gs-space-4);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+    margin-bottom: var(--gs-space-3); padding: var(--gs-space-4);
+    background: var(--gs-color-surface);
+    border: 1px solid var(--gs-color-border); border-left: 3px solid var(--gs-leaf-500);
+    border-radius: var(--gs-radius-lg);
+  }
+  .cns-td { padding: 0; border: 0; max-width: none; }
+  .cns-td.is-wrap { max-width: none; }
+  .cns-td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 2px;
+    font-family: "Satoshi", var(--gs-font-sans);
+    font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
+    letter-spacing: var(--gs-ls-caps); text-transform: uppercase;
+    color: var(--gs-color-text-muted);
+  }
+  .cns-td--title { grid-column: 1 / -1; }
+  .cns-td--title::before { display: none; }
+  .cns-td--actions { grid-column: 1 / -1; width: auto; text-align: left; padding-top: var(--gs-space-2); border-top: 1px solid var(--gs-color-border); }
+  .cns-td--drag { display: none; }
+}
+
 /* ---- Pagination, empty state -------------------------------------------- */
 
 .cns-pages {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: var(--gs-space-3); margin-top: var(--gs-space-4);
+  gap: var(--gs-space-3); margin-top: var(--gs-space-6);
+  padding: var(--gs-space-4) 0;
+  border-top: 1px solid var(--gs-color-border);
   font-size: var(--gs-fs-small);
 }
 .cns-pages__step {
-  padding: var(--gs-space-2) var(--gs-space-4);
-  border: 1px solid var(--gs-color-border-strong); border-radius: var(--gs-radius-pill);
-  color: var(--gs-color-text); text-decoration: none;
+  display: inline-flex; align-items: center; gap: var(--gs-space-2);
+  padding: var(--gs-space-3) var(--gs-space-6);
+  border: 1px solid var(--gs-color-primary); border-radius: var(--gs-radius-pill);
+  background: var(--gs-color-primary); color: var(--gs-color-on-primary);
+  font-weight: var(--gs-fw-semibold); text-decoration: none;
+  box-shadow: var(--gs-shadow-sm);
+  transition: background var(--gs-dur-fast) var(--gs-ease), transform var(--gs-dur-fast) var(--gs-ease);
 }
-.cns-pages__step:hover { background: var(--gs-linen-100); }
-.cns-pages__step.is-off { opacity: .45; }
+.cns-pages__step:hover { background: var(--gs-color-primary-hover); }
+.cns-pages__step:active { transform: translateY(1px); }
+.cns-pages__step.is-off {
+  background: transparent; border-color: var(--gs-color-border-strong);
+  color: var(--gs-color-text-muted); box-shadow: none; opacity: .6;
+}
 .cns-pages__count { color: var(--gs-color-text-muted); }
+.cns-pages__count strong { color: var(--gs-color-text); }
 
 .cns-empty {
   padding: var(--gs-space-12) var(--gs-space-5);
@@ -875,16 +1037,33 @@
 /* ---- Narrow screens ------------------------------------------------------ */
 
 @media (max-width: 900px) {
-  .cns-shell { grid-template-columns: minmax(0, 1fr); }
+  .cns-shell { grid-template-columns: minmax(0, 1fr); background: none; }
   .cns-side {
-    position: static; max-height: none; flex-direction: row; flex-wrap: nowrap;
-    gap: var(--gs-space-2); overflow-x: auto;
+    position: static; max-height: none; overflow: visible;
     padding: var(--gs-space-3) var(--gs-gutter);
-    border-right: 0; border-bottom: 1px solid var(--gs-color-border);
+    border-right: 0; border-bottom: 1px solid var(--cns-side-line);
   }
-  .cns-nav__eyebrow { display: none; }
-  .cns-nav__item { white-space: nowrap; }
-  .cns-nav__item.is-current { box-shadow: inset 0 -3px 0 var(--gs-leaf-500); }
+  .cns-side__top { display: flex; align-items: center; justify-content: space-between; gap: var(--gs-space-3); }
+  .cns-brand { margin: 0; padding: 0; border: 0; }
+  .cns-brand__logo { width: 10rem; }
+  .cns-menubtn {
+    display: inline-flex; align-items: center; gap: var(--gs-space-2);
+    padding: var(--gs-space-2) var(--gs-space-4);
+    border: 1px solid var(--cns-side-line); border-radius: var(--gs-radius-pill);
+    color: var(--cns-side-text); font-size: var(--gs-fs-small); font-weight: var(--gs-fw-semibold);
+    cursor: pointer;
+  }
+  /* Hidden but still reachable from the keyboard: the label above is what
+     shows, the box is what a keyboard or a screen reader works. */
+  .cns-menu-toggle {
+    display: block; position: absolute; width: 1px; height: 1px; opacity: 0;
+    pointer-events: none;
+  }
+  .cns-side__top:has(+ .cns-menu-toggle:focus-visible) .cns-menubtn { outline: 3px solid var(--gs-color-focus); outline-offset: 2px; }
+  .cns-side__menu { display: none; padding-top: var(--gs-space-3); }
+  .cns-menu-toggle:checked + .cns-side__menu { display: flex; flex-direction: column; gap: 2px; }
+  .cns-side__top:has(+ .cns-menu-toggle:checked) .cns-menubtn { background: var(--cns-side-hover); }
+  .cns-nav__group .cns-nav__sub { max-height: none; }
   .cns-top { flex-wrap: wrap; padding: var(--gs-space-3) var(--gs-gutter); }
   .cns-facts__row { grid-template-columns: minmax(0, 1fr); }
   .cns-facts__key { border-bottom: 1px solid var(--gs-color-border); }
@@ -961,16 +1140,9 @@
 .cns-welcome__words { min-width: 0; }
 .cns-welcome .cns-h1 { margin: var(--gs-space-1) 0 var(--gs-space-2); }
 .cns-welcome .cns-lede { margin: 0; max-width: 60ch; }
-.cns-welcome__role {
-  display: inline-flex; align-items: center; gap: var(--gs-space-2);
-  margin-left: var(--gs-space-3);
-  padding: 2px var(--gs-space-3);
-  border-radius: var(--gs-radius-pill);
-  background: var(--gs-leaf-100); color: var(--gs-leaf-700);
-  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-medium);
-  letter-spacing: var(--gs-ls-caps); text-transform: uppercase;
-  vertical-align: middle;
-}
+/* "Welcome, name : Role" -- the role in the brand green, lighter than the
+   name, so the line reads as who first and what they may do second. */
+.cns-welcome__role { font-weight: var(--gs-fw-regular); color: var(--gs-leaf-700); }
 
 /* Every heading on this screen gets the same short green rule above it, so
    the sections read as a stack rather than as four unrelated grids. */
@@ -982,7 +1154,42 @@
 .cns-section > .cns-h2::before {
   content: ""; flex: none;
   width: 3px; height: 1.1em; border-radius: 2px;
-  background: var(--gs-leaf-700);
+  background: var(--gs-leaf-500);
+}
+
+/* A section heading with a short tag beside it ("3 need attention",
+   "Last 30 days") and, sometimes, a link at the far end. */
+.cns-sectionhead {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--gs-space-3);
+  margin: 0 0 var(--gs-space-4);
+}
+.cns-sectionhead > .cns-h2 {
+  display: flex; align-items: center; gap: var(--gs-space-3); margin: 0;
+}
+.cns-sectionhead > .cns-h2::before {
+  content: ""; flex: none;
+  width: 3px; height: 1.1em; border-radius: 2px;
+  background: var(--gs-leaf-500);
+}
+.cns-sectionhead__more {
+  margin-left: auto; font-size: var(--gs-fs-small); font-weight: var(--gs-fw-medium);
+  color: var(--gs-color-link); text-decoration: none;
+}
+.cns-sectionhead__more:hover { text-decoration: underline; }
+
+.cns-tag {
+  display: inline-flex; align-items: center;
+  padding: 2px var(--gs-space-3);
+  border-radius: var(--gs-radius-pill);
+  background: var(--gs-linen-200); color: var(--gs-color-text-muted);
+  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-medium);
+}
+.cns-tag--warn { background: var(--gs-warning-100); color: var(--gs-warning-700); }
+.cns-tag--live { background: var(--gs-leaf-100); color: var(--gs-leaf-700); }
+
+.cns-h3 {
+  margin: 0; font-size: var(--gs-fs-h4); font-weight: var(--gs-fw-semibold);
+  letter-spacing: var(--gs-ls-tight);
 }
 
 /* Cards for the things somebody has to act on. */
@@ -1016,6 +1223,8 @@
 }
 .cns-card__label { font-size: var(--gs-fs-small); color: var(--gs-color-text-muted); }
 .cns-card__note { font-size: var(--gs-fs-xs); color: var(--gs-success-700); }
+.cns-card__note--warn { color: var(--gs-warning-700); font-weight: var(--gs-fw-semibold); }
+.cns-cards + .cns-notice { margin-top: var(--gs-space-4); }
 .cns-card--warn { border-left: 4px solid var(--gs-warning-700); }
 .cns-card--warn .cns-card__value { color: var(--gs-warning-700); }
 .cns-card--warn .cns-card__icon { background: var(--gs-warning-100); color: var(--gs-warning-700); }
@@ -1053,20 +1262,122 @@
   letter-spacing: var(--gs-ls-caps); color: var(--gs-color-text-muted);
 }
 
-/* The handful of screens worth a shortcut. */
-.cns-jump { display: flex; flex-wrap: wrap; gap: var(--gs-space-2); }
-.cns-jump__item {
-  display: inline-flex; align-items: center; gap: var(--gs-space-2);
-  padding: var(--gs-space-2) var(--gs-space-4);
+/* A programme: its name and what it is, then its figures. */
+.cns-programme {
+  padding: var(--gs-space-5);
   background: var(--gs-color-surface);
   border: 1px solid var(--gs-color-border);
-  border-radius: var(--gs-radius-pill);
-  color: inherit; text-decoration: none; font-size: var(--gs-fs-small);
-  transition: border-color var(--gs-dur) var(--gs-ease),
-              background var(--gs-dur) var(--gs-ease);
+  border-radius: var(--gs-radius-lg);
 }
-.cns-jump__item:hover { border-color: var(--gs-leaf-500); background: var(--gs-leaf-100); }
-.cns-jump__item .cns-icon { color: var(--gs-leaf-600); }
+.cns-programme + .cns-programme { margin-top: var(--gs-space-4); }
+.cns-programme__head {
+  display: flex; align-items: flex-start; gap: var(--gs-space-4);
+  margin-bottom: var(--gs-space-4);
+}
+.cns-programme__n {
+  flex: none; display: grid; place-items: center;
+  width: 2.5rem; height: 2.5rem; border-radius: 50%;
+  background: var(--gs-leaf-500); color: var(--gs-linen-0);
+  font-weight: var(--gs-fw-semibold);
+}
+.cns-programme__words { flex: 1 1 auto; min-width: 0; }
+.cns-programme__name {
+  margin: 0; font-size: var(--gs-fs-h4); font-weight: var(--gs-fw-semibold);
+  letter-spacing: var(--gs-ls-tight); text-transform: uppercase;
+}
+.cns-programme__blurb { margin: var(--gs-space-1) 0 0; font-size: var(--gs-fs-small); color: var(--gs-color-text-muted); }
+.cns-programme .cns-figure { background: var(--gs-color-bg); }
+
+/* Jump to: the everyday screens in the menu's two halves, each a row to
+   open the list with a "New" beside it to go straight to the form. */
+.cns-jumpgrid {
+  display: grid; gap: var(--gs-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+.cns-jumpcol {
+  padding: var(--gs-space-4) var(--gs-space-5) var(--gs-space-5);
+  background: var(--gs-color-surface);
+  border: 1px solid var(--gs-color-border);
+  border-top: 3px solid var(--gs-leaf-500);
+  border-radius: var(--gs-radius-lg);
+}
+.cns-jumpcol__title {
+  margin: 0 0 var(--gs-space-3);
+  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
+  letter-spacing: var(--gs-ls-caps); text-transform: uppercase;
+  color: var(--gs-color-text-muted);
+}
+.cns-jumplist { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--gs-space-2); }
+.cns-jumplist__item { display: flex; align-items: stretch; gap: var(--gs-space-2); }
+.cns-jumplist__open {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center; gap: var(--gs-space-3);
+  padding: var(--gs-space-2) var(--gs-space-3);
+  border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-md);
+  color: var(--gs-color-text); text-decoration: none;
+  font-size: var(--gs-fs-small); font-weight: var(--gs-fw-medium);
+  transition: border-color var(--gs-dur-fast) var(--gs-ease), background var(--gs-dur-fast) var(--gs-ease);
+}
+.cns-jumplist__icon {
+  flex: none; display: grid; place-items: center;
+  width: 2rem; height: 2rem; border-radius: var(--gs-radius-sm);
+  background: var(--gs-leaf-100); color: var(--gs-leaf-700);
+}
+.cns-jumplist__label { flex: 1 1 auto; }
+.cns-jumplist__go {
+  color: var(--gs-color-text-muted);
+  transition: transform var(--gs-dur-fast) var(--gs-ease), color var(--gs-dur-fast) var(--gs-ease);
+}
+.cns-jumplist__open:hover { border-color: var(--gs-leaf-500); background: var(--cns-hover-bg); }
+.cns-jumplist__open:hover .cns-jumplist__go { transform: translateX(3px); color: var(--gs-leaf-700); }
+.cns-jumplist__new {
+  flex: none; display: inline-flex; align-items: center; gap: var(--gs-space-1);
+  padding: 0 var(--gs-space-3);
+  border: 1px dashed var(--gs-color-border-strong); border-radius: var(--gs-radius-md);
+  color: var(--gs-color-link); text-decoration: none;
+  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
+}
+.cns-jumplist__new:hover { border-style: solid; border-color: var(--gs-leaf-500); background: var(--gs-leaf-100); }
+
+/* Recent changes: who, what they did, to what, where and when, and a way
+   to the record. The verb is coloured by what it did. */
+.cns-log {
+  margin: 0; padding: 0; list-style: none;
+  border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-lg);
+  background: var(--gs-color-surface);
+}
+.cns-log__item {
+  display: flex; align-items: center; gap: var(--gs-space-4);
+  padding: var(--gs-space-3) var(--gs-space-5);
+  border-bottom: 1px solid var(--gs-color-border);
+}
+.cns-log__item:last-child { border-bottom: 0; }
+.cns-log__item:hover { background: var(--cns-hover-bg); }
+.cns-log__avatar {
+  flex: none; display: grid; place-items: center;
+  width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  background: var(--gs-leaf-100); color: var(--gs-leaf-700);
+  font-size: var(--gs-fs-small); font-weight: var(--gs-fw-semibold);
+}
+.cns-log__body { flex: 1 1 auto; min-width: 0; }
+.cns-log__line { margin: 0; font-size: var(--gs-fs-small); overflow-wrap: anywhere; }
+.cns-log__who { font-weight: var(--gs-fw-semibold); }
+.cns-log__action {
+  display: inline-block; margin: 0 var(--gs-space-1);
+  padding: 0 var(--gs-space-2); border-radius: var(--gs-radius-pill);
+  background: var(--gs-info-100); color: var(--gs-info-700);
+  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
+}
+.cns-log__action--create, .cns-log__action--publish { background: var(--gs-leaf-100); color: var(--gs-leaf-700); }
+.cns-log__action--delete { background: var(--gs-danger-100); color: var(--gs-danger-700); }
+.cns-log__action--unpublish { background: var(--gs-warning-100); color: var(--gs-warning-700); }
+.cns-log__what { font-weight: var(--gs-fw-medium); }
+.cns-log__meta {
+  display: flex; flex-wrap: wrap; gap: var(--gs-space-2);
+  margin: 2px 0 0; font-size: var(--gs-fs-xs); color: var(--gs-color-text-muted);
+}
+.cns-log__where { color: var(--gs-color-link); font-weight: var(--gs-fw-medium); }
+.cns-log__details { flex: none; }
 
 /* Something that needs saying, with the command to fix it. */
 .cns-notice {
@@ -1092,6 +1403,8 @@
 
 @media (max-width: 575.98px) {
   .cns-welcome { align-items: flex-start; }
+  .cns-log__item { flex-wrap: wrap; padding-inline: var(--gs-space-4); }
+  .cns-log__details { margin-left: calc(2.25rem + var(--gs-space-4)); }
   .cns-card { grid-template-columns: 1fr; }
   .cns-card__icon { grid-row: auto; margin-bottom: var(--gs-space-2); }
 }
@@ -1184,17 +1497,13 @@
    so nothing here is a light-mode grey that disappears at night.
    -------------------------------------------------------------------------- */
 
-.cns-nav__item:hover, .cns-nav__parent:hover { background: var(--cns-hover-bg); }
-.cns-nav__item.is-current:hover { background: var(--gs-leaf-100); }
+.cns-nav__item:hover, .cns-nav__parent:hover { background: var(--cns-side-hover); }
+.cns-nav__item.is-current:hover { background: var(--cns-side-current); }
 
 .cns-card:hover, .cns-figure:hover {
   border-color: var(--cns-hover-line);
   box-shadow: var(--cns-raise);
   transform: translateY(-1px);
-}
-.cns-jump__item:hover {
-  border-color: var(--cns-hover-line);
-  background: var(--cns-hover-bg);
 }
 .cns-table tbody tr:hover { background: var(--cns-hover-bg); }
 .cns-rowlink:hover { text-decoration: underline; }

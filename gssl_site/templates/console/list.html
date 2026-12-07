@@ -13,7 +13,8 @@
     </div>
     <div class="cns-head__actions">
       {% if module.extra.exportable %}
-        <a class="cns-btn" href="{{ module.export_url }}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">
+        <a class="cns-btn" href="{{ module.export_url }}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}"
+           data-cns-export="{{ module.export_url }}">
           <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-external"></use></svg>
           Export this list
         </a>
@@ -27,47 +28,80 @@
     </div>
   </header>
 
+  {% comment %}
+    The filters apply as they change: console.js fetches the list again on
+    every keystroke (after a pause) and every choice, and swaps in the
+    results below. With JavaScript off the Apply button does the same job.
+  {% endcomment %}
   {% if module.search_fields or module.filters %}
-    <form class="cns-toolbar" method="get" action="">
-      {% if module.search_fields %}
-        <div class="cns-search">
-          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-search"></use></svg>
-          <label class="cns-sr" for="cns-q">Search {{ module.label_plural|lower }}</label>
-          <input class="cns-input" id="cns-q" type="search" name="q" value="{{ search }}"
-                 placeholder="Search {{ module.label_plural|lower }}">
-        </div>
-      {% endif %}
+    <form class="cns-filters" method="get" action="" data-cns-live role="search" aria-labelledby="cns-filters-title">
+      <div class="cns-filters__head">
+        <h2 class="cns-filters__title" id="cns-filters-title">
+          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-filter"></use></svg>
+          Filters
+        </h2>
+        <a class="cns-filters__clear" href="{{ module.url }}" data-cns-clear{% if not is_filtered %} hidden{% endif %}>Clear all</a>
+      </div>
+      <div class="cns-filters__row">
+        {% if module.search_fields %}
+          <div class="cns-filters__field cns-filters__field--search">
+            <label class="cns-filters__label" for="cns-q">Search</label>
+            <div class="cns-search">
+              <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-search"></use></svg>
+              <input class="cns-input" id="cns-q" type="search" name="q" value="{{ search }}"
+                     placeholder="Search {{ module.label_plural|lower }}" autocomplete="off">
+            </div>
+          </div>
+        {% endif %}
 
-      {% for control in filter_controls %}
-        <div class="cns-filter">
-          <label class="cns-sr" for="cns-f-{{ control.filter.name }}">{{ control.filter.heading }}</label>
-          <select class="cns-select" id="cns-f-{{ control.filter.name }}" name="{{ control.filter.name }}" data-autosubmit>
-            <option value="">{{ control.filter.heading }}: any</option>
-            {% for value, label in control.options %}
-              <option value="{{ value }}"{% if control.value == value %} selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      {% endfor %}
+        {% for control in filter_controls %}
+          {% if control.range %}
+            <fieldset class="cns-filters__field cns-filters__field--range">
+              <legend class="cns-filters__label">{{ control.filter.heading }}</legend>
+              <div class="cns-range">
+                <input class="cns-input" type="date" name="{{ control.from_name }}" value="{{ control.from }}"
+                       aria-label="{{ control.filter.heading }} from">
+                <span class="cns-range__to" aria-hidden="true">to</span>
+                <input class="cns-input" type="date" name="{{ control.to_name }}" value="{{ control.to }}"
+                       aria-label="{{ control.filter.heading }} to">
+              </div>
+            </fieldset>
+          {% else %}
+            <div class="cns-filters__field">
+              <label class="cns-filters__label" for="cns-f-{{ control.filter.name }}">{{ control.filter.heading }}</label>
+              <select class="cns-select" id="cns-f-{{ control.filter.name }}" name="{{ control.filter.name }}">
+                <option value="">Any</option>
+                {% for value, label in control.options %}
+                  <option value="{{ value }}"{% if control.value == value %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          {% endif %}
+        {% endfor %}
 
-      {% if sort %}
-        <input type="hidden" name="sort" value="{{ sort }}">
-        <input type="hidden" name="dir" value="{{ direction }}">
-      {% endif %}
+        {% if sort %}
+          <input type="hidden" name="sort" value="{{ sort }}">
+          <input type="hidden" name="dir" value="{{ direction }}">
+        {% endif %}
 
-      <button class="cns-btn" type="submit">Apply</button>
-      {% if is_filtered %}<a class="cns-btn cns-btn--quiet" href="{{ module.url }}">Clear</a>{% endif %}
+        <button class="cns-btn cns-filters__apply" type="submit">Apply</button>
+      </div>
     </form>
   {% endif %}
 
+  <div class="cns-results" data-cns-results aria-live="polite">
   {% if rows %}
+    <p class="cns-results__count">
+      {% if page_obj %}Showing <strong>{{ page_obj.start_index }}–{{ page_obj.end_index }}</strong> of <strong>{{ page_obj.paginator.count }}</strong>{% else %}<strong>{{ total }}</strong>{% endif %}
+      {{ module.label_plural|lower }}{% if is_filtered %} matching the filters{% endif %}
+    </p>
     <div class="cns-tablewrap">
       <table class="cns-table" data-module="{{ module.slug }}" data-source="{{ data_url }}">
         <thead>
           <tr>
             {% if may_reorder %}<th class="cns-th cns-th--drag"><span class="cns-sr">Order</span></th>{% endif %}
             {% for heading in headings %}
-              <th class="cns-th{% if heading.column.align %} is-{{ heading.column.align }}{% endif %}"
+              <th class="cns-th{% if heading.column.align %} is-{{ heading.column.align }}{% endif %}{% if heading.column.style %} cns-th--{{ heading.column.style }}{% endif %}"
                   {% if heading.state == 'asc' %}aria-sort="ascending"{% elif heading.state == 'desc' %}aria-sort="descending"{% endif %}>
                 {% if heading.url %}
                   <a class="cns-sortlink" href="{{ heading.url }}">
@@ -91,7 +125,8 @@
                 </td>
               {% endif %}
               {% for pair in row.cells %}
-                <td class="cns-td{% if pair.column.align %} is-{{ pair.column.align }}{% endif %}{% if pair.column.truncate %} is-wrap{% endif %}">
+                <td class="cns-td{% if pair.column.align %} is-{{ pair.column.align }}{% endif %}{% if pair.column.truncate %} is-wrap{% endif %}{% if pair.column.style %} cns-td--{{ pair.column.style }}{% endif %}"
+                    data-label="{{ pair.column.heading }}">
                   {% if pair.column.link %}
                     <a class="cns-rowlink" href="{{ row.url }}">{% include "console/partials/_cell.html" with cell=pair.cell %}</a>
                   {% else %}
@@ -100,20 +135,25 @@
                 </td>
               {% endfor %}
               <td class="cns-td cns-td--actions">
-                <a class="cns-btn cns-btn--sm" href="{{ row.url }}">{% if may_edit %}Edit{% else %}Open{% endif %}</a>
-                {% if may_publish %}
-                  <form class="cns-inlineform" method="post" action="{{ row.publish_url }}">
-                    {% csrf_token %}
-                    <input type="hidden" name="back" value="{{ request.get_full_path }}">
-                    <button class="cns-btn cns-btn--sm cns-btn--quiet" type="submit">{{ row.publish_label }}</button>
-                  </form>
-                {% endif %}
-                {% if may_delete %}
-                  <a class="cns-btn cns-btn--sm cns-btn--danger" href="{{ row.delete_url }}">
-                    <svg class="cns-icon cns-icon--sm" aria-hidden="true"><use href="#cns-i-trash"></use></svg>
-                    <span class="cns-sr">Delete {{ row.object }}</span>
+                <div class="cns-rowactions">
+                  <a class="cns-btn cns-btn--sm cns-btn--edit" href="{{ row.url }}">
+                    <svg class="cns-icon cns-icon--sm" aria-hidden="true"><use href="#cns-i-edit"></use></svg>
+                    {% if may_edit %}Edit{% else %}Open{% endif %}
                   </a>
-                {% endif %}
+                  {% if may_publish %}
+                    <form class="cns-inlineform" method="post" action="{{ row.publish_url }}">
+                      {% csrf_token %}
+                      <input type="hidden" name="back" value="{{ request.get_full_path }}">
+                      <button class="cns-btn cns-btn--sm cns-btn--quiet" type="submit">{{ row.publish_label }}</button>
+                    </form>
+                  {% endif %}
+                  {% if may_delete %}
+                    <a class="cns-btn cns-btn--sm cns-btn--danger" href="{{ row.delete_url }}">
+                      <svg class="cns-icon cns-icon--sm" aria-hidden="true"><use href="#cns-i-trash"></use></svg>
+                      Delete<span class="cns-sr"> {{ row.object }}</span>
+                    </a>
+                  {% endif %}
+                </div>
               </td>
             </tr>
           {% endfor %}
@@ -136,4 +176,5 @@
       {% endif %}
     </div>
   {% endif %}
+  </div>
 {% endblock %}

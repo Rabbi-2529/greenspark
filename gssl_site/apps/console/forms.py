@@ -171,7 +171,15 @@ class ConsoleAuthenticationForm(ConsoleFormMixin, AuthenticationForm):
 
     A non-staff account is refused with the same message as a wrong password,
     so the form never reveals which addresses have accounts.
+
+    "Remember me" keeps the session for CONSOLE_REMEMBER_SECONDS and lifts
+    the idle sign-out; unticked, the session ends with the browser.
     """
+
+    remember = forms.BooleanField(
+        label="Remember me", required=False,
+        help_text="Stay signed in on this device. Leave it unticked on a shared computer.",
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

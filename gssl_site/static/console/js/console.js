@@ -1,8 +1,9 @@
 /* ==========================================================================
    Green Spark — website console
    Progressive enhancement only. Every screen works with JavaScript off: the
-   filters have an Apply button, ordering falls back to the sort field on the
-   form, and nothing here is required to save a change.
+   filters have an Apply button (hidden once they apply themselves),
+   ordering falls back to the sort field on the form, and nothing here is
+   required to save a change.
    No inline scripts and no inline styles: the console runs under the site's
    own Content-Security-Policy.
    ========================================================================== */
@@ -24,6 +25,83 @@
         var form = select.closest("form");
         if (form) form.requestSubmit ? form.requestSubmit() : form.submit();
       });
+    });
+  }
+
+  /* ---- A list filters as you type ---------------------------------------
+     Every keystroke in the search (after a short pause) and every change to
+     a filter fetches the same page with the new query and swaps in its
+     results, so there is no Apply to press. The address bar follows, so
+     the filtered list can be bookmarked or sent, and the export link
+     exports what is on the screen.
+
+     If the fetch fails the form is submitted the ordinary way, which is
+     also what happens with JavaScript off. From a file on disk there is no
+     server to ask, so nothing happens at all. */
+
+  function liveQuery(form) {
+    var params = new URLSearchParams();
+    new FormData(form).forEach(function (value, key) {
+      if (typeof value === "string" && value.trim() !== "") params.append(key, value.trim());
+    });
+    return params.toString();
+  }
+
+  function wireLiveFilters() {
+    var form = document.querySelector("form[data-cns-live]");
+    var results = document.querySelector("[data-cns-results]");
+    if (!form || !results || !window.fetch || !window.DOMParser || !window.URLSearchParams) return;
+
+    var clear = form.querySelector("[data-cns-clear]");
+    var exportLink = document.querySelector("[data-cns-export]");
+    var timer = null;
+    var latest = 0;
+    form.classList.add("is-live");
+
+    function run() {
+      window.clearTimeout(timer);
+      var query = liveQuery(form);
+      var url = window.location.pathname + (query ? "?" + query : "");
+      var mine = ++latest;
+      if (window.location.protocol === "file:") return;
+      results.setAttribute("aria-busy", "true");
+
+      fetch(url, {
+        credentials: "same-origin",
+        headers: { "X-Requested-With": "XMLHttpRequest" }
+      }).then(function (response) {
+        if (!response.ok) throw new Error(String(response.status));
+        return response.text();
+      }).then(function (html) {
+        if (mine !== latest) return;          /* a newer one is on its way */
+        var fresh = new DOMParser().parseFromString(html, "text/html")
+          .querySelector("[data-cns-results]");
+        if (!fresh) throw new Error("no results in the page");
+        results.innerHTML = fresh.innerHTML;
+        results.removeAttribute("aria-busy");
+        window.history.replaceState(null, "", url);
+        if (exportLink) {
+          exportLink.href = exportLink.getAttribute("data-cns-export") + (query ? "?" + query : "");
+        }
+        if (clear) clear.hidden = !query.replace(/(^|&)(sort|dir)=[^&]*/g, "");
+        wireReorder();
+      }).catch(function () {
+        if (mine === latest) form.submit();
+      });
+    }
+
+    form.addEventListener("input", function (event) {
+      if (event.target.matches("input[type=search], input[type=text]")) {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(run, 250);
+      }
+    });
+    form.addEventListener("change", function (event) {
+      if (event.target.matches("select, input[type=date]")) run();
+    });
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      run();
     });
   }
 
@@ -80,6 +158,8 @@
     document.querySelectorAll("tbody[data-sortable]").forEach(function (body) {
       var dragging = null;
 
+      if (body.getAttribute("data-wired")) return;
+      body.setAttribute("data-wired", "1");
       rowsOf(body).forEach(function (row) {
         var handle = row.querySelector(".cns-drag");
         if (!handle) return;
@@ -210,6 +290,7 @@
 
   function start() {
     wireAutoSubmit();
+    wireLiveFilters();
     wireUnsavedGuard();
     wireReorder();
     wireInlineAdd();

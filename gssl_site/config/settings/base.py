@@ -111,13 +111,18 @@ CONSOLE_URL = env("DJANGO_CONSOLE_URL", "office/").strip("/") + "/"
 # shared office machines, so the window is deliberately short.
 CONSOLE_IDLE_SECONDS = env_int("DJANGO_CONSOLE_IDLE_SECONDS", 2 * 60 * 60)
 
+# How long "Remember me" keeps someone signed in without using the console.
+# Each visit starts the count again, so someone who opens it every month is
+# never asked again; a remembered session is not signed out for being idle.
+CONSOLE_REMEMBER_SECONDS = env_int("DJANGO_CONSOLE_REMEMBER_SECONDS", 30 * 24 * 60 * 60)
+
 # Failed sign-ins per address+visitor before the form stops answering, and for
 # how long. The same cache-counter approach as the enquiry form.
 CONSOLE_LOGIN_MAX_ATTEMPTS = env_int("DJANGO_CONSOLE_LOGIN_MAX_ATTEMPTS", 8)
 CONSOLE_LOGIN_LOCKOUT_SECONDS = env_int("DJANGO_CONSOLE_LOGIN_LOCKOUT_SECONDS", 15 * 60)
 
 # Rows per page in every console list.
-CONSOLE_PER_PAGE = env_int("DJANGO_CONSOLE_PER_PAGE", 25)
+CONSOLE_PER_PAGE = env_int("DJANGO_CONSOLE_PER_PAGE", 50)
 
 # --- Database ---------------------------------------------------------------
 # Page content is static. The database holds the admin login, sessions and the

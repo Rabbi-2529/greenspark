@@ -50,6 +50,9 @@ class Column:
     link: bool = False       # this cell links to the row's edit page
     align: str = ""          # "" | center | end
     truncate: int = 0        # characters before an ellipsis; 0 means no limit
+    # How the cell is set, so each column of a long list reads differently:
+    # title | place | region | phone | tag | date | due | status. "" is plain.
+    style: str = ""
 
     @property
     def heading(self) -> str:
@@ -73,7 +76,7 @@ class Filter:
     # filter lists rows from the database: modules are built when the process
     # starts, long before a query is safe.
     choices: object = ()
-    kind: str = "choice"     # choice | bool
+    kind: str = "choice"     # choice | bool | daterange
     lookup: str = ""         # ORM lookup; defaults to name
 
     @property
@@ -87,6 +90,28 @@ class Filter:
     def resolved_choices(self) -> list[tuple[str, str]]:
         raw = self.choices() if callable(self.choices) else self.choices
         return [(str(value), str(label)) for value, label in raw]
+
+    @property
+    def range_names(self) -> tuple[str, str]:
+        """A date range's two query parameters: NAME_from and NAME_to."""
+        return f"{self.name}_from", f"{self.name}_to"
+
+    def range_conditions(self, query) -> dict[str, tuple[str, dict]]:
+        """
+        {parameter: (raw value, {lookup: date})} for whichever ends of a date
+        range were given and are dates. Anything else is ignored, as a bad
+        choice is.
+        """
+        out: dict[str, tuple[str, dict]] = {}
+        for name, op in zip(self.range_names, ("gte", "lte")):
+            raw = (query.get(name) or "").strip()
+            try:
+                day = date.fromisoformat(raw) if raw else None
+            except ValueError:
+                day = None
+            if day is not None:
+                out[name] = (raw, {f"{self.orm}__{op}": day})
+        return out
 
     def options(self) -> list[tuple[str, str]]:
         if self.kind == "bool":
@@ -377,18 +402,29 @@ def display_value(obj, name: str, value) -> str:
 class Registry:
     """Every registered module, in registration order."""
 
-    # The order groups appear in the sidebar: the website's own sections
-    # first, in roughly the order they appear on the site, then the inbox, the
-    # settings and the staff. Anything else is appended.
+    # The order groups appear in the sidebar. Anything else is appended.
     GROUP_ORDER = (
-        # The programme's own records first -- Client, Survey, Product,
-        # Sales and Region, the order the panel Green Spark had before used
-        # -- then the website's content, then the inbox, the settings and
-        # the staff. Web, the page list, comes last of all, in the template.
-        "Clients", "Survey", "Product", "Sales", "Region",
+        # Office work first: the programme's own records -- Client, Survey,
+        # Product, Sales and Region, the order the panel Green Spark had
+        # before used -- then the inbox and the staff. Then website control:
+        # the site's content in roughly the order it appears on the site, and
+        # its settings. Web, the page list, comes last of all, in the template.
+        "Clients", "Survey", "Product", "Sales", "Region", "Messages", "People",
         "Home page", "About us", "Projects", "Events", "Gallery", "News",
-        "FAQ", "Privacy policy", "Messages", "Settings", "People",
+        "FAQ", "Privacy policy", "Settings",
     )
+
+    # The two halves of the menu Green Spark asked for: the office's own work
+    # -- the programme's records, the inbox and the staff -- and everything
+    # that changes the website. A group not named here is website control,
+    # which is what anything new in this panel has so far turned out to be.
+    OFFICE_WORK = "Office work"
+    WEBSITE_CONTROL = "Website control"
+    OFFICE_GROUPS = ("Clients", "Survey", "Product", "Sales", "Region", "Messages", "People")
+
+    @classmethod
+    def category_of(cls, group: str) -> str:
+        return cls.OFFICE_WORK if group in cls.OFFICE_GROUPS else cls.WEBSITE_CONTROL
 
     def __init__(self):
         self._modules: dict[str, Module] = {}
@@ -472,6 +508,7 @@ class Registry:
                 "modules": groups[name],
                 "icon": self.GROUP_ICONS.get(name) or groups[name][0].icon,
                 "has_current": any(m.slug == current_slug for m in groups[name]),
+                "category": self.category_of(name),
             }
             for name in ordered
         ]
@@ -506,6 +543,7 @@ class Registry:
         groups.append({
             "name": "Settings", "items": [entry], "modules": [],
             "icon": "settings", "has_current": entry["is_current"],
+            "category": Registry.category_of("Settings"),
         })
 
     @staticmethod

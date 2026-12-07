@@ -102,6 +102,11 @@ class ModuleQueryMixin(ModuleMixin):
         """Returns (queryset, {filter name: raw value}) for valid values only."""
         active: dict[str, str] = {}
         for item in self.module.filters:
+            if item.kind == "daterange":
+                for name, (raw, condition) in item.range_conditions(self.request.GET).items():
+                    active[name] = raw
+                    qs = qs.filter(**condition)
+                continue
             raw = self.request.GET.get(item.name, "").strip()
             if not raw:
                 continue
@@ -198,14 +203,22 @@ class ModuleListView(ModuleQueryMixin, ListView):
         }
 
     def filter_controls(self) -> list[dict]:
-        return [
-            {
+        controls = []
+        for item in self.module.filters:
+            if item.kind == "daterange":
+                start, end = item.range_names
+                controls.append({
+                    "filter": item, "range": True,
+                    "from_name": start, "from": self.active_filters.get(start, ""),
+                    "to_name": end, "to": self.active_filters.get(end, ""),
+                })
+                continue
+            controls.append({
                 "filter": item,
                 "options": item.options(),
                 "value": self.active_filters.get(item.name, ""),
-            }
-            for item in self.module.filters
-        ]
+            })
+        return controls
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
