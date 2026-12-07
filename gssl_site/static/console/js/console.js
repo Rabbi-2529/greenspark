@@ -428,17 +428,12 @@
      switch: flip the attribute now, so it is instant, and write the cookie
      so the next page arrives right.
 
-     With no choice yet the CSS is following the operating system, so the
-     first press has to flip away from whatever that currently is -- which is
-     what matchMedia answers.
+     With no choice yet the panel is light, so the first press goes dark.
   -------------------------------------------------------------------------- */
 
   function currentTheme() {
     var chosen = document.body.getAttribute("data-cns-theme");
-    if (chosen === "light" || chosen === "dark") return chosen;
-    return window.matchMedia &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark" : "light";
+    return chosen === "dark" ? "dark" : "light";
   }
 
   function wireThemeSwitch() {

@@ -16,7 +16,7 @@
   the body here, so the right one is in the first byte of the response:
   the usual trick -- a snippet of script in the head -- is an inline
   script, which this panel's CSP refuses. With no cookie there is no
-  attribute and the CSS follows the operating system.
+  attribute and the panel is light.
 {% endcomment %}
 <body class="cns"{% if console_theme %} data-cns-theme="{{ console_theme }}"{% endif %}>
 {% include "console/partials/icons.html" %}
@@ -44,7 +44,7 @@
     <div class="cns-side__menu">
     <a class="cns-nav__item{% if not module and not current_page %} is-current{% endif %}" href="{% url 'console:dashboard' %}">
       <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-dashboard"></use></svg>
-      Overview
+      Dashboard
     </a>
 
     {% comment %}
@@ -56,7 +56,7 @@
     {% endcomment %}
     {% regroup console_nav by category as sections %}
     {% for section in sections %}
-      <p class="cns-nav__eyebrow">{{ section.grouper }}</p>
+      <p class="cns-nav__eyebrow cns-nav__eyebrow--{% if section.grouper == "Office work" %}office{% else %}web{% endif %}">{{ section.grouper }}</p>
       {% for group in section.list %}
         {% with open=group.has_current %}
         <details class="cns-nav__group"{% if open %} open{% endif %}>

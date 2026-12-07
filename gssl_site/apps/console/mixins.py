@@ -37,7 +37,7 @@ def chosen_theme(request) -> str:
     """
     Light or dark, if whoever is looking has said which.
 
-    "" means they have not, and the stylesheet follows the operating system.
+    "" means they have not, and the panel is light.
     Anything other than the two names is ignored rather than trusted: it
     arrives in a cookie, and it is written straight into an attribute.
     """

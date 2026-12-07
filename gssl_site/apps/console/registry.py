@@ -461,7 +461,7 @@ class Registry:
         # them (Home, What we do and Projects, Events and News, About us and
         # Gallery), what visitors send through it, and its settings. Web, the page list, comes last of
         # all, in the template.
-        "Clients", "Survey", "Product", "Sales", "Region", "People",
+        "Clients", "Survey", "Product", "Sales", "Region", "The Team",
         "Page text", "Home page", "Projects", "Events", "News", "About us",
         "Gallery", "FAQ", "Privacy policy", "Messages", "Settings",
     )
@@ -473,7 +473,7 @@ class Registry:
     # this panel has so far turned out to be.
     OFFICE_WORK = "Office work"
     WEBSITE_CONTROL = "Website control"
-    OFFICE_GROUPS = ("Clients", "Survey", "Product", "Sales", "Region", "People")
+    OFFICE_GROUPS = ("Clients", "Survey", "Product", "Sales", "Region", "The Team")
 
     @classmethod
     def category_of(cls, group: str) -> str:
@@ -516,7 +516,7 @@ class Registry:
         "Sales": "cart",
         "Region": "layers",
         "Settings": "settings",
-        "People": "people",
+        "The Team": "people",
     }
 
     def for_page(self, user, page_name: str) -> list["Module"]:

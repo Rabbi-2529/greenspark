@@ -119,7 +119,7 @@ class AccessTests(TestCase):
         self.assertTrue(ok)
         response = self.client.get(reverse("console:dashboard"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Overview")
+        self.assertContains(response, "Dashboard")
 
     def test_an_unknown_module_is_404(self):
         self.client.force_login(self.editor)

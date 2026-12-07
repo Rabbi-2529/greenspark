@@ -785,7 +785,7 @@ class StaffForm(ConsoleModelForm):
         label="Role",
         choices=(READ_ONLY,),
         help_text="A new account starts read-only until someone gives it a role. "
-                  "Roles are made and changed under People › Roles.",
+                  "Roles are made and changed under The Team › Roles.",
     )
 
     class Meta:

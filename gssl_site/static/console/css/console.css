@@ -115,46 +115,10 @@
    The same forest, at night: the page is the logo's ink taken darker, a card
    a step lighter, and the green brightens so it still reads as green on it.
 
-   It follows the operating system, and the switch in the bar overrides it
-   for whoever wants the other one. Both are the same values; nothing below
-   this block knows which mode it is in.
+   Light is the default, as Green Spark asked; the switch in the bar turns
+   this on for whoever wants it. Nothing below this block knows which mode
+   it is in.
    -------------------------------------------------------------------------- */
-
-@media (prefers-color-scheme: dark) {
-  .cns:not([data-cns-theme="light"]) {
-    --gs-color-bg: #07140F;
-    --gs-color-surface: #0E2019;
-    --gs-color-text: #EEF5F0;
-    --gs-color-text-muted: #9DB2A6;
-    --gs-color-border: #1C3429;
-    --gs-color-border-strong: #2A4638;
-    --gs-color-link: #3DDC74;
-    --gs-ink-900: #EEF5F0;
-    --gs-linen-50: #0B1C15;
-    --gs-linen-100: #13291F;
-    --gs-linen-200: #1C3429;
-    --gs-leaf-100: #0F3320;
-    --gs-leaf-700: #3DDC74;
-    --gs-success-700: #3DDC74;
-    --gs-success-100: #0F3320;
-    --gs-danger-100: #3B1A1A;
-    --gs-danger-700: #FF6B6B;
-    --gs-warning-100: #3A2A10;
-    --gs-warning-700: #F2B54B;
-    --gs-info-100: #0F2A38;
-    --gs-info-700: #6CC4EA;
-    --gs-prog-cookstove-tint: #3A2114;
-    --gs-prog-cookstove-ink: #F4A574;
-    --cns-side-bg: #050F0B;
-    --cns-side-line: #13261E;
-    --cns-hover-bg: #13291F;
-    --cns-hover-line: #345646;
-    --cns-raise: 0 4px 14px rgba(0, 0, 0, .45);
-    --gs-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
-    --gs-shadow-md: 0 2px 10px rgba(0, 0, 0, .45);
-    color-scheme: dark;
-  }
-}
 
 .cns[data-cns-theme="dark"] {
   --gs-color-bg: #07140F;
@@ -359,6 +323,12 @@
 .cns-nav__eyebrow::after {
   content: ""; flex: 1 1 auto; height: 1px; background: var(--cns-side-line);
 }
+/* The two halves of the menu, each in its own colour so they tell apart at
+   a glance: the logo's spark for the office, the water blue for the site. */
+.cns-nav__eyebrow--office { color: var(--gs-spark-400); }
+.cns-nav__eyebrow--web { color: var(--gs-prog-water); }
+.cns-nav__eyebrow--office::after,
+.cns-nav__eyebrow--web::after { background: currentColor; opacity: .35; }
 
 .cns-nav__group { margin-bottom: var(--gs-space-1); }
 
@@ -1760,12 +1730,6 @@ select.cns-select:not([multiple]) {
 .cns-themeswitch .cns-icon { width: 1rem; height: 1rem; }
 .cns-themeswitch__dark, .cns-themeswitch .cns-icon--moon { display: none; }
 
-@media (prefers-color-scheme: dark) {
-  .cns:not([data-cns-theme="light"]) .cns-themeswitch__light,
-  .cns:not([data-cns-theme="light"]) .cns-themeswitch .cns-icon--sun { display: none; }
-  .cns:not([data-cns-theme="light"]) .cns-themeswitch__dark { display: inline; }
-  .cns:not([data-cns-theme="light"]) .cns-themeswitch .cns-icon--moon { display: inline-block; }
-}
 .cns[data-cns-theme="dark"] .cns-themeswitch__light,
 .cns[data-cns-theme="dark"] .cns-themeswitch .cns-icon--sun { display: none; }
 .cns[data-cns-theme="dark"] .cns-themeswitch__dark { display: inline; }

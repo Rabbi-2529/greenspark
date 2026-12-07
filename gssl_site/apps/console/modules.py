@@ -1345,7 +1345,7 @@ registry.register(Module(
 # What an empty one of these lists says. "Previous data not showing" was
 # asked of the Clients screen, so that is where the answer belongs.
 EMPTY_HINT = (
-    "These come from the old panel. The Overview says how to bring them over "
+    "These come from the old panel. The Dashboard says how to bring them over "
     "- until then the list is empty because nothing has been imported, not "
     "because nothing exists."
 )
@@ -1710,7 +1710,7 @@ registry.register(Module(
     model=User,
     label="Staff account",
     label_plural="Staff accounts",
-    group="People",
+    group="The Team",
     icon="people",
     blurb="Who can sign in to the console, and what each of them may do.",
 
@@ -1740,7 +1740,7 @@ registry.register(Module(
     model=Role,
     label="Role",
     label_plural="Roles",
-    group="People",
+    group="The Team",
     icon="settings",
     blurb="What each kind of account may do, screen by screen. Give someone a "
           "role on their staff account.",
@@ -1769,7 +1769,7 @@ registry.register(Module(
     model=AuditEntry,
     label="Activity entry",
     label_plural="Activity",
-    group="People",
+    group="The Team",
     icon="history",
     blurb="Every change made in the console, who made it and when.",
 
