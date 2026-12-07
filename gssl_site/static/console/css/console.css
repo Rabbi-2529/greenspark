@@ -761,26 +761,116 @@
   background: var(--gs-linen-50);
 }
 
-/* ---- Sign-in ------------------------------------------------------------- */
+/* ---- Sign-in -------------------------------------------------------------
+   The brand on the left and the form on the right, stacked on a narrow
+   screen. The banner is the site's own deep green in either mode, as its
+   footer is, so the light logo reads on it. Everything arrives once, in a
+   short rise; only the glow and the spark keep moving, slowly, and none of
+   it moves for anyone who has asked for less motion. */
 
-.cns--auth { min-height: 100vh; display: grid; place-items: center; background: var(--gs-ink-900); }
-.cns-auth { width: 100%; max-width: 26rem; padding: var(--gs-gutter); }
+.cns--auth {
+  --cns-auth-in: var(--gs-dur-slow);
+  --cns-auth-step: calc(var(--gs-dur-fast) / 2);
+  --cns-auth-drift: calc(var(--gs-dur-slide) * 2);
+  min-height: 100vh;
+  background: var(--gs-color-bg);
+}
+.cns-auth {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  min-height: 100vh;
+}
+
+.cns-auth__banner {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: space-between;
+  gap: var(--gs-space-12);
+  padding: var(--gs-space-12);
+  color: var(--gs-color-inverse-text);
+  background: linear-gradient(160deg, var(--gs-ink-700) 0%, var(--gs-ink-800) 45%, var(--gs-ink-950) 100%);
+}
+.cns-auth__banner::before {
+  content: ""; position: absolute; z-index: -1;
+  inset: -20% 10% 30% -30%;
+  background: radial-gradient(closest-side, var(--gs-leaf-500), transparent);
+  opacity: .3;
+  animation: cns-auth-glow var(--cns-auth-drift) var(--gs-ease) infinite alternate;
+}
+.cns-auth__logo {
+  display: block; width: 13rem; height: auto;
+  animation: cns-auth-rise var(--cns-auth-in) var(--gs-ease-out) both;
+}
+.cns-auth__hello { max-width: 30rem; }
+.cns-auth__welcome {
+  margin: 0;
+  font-size: var(--gs-fs-h1); font-weight: var(--gs-fw-semibold);
+  line-height: var(--gs-lh-tight); letter-spacing: var(--gs-ls-tight);
+  color: var(--gs-linen-0);
+  animation: cns-auth-rise var(--cns-auth-in) var(--gs-ease-out) calc(var(--cns-auth-step) * 2) both;
+}
+.cns-auth__lead {
+  margin: var(--gs-space-4) 0 0;
+  font-size: var(--gs-fs-lead); line-height: var(--gs-lh-body);
+  color: var(--gs-color-inverse-muted);
+  animation: cns-auth-rise var(--cns-auth-in) var(--gs-ease-out) calc(var(--cns-auth-step) * 4) both;
+}
+.cns-auth__spark {
+  position: absolute; z-index: -1; right: -6rem; bottom: -6rem;
+  width: 26rem; height: auto; opacity: .14;
+  animation: cns-auth-drift var(--cns-auth-drift) var(--gs-ease) infinite alternate;
+}
+
+.cns-auth__side {
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  padding: var(--gs-space-12) var(--gs-gutter);
+}
 .cns-auth__card {
+  width: 100%; max-width: 26rem;
   padding: var(--gs-space-8);
   border-radius: var(--gs-radius-xl);
   background: var(--gs-color-surface);
   box-shadow: var(--gs-shadow-lg);
+  animation: cns-auth-rise var(--cns-auth-in) var(--gs-ease-out) calc(var(--cns-auth-step) * 3) both;
 }
-.cns-auth__head { margin-bottom: var(--gs-space-6); text-align: center; }
-.cns-auth__head .cns-brand__mark { margin: 0 auto var(--gs-space-4); display: block; width: 2.25rem; height: 2.25rem; box-shadow: inset 0 0 0 4px var(--gs-color-surface), 0 0 0 1px var(--gs-leaf-600); }
+.cns-auth__head { margin-bottom: var(--gs-space-6); }
 .cns-auth__eyebrow {
-  margin: 0; font-size: var(--gs-fs-xs); letter-spacing: var(--gs-ls-caps);
-  text-transform: uppercase; color: var(--gs-color-text-muted);
+  margin: 0; font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
+  letter-spacing: var(--gs-ls-caps); text-transform: uppercase; color: var(--gs-leaf-700);
 }
-.cns-auth__title { margin: var(--gs-space-1) 0 0; font-size: var(--gs-fs-h4); font-weight: var(--gs-fw-semibold); }
+.cns-auth__title { margin: var(--gs-space-1) 0 0; font-size: var(--gs-fs-h3); font-weight: var(--gs-fw-semibold); }
 .cns-auth .cns-form { display: grid; gap: var(--gs-space-5); max-width: none; }
-.cns-auth__foot { margin-top: var(--gs-space-5); text-align: center; font-size: var(--gs-fs-small); }
-.cns-auth__foot .cns-link { color: var(--gs-spark-400); }
+.cns-auth__foot {
+  margin: var(--gs-space-5) 0 0; text-align: center; font-size: var(--gs-fs-small);
+  animation: cns-auth-rise var(--cns-auth-in) var(--gs-ease-out) calc(var(--cns-auth-step) * 5) both;
+}
+.cns-auth__foot .cns-link { color: var(--gs-leaf-700); }
+
+@keyframes cns-auth-rise {
+  from { opacity: 0; transform: translateY(var(--gs-space-4)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cns-auth-glow {
+  from { opacity: .22; transform: none; }
+  to { opacity: .4; transform: translate(var(--gs-space-8), var(--gs-space-6)) scale(1.12); }
+}
+@keyframes cns-auth-drift {
+  from { transform: none; }
+  to { transform: translate(calc(var(--gs-space-6) * -1), calc(var(--gs-space-8) * -1)) rotate(-12deg); }
+}
+
+@media (max-width: 900px) {
+  .cns-auth { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .cns-auth__banner { gap: var(--gs-space-8); padding: var(--gs-space-8) var(--gs-gutter); }
+  .cns-auth__logo { width: 11rem; }
+  .cns-auth__welcome { font-size: var(--gs-fs-h2); }
+  .cns-auth__lead { font-size: var(--gs-fs-body); }
+  .cns-auth__spark { right: -3rem; bottom: -4rem; width: 14rem; }
+  .cns-auth__side { justify-content: flex-start; padding: var(--gs-space-8) var(--gs-gutter); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cns--auth *, .cns--auth *::before { animation: none !important; }
+}
 
 /* ---- Narrow screens ------------------------------------------------------ */
 
