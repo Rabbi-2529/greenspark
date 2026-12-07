@@ -64,3 +64,6 @@ build/
 # A database copied aside before a migration, under any name.
 *.sqlite3.*
 db.sqlite3.*
+
+# Screenshots from the senior-frontend skill's browser checker.
+.ui-check/

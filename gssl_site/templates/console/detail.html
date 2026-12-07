@@ -41,19 +41,51 @@
     <section class="cns-section" aria-labelledby="cns-files">
       <h2 class="cns-h2" id="cns-files">Attached</h2>
       <p class="cns-lede">
-        Kept off the public web, because a grievance may carry a photograph of
-        somebody. Opening one is recorded below.
+        Kept off the public web, because these are records of real people.
+        Opening one is recorded below.
       </p>
-      <ul class="cns-bands">
+      {% comment %}
+        The signed form and the photographs, as the old panel showed them:
+        Image 1, 2 and 3 as pictures, each opening the full photograph. A
+        PDF has no picture; it is a card to open.
+      {% endcomment %}
+      <ul class="cns-files">
         {% for file in files %}
-          <li class="cns-bands__item">
-            <span class="cns-bands__name">{{ file.label }} — {{ file.name }}</span>
+          <li class="cns-files__item">
+            <a class="cns-files__view" href="{{ file.url }}">
+              {% if file.photo %}
+                <img class="cns-files__img" src="{{ file.photo }}" alt="{{ file.label }}" loading="lazy">
+              {% else %}
+                <span class="cns-files__doc" aria-hidden="true">
+                  <svg class="cns-icon"><use href="#cns-i-page"></use></svg>
+                </span>
+              {% endif %}
+            </a>
+            <span class="cns-files__label">{{ file.label }}</span>
+            <span class="cns-files__name">{{ file.name }}</span>
             <a class="cns-btn cns-btn--sm" href="{{ file.url }}">Download</a>
           </li>
         {% endfor %}
       </ul>
     </section>
   {% endif %}
+
+  {% for group in related %}
+    <section class="cns-section" aria-labelledby="cns-related-{{ forloop.counter }}">
+      <h2 class="cns-h2" id="cns-related-{{ forloop.counter }}">{{ group.module.label_plural }} <span class="cns-tag">{{ group.total }}</span></h2>
+      <ul class="cns-bands">
+        {% for row in group.rows %}
+          <li class="cns-bands__item">
+            <span class="cns-bands__name">{{ row.label }}</span>
+            <a class="cns-btn cns-btn--sm" href="{{ row.url }}">Open</a>
+          </li>
+        {% endfor %}
+      </ul>
+      {% if group.total > group.rows|length %}
+        <p class="cns-muted">The first {{ group.rows|length }} of {{ group.total }}.</p>
+      {% endif %}
+    </section>
+  {% endfor %}
 
   {% if staff_form %}
     <section class="cns-section" aria-labelledby="cns-staff">

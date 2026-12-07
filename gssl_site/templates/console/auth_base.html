@@ -12,15 +12,24 @@
 <body class="cns cns--auth">
 {% include "console/partials/icons.html" %}
 <main class="cns-auth" id="cns-main">
-  <div class="cns-auth__card">
-    <div class="cns-auth__head">
-      <span class="cns-brand__mark" aria-hidden="true"></span>
-      <p class="cns-auth__eyebrow">Green Spark Solutions Australia</p>
-      <h1 class="cns-auth__title">{% block heading %}Website console{% endblock %}</h1>
+  <section class="cns-auth__banner" aria-labelledby="cns-auth-welcome">
+    <img class="cns-auth__logo" src="{% static 'img/logo/gssl-logo-light.svg' %}" alt="Green Spark Solutions Australia" width="228" height="52">
+    <div class="cns-auth__hello">
+      <h1 class="cns-auth__welcome" id="cns-auth-welcome">Welcome</h1>
+      <p class="cns-auth__lead">Sign in to keep the Green Spark Solutions website up to date: its pages, projects, events and news.</p>
     </div>
-    {% block content %}{% endblock %}
+    <img class="cns-auth__spark" src="{% static 'img/logo/gssl-mark.svg' %}" alt="" width="100" height="100">
+  </section>
+  <div class="cns-auth__side">
+    <div class="cns-auth__card">
+      <div class="cns-auth__head">
+        <p class="cns-auth__eyebrow">Website console</p>
+        <h2 class="cns-auth__title">{% block heading %}Sign in{% endblock %}</h2>
+      </div>
+      {% block content %}{% endblock %}
+    </div>
+    <p class="cns-auth__foot"><a class="cns-link" href="{{ site_url }}/">Back to the website</a></p>
   </div>
-  <p class="cns-auth__foot"><a class="cns-link" href="{{ site_url }}/">Back to the website</a></p>
 </main>
 </body>
 </html>

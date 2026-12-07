@@ -10,6 +10,7 @@ added in a later phase is covered the day it is registered.
 
 from __future__ import annotations
 
+import datetime
 import io
 import json
 import re
@@ -31,7 +32,7 @@ from apps.content.models import Album, AlbumImage, Page
 from apps.website.models import Enquiry
 
 from . import roles
-from .mixins import SEEN_KEY
+from .mixins import REMEMBER_KEY, SEEN_KEY
 from .models import AuditEntry, Revision
 from .registry import registry
 
@@ -119,7 +120,7 @@ class AccessTests(TestCase):
         self.assertTrue(ok)
         response = self.client.get(reverse("console:dashboard"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Overview")
+        self.assertContains(response, "Dashboard")
 
     def test_an_unknown_module_is_404(self):
         self.client.force_login(self.editor)
@@ -204,7 +205,8 @@ class RoleTests(TestCase):
         """
         self.client.force_login(self.admin)
         body = self.client.get(reverse("console:dashboard")).content.decode()
-        missing = [m.slug for m in registry.all() if m.url() not in body]
+        # Divisions, districts and upazilas are on the Regions page instead.
+        missing = [m.slug for m in registry.all() if m.url() not in body and not m.nav_parent]
         self.assertEqual(missing, [])
         for group in ("Gallery", "Events", "Projects", "FAQ", "Home page"):
             with self.subTest(group=group):
@@ -302,6 +304,38 @@ class SessionTests(TestCase):
     def test_the_timeout_page_says_so(self):
         response = self.client.get(reverse("console:login") + "?timeout=1")
         self.assertContains(response, "sat idle")
+
+    def sign_in(self, remember: bool):
+        data = {"username": "editor", "password": "Pw-console-7781"}
+        if remember:
+            data["remember"] = "on"
+        response = self.client.post(reverse("console:login"), data)
+        self.assertEqual(response.status_code, 302)
+        return self.client.session
+
+    def test_the_sign_in_form_offers_remember_me(self):
+        self.assertContains(self.client.get(reverse("console:login")), 'name="remember"')
+
+    def test_remember_me_keeps_the_session_past_the_browser_and_the_idle_clock(self):
+        session = self.sign_in(remember=True)
+        self.assertTrue(session.get(REMEMBER_KEY))
+        self.assertFalse(session.get_expire_at_browser_close())
+        self.assertEqual(session.get_expiry_age(), settings.CONSOLE_REMEMBER_SECONDS)
+
+        session[SEEN_KEY] = int(time.time()) - settings.CONSOLE_IDLE_SECONDS - 10
+        session.save()
+        self.assertEqual(self.client.get(reverse("console:dashboard")).status_code, 200)
+
+    def test_without_it_the_session_ends_with_the_browser_and_still_idles_out(self):
+        session = self.sign_in(remember=False)
+        self.assertIsNone(session.get(REMEMBER_KEY))
+        self.assertTrue(session.get_expire_at_browser_close())
+
+        session[SEEN_KEY] = int(time.time()) - settings.CONSOLE_IDLE_SECONDS - 10
+        session.save()
+        response = self.client.get(reverse("console:dashboard"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("timeout=1", response["Location"])
 
 
 @override_settings(CONSOLE_LOGIN_MAX_ATTEMPTS=3)
@@ -418,6 +452,68 @@ class ListTests(TestCase):
     def test_an_empty_search_says_so(self):
         response = self.client.get(self.url, {"q": "nothing matches this"})
         self.assertContains(response, "Nothing matches that search")
+
+
+class ClientListTests(TestCase):
+    """
+    The client list Green Spark asked for: titled filters that include the
+    installation date and male or female, fifty to a page, and a results
+    block the page can swap in as the filters change.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        from datetime import date
+
+        from apps.operations.models import Client as HouseholdClient
+
+        cls.admin = make_user("list-admin", rank=roles.ADMINISTRATOR)
+        HouseholdClient.objects.create(name="Early household", sex="female",
+                                       date_of_installation=date(2025, 1, 10))
+        HouseholdClient.objects.create(name="Late household", sex="male",
+                                       date_of_installation=date(2025, 3, 20))
+        HouseholdClient.objects.create(name="Not yet installed", sex="female")
+        cls.url = registry.get("clients").url()
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def names(self, **params) -> list[str]:
+        response = self.client.get(self.url, params)
+        self.assertEqual(response.status_code, 200)
+        return sorted(row["object"].name for row in response.context["rows"])
+
+    def test_the_filters_have_a_title_and_the_results_a_block_of_their_own(self):
+        body = self.client.get(self.url).content.decode()
+        self.assertIn('id="cns-filters-title"', body)
+        self.assertIn("data-cns-results", body)
+        self.assertIn('name="installed_from"', body)
+        self.assertIn("Male or female", body)
+
+    def test_installed_dates_filter_both_ends(self):
+        self.assertEqual(self.names(installed_from="2025-02-01"), ["Late household"])
+        self.assertEqual(self.names(installed_to="2025-02-01"), ["Early household"])
+        self.assertEqual(
+            self.names(installed_from="2025-01-01", installed_to="2025-12-31"),
+            ["Early household", "Late household"],
+        )
+
+    def test_a_date_that_is_not_one_is_ignored(self):
+        self.assertEqual(len(self.names(installed_from="soon")), 3)
+
+    def test_male_or_female(self):
+        self.assertEqual(self.names(sex="male"), ["Late household"])
+        self.assertEqual(self.names(sex="female"), ["Early household", "Not yet installed"])
+
+    def test_the_date_range_is_carried_to_the_next_page_and_the_export(self):
+        response = self.client.get(self.url, {"installed_from": "2025-01-01"})
+        self.assertIn("installed_from=2025-01-01", response.context["carried"])
+        export = self.client.get(registry.get("clients").export_url(), {"installed_from": "2025-02-01"})
+        self.assertIn("Late household", export.content.decode())
+        self.assertNotIn("Early household", export.content.decode())
+
+    def test_fifty_to_a_page(self):
+        self.assertEqual(settings.CONSOLE_PER_PAGE, 50)
 
 
 class DataFeedTests(TestCase):
@@ -904,6 +1000,20 @@ class RegistryTests(TestCase):
         names = [group["name"] for group in registry.nav(admin)]
         self.assertEqual(names, sorted(names, key=lambda n: registry.GROUP_ORDER.index(n)))
 
+    def test_the_nav_is_office_work_then_website_control(self):
+        admin = make_user("boss", roles.ADMINISTRATOR)
+        categories = [group["category"] for group in registry.nav(admin)]
+        self.assertEqual(categories, sorted(categories, key=lambda c: c != registry.OFFICE_WORK))
+        self.assertEqual(
+            {registry.category_of(name) for name in ("Clients", "Survey", "Region")},
+            {registry.OFFICE_WORK},
+        )
+        # What the website's forms send in is the website's business.
+        self.assertEqual(
+            {registry.category_of(name) for name in ("Projects", "Messages")},
+            {registry.WEBSITE_CONTROL},
+        )
+
 
 class SidebarPagesTests(TestCase):
     """
@@ -1214,8 +1324,52 @@ class OverviewTests(TestCase):
 
     def test_it_opens_and_greets_the_account(self):
         body = self.body()
-        self.assertIn("Welcome back, overview-admin", body)
-        self.assertIn("Waiting for you", body)
+        self.assertIn("Welcome, overview-admin", body)
+        self.assertIn("Administrator", body)
+        self.assertIn("Pending work", body)
+
+    def test_it_lists_the_programmes_and_splits_the_shortcuts(self):
+        from apps.operations.models import Client as HouseholdClient
+
+        HouseholdClient.objects.create(name="A household")
+        body = self.body()
+        self.assertIn("Our programmes", body)
+        self.assertIn("ICS Clean Cooking Stove", body)
+        self.assertIn("Our website", body)
+        self.assertIn("Office work", body)
+        self.assertIn("Website control", body)
+
+    def test_recent_changes_link_to_the_record_and_stop_at_thirty_days(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.operations.models import Client as HouseholdClient
+
+        household = HouseholdClient.objects.create(name="Changed household")
+        old = HouseholdClient.objects.create(name="Long ago household")
+        AuditEntry.objects.create(
+            actor_label="someone", action=AuditEntry.UPDATE, module="clients",
+            object_id=str(household.pk), object_label=str(household),
+        )
+        stale = AuditEntry.objects.create(
+            actor_label="someone", action=AuditEntry.UPDATE, module="clients",
+            object_id=str(old.pk), object_label=str(old),
+        )
+        AuditEntry.objects.filter(pk=stale.pk).update(at=timezone.now() - timedelta(days=31))
+
+        body = self.body()
+        self.assertIn("Changed household", body)
+        self.assertIn(registry.get("clients").edit_url(household.pk), body)
+        self.assertNotIn("Long ago household", body)
+
+    def test_recent_changes_leave_out_screens_the_account_cannot_open(self):
+        AuditEntry.objects.create(
+            actor_label="someone", action=AuditEntry.UPDATE, module="clients",
+            object_id="1", object_label="A private household",
+        )
+        self.client.force_login(make_user("overview-editor-2", rank=roles.EDITOR))
+        self.assertNotIn("A private household", self.body())
 
     def test_it_counts_the_website_as_it_stands(self):
         from apps.content.models import Page
@@ -1627,3 +1781,74 @@ class TrashTests(TestCase):
         self.assertTrue(
             AuditEntry.objects.filter(module="trash", note__contains="emptied").exists()
         )
+
+
+class WebsiteMarksTests(TestCase):
+    """
+    Website control marks every screen whose work is not on the website now,
+    so nobody edits a page nobody can see thinking it is live.
+    """
+
+    def setUp(self):
+        from apps.content.models import Event, Post, Section
+
+        self.Event, self.Post, self.Section = Event, Post, Section
+        self.client.force_login(make_user("marks-admin", rank=roles.ADMINISTRATOR))
+
+    def marked(self) -> set[str]:
+        from .onsite import not_on_site
+
+        return not_on_site(registry.all())
+
+    def test_what_is_offline_is_marked_and_what_is_live_is_not(self):
+        marked = self.marked()
+        # Why Green Spark and the FAQ are offline; News is, and its band on
+        # the home page is switched off.
+        for slug in ("why-page", "why-points", "faq-page", "posts"):
+            self.assertIn(slug, marked)
+        for slug in ("team-page", "privacy-page", "questions"):
+            self.assertNotIn(slug, marked)
+
+    def test_a_page_put_live_loses_its_mark(self):
+        Page.objects.filter(name="why_gssl").update(status="live")
+        self.assertNotIn("why-page", self.marked())
+
+    def test_a_band_switched_on_counts_once_something_in_it_is_published(self):
+        self.Section.objects.filter(page__name="home", key="news").update(visible=True)
+        self.Post.objects.update(published=False)
+        self.assertIn("posts", self.marked())
+        self.Post.objects.create(
+            title="On the home page", slug="on-the-home-page", published=True,
+            published_on=datetime.date(2026, 1, 5),
+        )
+        self.assertNotIn("posts", self.marked())
+
+    def test_nothing_published_is_nothing_on_the_site(self):
+        self.Event.objects.update(published=False)
+        self.assertIn("events", self.marked())
+
+    def test_the_menu_shows_the_mark_and_says_what_it_means(self):
+        body = self.client.get(reverse("console:dashboard")).content.decode()
+        self.assertIn("cns-nav__off", body)
+        self.assertIn("Not on the website now", body)
+        body = self.client.get(registry.get("posts").url()).content.decode()
+        self.assertIn("cns-offsite", body)
+
+
+class ShellNamesTests(TestCase):
+    """The names and the theme Green Spark asked for."""
+
+    def test_the_menu_says_dashboard_and_the_team(self):
+        self.client.force_login(make_user("names-admin", rank=roles.ADMINISTRATOR))
+        body = self.client.get(reverse("console:dashboard")).content.decode()
+        self.assertIn("Dashboard", body)
+        self.assertIn("The Team", body)
+        self.assertNotIn(">Overview<", body)
+        self.assertIn("cns-nav__eyebrow--office", body)
+        self.assertIn("cns-nav__eyebrow--web", body)
+
+    def test_the_panel_is_light_unless_dark_is_chosen(self):
+        css = (Path(settings.BASE_DIR) / "static/console/css/console.css").read_text()
+        self.assertNotIn("prefers-color-scheme", css)
+        js = (Path(settings.BASE_DIR) / "static/console/js/console.js").read_text()
+        self.assertIn('chosen === "dark" ? "dark" : "light"', js)

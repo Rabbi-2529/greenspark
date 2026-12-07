@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block head_meta %}{% include "partials/page_meta.html" with title="Frequently asked questions | Green Spark Solutions Australia" description="Answers about Green Spark Solutions, the Green ICS cookstove, Gold Standard registration, carbon credits, feedback and privacy." og_image="img/illustrations/leaves-1280.jpg" %}{% endblock %}
+{% block head_meta %}{% include "partials/page_meta.html" with title=page.title description=page.meta_description og_image=page.og_image|default:site_settings.default_og_image %}{% endblock %}
 {% block modals %}{% include "partials/meet_gssl_modal.html" %}{% endblock %}
 
 {% block content %}

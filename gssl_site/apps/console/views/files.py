@@ -26,7 +26,7 @@ from django.views import View
 
 from .. import audit, revisions
 from ..forms import ConsoleModelForm
-from .crud import ModuleQueryMixin
+from .crud import ModuleQueryMixin, is_photo, row_file
 
 
 class ModuleExportView(ModuleQueryMixin, View):
@@ -136,6 +136,102 @@ class ModuleFileView(ModuleQueryMixin, View):
         return FileResponse(
             stream, as_attachment=True, filename=PurePosixPath(handle.name).name,
         )
+
+
+class ModuleRowFileView(ModuleQueryMixin, View):
+    """
+    A file on one of a record's own rows -- a survey's photograph -- handed
+    to whoever may read the record. Private like the record's own files, and
+    logged the same way.
+    """
+
+    action = "view"
+
+    def get(self, request, *args, **kwargs):
+        module = self.module
+        obj = self.get_object_or_404()
+        handle = row_file(module, obj, kwargs.get("row"))
+        if not handle:
+            raise Http404("No such file on this record.")
+        try:
+            stream = handle.open("rb")
+        except FileNotFoundError as exc:
+            raise Http404("The file is not on the server any more.") from exc
+        audit.record(
+            request, "download", obj=obj, module=module.slug,
+            note=PurePosixPath(handle.name).name,
+        )
+        return FileResponse(
+            stream, as_attachment=True, filename=PurePosixPath(handle.name).name,
+        )
+
+
+# The longest side of the small copy a record's page and a map pin show.
+PHOTO_EDGE = 640
+
+
+def small_copy(handle) -> bytes | None:
+    """
+    A photograph scaled down and saved again as a plain JPEG, or None.
+
+    Drawn afresh rather than the stored file sent as it is: a phone's
+    photograph is several megabytes, and the copy carries nothing of the
+    original but its pixels -- no location in its metadata, nothing a
+    browser could take for something other than a picture.
+    """
+    import io
+
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    try:
+        handle.open("rb")
+    except (FileNotFoundError, OSError):
+        return None
+    try:
+        with Image.open(handle) as image:
+            image.draft("RGB", (PHOTO_EDGE, PHOTO_EDGE))
+            image = ImageOps.exif_transpose(image).convert("RGB")
+            image.thumbnail((PHOTO_EDGE, PHOTO_EDGE))
+            out = io.BytesIO()
+            image.save(out, "JPEG", quality=78)
+            return out.getvalue()
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        return None
+    finally:
+        handle.close()
+
+
+class ModulePhotoView(ModuleQueryMixin, View):
+    """
+    A small copy of a record's photograph -- its own, or one of its rows' --
+    for the record's page, its form and a pin on the map.
+
+    Whoever may read the record may see it, the same as the page it is on.
+    It is not written in the activity log: the page showing it is not, and
+    neither are the household's name and address beside it. Opening the
+    photograph itself still is.
+    """
+
+    action = "view"
+
+    def get(self, request, *args, **kwargs):
+        module = self.module
+        obj = self.get_object_or_404()
+        if "row" in kwargs:
+            handle = row_file(module, obj, kwargs["row"])
+        else:
+            field = kwargs.get("field", "")
+            if field not in (module.extra.get("file_fields") or ()):
+                raise Http404("No such file on this record.")
+            handle = getattr(obj, field, None)
+        if not handle or not is_photo(handle.name):
+            raise Http404("There is no photograph here.")
+        data = small_copy(handle)
+        if data is None:
+            raise Http404("The photograph could not be read.")
+        response = HttpResponse(data, content_type="image/jpeg")
+        response["Cache-Control"] = "private, max-age=600"
+        return response
 
 
 class ModuleNoteView(ModuleQueryMixin, View):

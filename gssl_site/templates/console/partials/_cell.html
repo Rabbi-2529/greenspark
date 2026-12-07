@@ -4,7 +4,7 @@
     <span class="cns-sr">{{ cell.text }}</span>
   </span>
 {% elif cell.kind == 'badge' %}
-  <span class="cns-badge">{{ cell.text }}</span>
+  <span class="cns-badge{% if cell.value %} cns-badge--{{ cell.value|slugify }}{% endif %}">{{ cell.text }}</span>
 {% elif cell.kind == 'email' %}
   {% if cell.value %}<a class="cns-link" href="mailto:{{ cell.text }}">{{ cell.text }}</a>{% else %}<span class="cns-muted">—</span>{% endif %}
 {% elif cell.kind == 'thumb' %}

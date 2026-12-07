@@ -232,8 +232,9 @@ class ConsoleTests(TestCase):
         for group in ("Clients", "Survey", "Product", "Sales", "Region"):
             with self.subTest(group=group):
                 self.assertIn(f">{group}</span>", body)
-        for slug in ("clients", "surveys", "products", "sales",
-                     "divisions", "region-districts", "upazilas", "regions"):
+        # Divisions, districts and upazilas are on the Regions page now,
+        # not four menus of their own.
+        for slug in ("clients", "surveys", "products", "sales", "regions"):
             with self.subTest(slug=slug):
                 self.assertIn(registry.get(slug).url(), body)
 

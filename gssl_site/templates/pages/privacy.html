@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block head_meta %}{% include "partials/page_meta.html" with title="Privacy policy | Green Spark Solutions Australia" description="How Green Spark Solutions Australia Pty Ltd collects, uses, stores and protects personal information." og_image="img/illustrations/dawn-paddy-1280.jpg" %}{% endblock %}
+{% block head_meta %}{% include "partials/page_meta.html" with title=page.title description=page.meta_description og_image=page.og_image|default:site_settings.default_og_image %}{% endblock %}
 {% block modals %}{% include "partials/meet_gssl_modal.html" %}{% endblock %}
 
 {% block content %}

@@ -96,6 +96,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.website.context_processors.site",
+                "apps.website.context_processors.words",
             ],
         },
     },
@@ -111,13 +112,21 @@ CONSOLE_URL = env("DJANGO_CONSOLE_URL", "office/").strip("/") + "/"
 # shared office machines, so the window is deliberately short.
 CONSOLE_IDLE_SECONDS = env_int("DJANGO_CONSOLE_IDLE_SECONDS", 2 * 60 * 60)
 
+# How long "Remember me" keeps someone signed in without using the console.
+# Each visit starts the count again, so someone who opens it every month is
+# never asked again; a remembered session is not signed out for being idle.
+CONSOLE_REMEMBER_SECONDS = env_int("DJANGO_CONSOLE_REMEMBER_SECONDS", 30 * 24 * 60 * 60)
+
 # Failed sign-ins per address+visitor before the form stops answering, and for
 # how long. The same cache-counter approach as the enquiry form.
 CONSOLE_LOGIN_MAX_ATTEMPTS = env_int("DJANGO_CONSOLE_LOGIN_MAX_ATTEMPTS", 8)
 CONSOLE_LOGIN_LOCKOUT_SECONDS = env_int("DJANGO_CONSOLE_LOGIN_LOCKOUT_SECONDS", 15 * 60)
 
+# How long an emailed "forgot your password" link works, in seconds.
+PASSWORD_RESET_TIMEOUT = env_int("DJANGO_PASSWORD_RESET_SECONDS", 60 * 60)
+
 # Rows per page in every console list.
-CONSOLE_PER_PAGE = env_int("DJANGO_CONSOLE_PER_PAGE", 25)
+CONSOLE_PER_PAGE = env_int("DJANGO_CONSOLE_PER_PAGE", 50)
 
 # --- Database ---------------------------------------------------------------
 # Page content is static. The database holds the admin login, sessions and the
@@ -271,11 +280,12 @@ CONTENT_SECURITY_POLICY = "; ".join([
 # site's own policy and three tests enforce it.
 #
 # The console holds itself to the site's own policy: its CSS and JS are files,
-# never inline. The one addition is blob: images, so an upload can be previewed
-# before it is saved. Tests enforce that no console template carries an inline
+# never inline. Two additions, both images: blob:, so an upload can be
+# previewed before it is saved, and OpenStreetMap's tile server, for the maps
+# (the map script itself is a file here, static/console/vendor/leaflet-*). Tests enforce that no console template carries an inline
 # style attribute, an inline <script> or an on*= handler.
 CONTENT_SECURITY_POLICY_CONSOLE = CONTENT_SECURITY_POLICY.replace(
-    "img-src 'self' data:", "img-src 'self' data: blob:"
+    "img-src 'self' data:", "img-src 'self' data: blob: https://tile.openstreetmap.org"
 )
 CONTENT_SECURITY_POLICY_REPORT_ONLY = False
 

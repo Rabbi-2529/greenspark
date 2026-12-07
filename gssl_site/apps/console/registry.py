@@ -50,6 +50,9 @@ class Column:
     link: bool = False       # this cell links to the row's edit page
     align: str = ""          # "" | center | end
     truncate: int = 0        # characters before an ellipsis; 0 means no limit
+    # How the cell is set, so each column of a long list reads differently:
+    # title | place | region | phone | tag | date | due | status. "" is plain.
+    style: str = ""
 
     @property
     def heading(self) -> str:
@@ -73,7 +76,7 @@ class Filter:
     # filter lists rows from the database: modules are built when the process
     # starts, long before a query is safe.
     choices: object = ()
-    kind: str = "choice"     # choice | bool
+    kind: str = "choice"     # choice | bool | daterange
     lookup: str = ""         # ORM lookup; defaults to name
 
     @property
@@ -87,6 +90,28 @@ class Filter:
     def resolved_choices(self) -> list[tuple[str, str]]:
         raw = self.choices() if callable(self.choices) else self.choices
         return [(str(value), str(label)) for value, label in raw]
+
+    @property
+    def range_names(self) -> tuple[str, str]:
+        """A date range's two query parameters: NAME_from and NAME_to."""
+        return f"{self.name}_from", f"{self.name}_to"
+
+    def range_conditions(self, query) -> dict[str, tuple[str, dict]]:
+        """
+        {parameter: (raw value, {lookup: date})} for whichever ends of a date
+        range were given and are dates. Anything else is ignored, as a bad
+        choice is.
+        """
+        out: dict[str, tuple[str, dict]] = {}
+        for name, op in zip(self.range_names, ("gte", "lte")):
+            raw = (query.get(name) or "").strip()
+            try:
+                day = date.fromisoformat(raw) if raw else None
+            except ValueError:
+                day = None
+            if day is not None:
+                out[name] = (raw, {f"{self.orm}__{op}": day})
+        return out
 
     def options(self) -> list[tuple[str, str]]:
         if self.kind == "bool":
@@ -117,6 +142,7 @@ class Inline:
     extra: int = 1
     order_field: str = ""    # when set, rows can be dragged
     can_delete: bool = True
+    max_num: int | None = None   # at most this many rows, when set
 
     @property
     def heading(self) -> str:
@@ -152,6 +178,9 @@ class Module:
 
     form_class: type | None = None
     create_form_class: type | None = None   # when creating needs a different form
+    # The class a form generated from ``fields``/``fieldsets`` is built on,
+    # for a module that wants one thing changed and the rest generated.
+    form_base: type | None = None
     # Either a flat tuple of field names, or the same names grouped into
     # headed blocks as ((heading, (field, …)), …). A module with twenty fields
     # on it -- a page singleton, typically -- declares the groups and gets both
@@ -189,7 +218,22 @@ class Module:
     # Spark think about the site, rather than knowing that the hero is a
     # HomePage row and the counters are something else.
     pages: tuple[str, ...] = ()
+    # Where on those pages, when that is a band that can be switched off:
+    # "page.band key", as Section rows name them. Left empty, the module is
+    # on the site whenever one of its pages is. See onsite.py.
+    bands: tuple[str, ...] = ()
     delete_rank: int = roles.PUBLISHER
+
+    # A list that lives on another module's page instead of in the menu.
+    # Divisions, districts and upazilas are all on the Regions page, so their
+    # forms go back there when saved or cancelled, their breadcrumb names it,
+    # and the menu lights Regions while one of them is open.
+    nav_parent: str = ""
+
+    # Field officers fill these in where the signal comes and goes: a new
+    # one can be saved as a draft on the phone and sent later (drafts.js).
+    # The field named here is what the list of drafts calls each one.
+    drafts: str = ""
 
     extra: dict = field(default_factory=dict)
 
@@ -224,21 +268,46 @@ class Module:
 
     # --- capability, given a user ---
 
+    # Each of these asks two things: whether the account's rank reaches the
+    # module's, and whether a role made in the console allows it. Either is
+    # enough. A Field officer has no rank at all and may still create a
+    # client, because their role says so.
+
     def may_view(self, user) -> bool:
-        return roles.has_rank(user, self.view_rank)
+        return roles.has_rank(user, self.view_rank) or roles.allows(user, self.slug, roles.VIEW)
 
     def may_edit(self, user) -> bool:
-        return not self.readonly and roles.has_rank(user, self.edit_rank)
+        return not self.readonly and (
+            roles.has_rank(user, self.edit_rank) or roles.allows(user, self.slug, roles.EDIT)
+        )
 
     def may_create(self, user) -> bool:
-        return self.can_create and self.may_edit(user)
+        # Not "may edit": a Field officer adds clients and may not change the
+        # ones already there.
+        return self.can_create and not self.readonly and (
+            roles.has_rank(user, self.edit_rank) or roles.allows(user, self.slug, roles.CREATE)
+        )
 
     def may_delete(self, user) -> bool:
         return (
             self.can_delete
             and not self.readonly
-            and roles.has_rank(user, self.delete_rank)
+            and (
+                roles.has_rank(user, self.delete_rank)
+                or roles.allows(user, self.slug, roles.DELETE)
+            )
         )
+
+    def actions(self) -> tuple[str, ...]:
+        """What a role can be allowed to do here, for the role form."""
+        out = [roles.VIEW]
+        if self.can_create and not self.readonly and not self.singleton:
+            out.append(roles.CREATE)
+        if not self.readonly or self.staff_fields or self.publish_field:
+            out.append(roles.EDIT)
+        if self.can_delete and not self.readonly and not self.singleton:
+            out.append(roles.DELETE)
+        return tuple(out)
 
     def may_annotate(self, user) -> bool:
         """
@@ -247,7 +316,9 @@ class Module:
         Like the publish switch, this is not the edit form: a module can be
         read-only and still take a reply.
         """
-        return bool(self.staff_fields) and roles.has_rank(user, self.edit_rank)
+        return bool(self.staff_fields) and (
+            roles.has_rank(user, self.edit_rank) or roles.allows(user, self.slug, roles.EDIT)
+        )
 
     def may_publish(self, user) -> bool:
         """
@@ -256,7 +327,9 @@ class Module:
         A module can be read-only and still carry one switch — an enquiry is
         never edited, but it does get marked answered.
         """
-        return bool(self.publish_field) and roles.has_rank(user, self.edit_rank)
+        return bool(self.publish_field) and (
+            roles.has_rank(user, self.edit_rank) or roles.allows(user, self.slug, roles.EDIT)
+        )
 
     def publish_label(self, obj) -> str:
         """What the switch says for this row."""
@@ -290,9 +363,21 @@ class Module:
     def file_url(self, pk, field: str) -> str:
         return reverse("console:file", args=[self.slug, pk, field])
 
-    def row_url(self, pk) -> str:
-        """Where a row's own link goes: the form, or the read-only page."""
-        return self.view_url(pk) if self.readonly else self.edit_url(pk)
+    def row_url(self, pk, user=None) -> str:
+        """
+        Where a row's own link goes: the form, or the read-only page -- the
+        read-only page also for somebody who may read this but not change it.
+        """
+        if self.readonly or (user is not None and not self.may_edit(user)):
+            return self.view_url(pk)
+        return self.edit_url(pk)
+
+    @property
+    def home(self) -> "Module":
+        """The module whose page this one lives on: its parent, or itself."""
+        if self.nav_parent:
+            return registry.get(self.nav_parent) or self
+        return self
 
     # --- data ---
 
@@ -377,18 +462,32 @@ def display_value(obj, name: str, value) -> str:
 class Registry:
     """Every registered module, in registration order."""
 
-    # The order groups appear in the sidebar: the website's own sections
-    # first, in roughly the order they appear on the site, then the inbox, the
-    # settings and the staff. Anything else is appended.
+    # The order groups appear in the sidebar. Anything else is appended.
     GROUP_ORDER = (
-        # The programme's own records first -- Client, Survey, Product,
-        # Sales and Region, the order the panel Green Spark had before used
-        # -- then the website's content, then the inbox, the settings and
-        # the staff. Web, the page list, comes last of all, in the template.
-        "Clients", "Survey", "Product", "Sales", "Region",
-        "Home page", "About us", "Projects", "Events", "Gallery", "News",
-        "FAQ", "Privacy policy", "Messages", "Settings", "People",
+        # Office work first: the programme's own records -- Client, Survey,
+        # Product, Sales and Region, the order the panel Green Spark had
+        # before used -- then the staff. Then website control: the words of
+        # every page, then the site's records in the order its menu shows
+        # them (Home, What we do and Projects, Events and News, About us and
+        # Gallery), what visitors send through it, and its settings. Web, the page list, comes last of
+        # all, in the template.
+        "Clients", "Survey", "Product", "Sales", "Region", "The Team",
+        "Page text", "Home page", "Projects", "Events", "News", "About us",
+        "Gallery", "FAQ", "Privacy policy", "Messages", "Settings",
     )
+
+    # The two halves of the menu Green Spark asked for: the office's own work
+    # -- the programme's records and the staff -- and everything to do with
+    # the website, including the enquiries and feedback its forms send in. A
+    # group not named here is website control, which is what anything new in
+    # this panel has so far turned out to be.
+    OFFICE_WORK = "Office work"
+    WEBSITE_CONTROL = "Website control"
+    OFFICE_GROUPS = ("Clients", "Survey", "Product", "Sales", "Region", "The Team")
+
+    @classmethod
+    def category_of(cls, group: str) -> str:
+        return cls.OFFICE_WORK if group in cls.OFFICE_GROUPS else cls.WEBSITE_CONTROL
 
     def __init__(self):
         self._modules: dict[str, Module] = {}
@@ -427,7 +526,7 @@ class Registry:
         "Sales": "cart",
         "Region": "layers",
         "Settings": "settings",
-        "People": "people",
+        "The Team": "people",
     }
 
     def for_page(self, user, page_name: str) -> list["Module"]:
@@ -438,7 +537,7 @@ class Registry:
         ]
 
     def nav(self, user, current=None, creating: bool = False,
-            path: str = "") -> list[dict]:
+            path: str = "", role: str = "") -> list[dict]:
         """
         The sidebar: groups in GROUP_ORDER, each holding what this user may do.
 
@@ -457,12 +556,17 @@ class Registry:
         # Projects, Events and the FAQ -- rather than having to go in through a
         # page to reach them. The Web menu above stays what it says it is: a
         # page, its settings and its bands.
-        visible = [m for m in self._modules.values() if m.may_view(user)]
+        visible = [
+            m for m in self._modules.values() if m.may_view(user) and not m.nav_parent
+        ]
         groups: dict[str, list[Module]] = {}
         for module in visible:
             groups.setdefault(module.group, []).append(module)
 
         current_slug = getattr(current, "slug", None)
+        if getattr(current, "nav_parent", ""):
+            # A district open on its own: it lives on the Regions page.
+            current_slug, creating = current.nav_parent, False
         ordered = [name for name in self.GROUP_ORDER if name in groups]
         ordered += [name for name in groups if name not in self.GROUP_ORDER]
         built = [
@@ -472,11 +576,85 @@ class Registry:
                 "modules": groups[name],
                 "icon": self.GROUP_ICONS.get(name) or groups[name][0].icon,
                 "has_current": any(m.slug == current_slug for m in groups[name]),
+                "category": self.category_of(name),
             }
             for name in ordered
         ]
         self.add_trash(built, user, path)
+        self.add_maps(built, path)
+        self.add_role_lists(built, path, role)
+        self.mark_offsite(built)
         return built
+
+    @classmethod
+    def mark_offsite(cls, groups: list[dict]) -> None:
+        """
+        Flag the website-control entries whose content is not on the website
+        now, for the sidebar's "not on the website" mark.
+        """
+        from .onsite import not_on_site
+
+        modules = [
+            module for group in groups if group["category"] == cls.WEBSITE_CONTROL
+            for module in group["modules"]
+        ]
+        offsite = not_on_site(modules)
+        for group in groups:
+            for item in group["items"]:
+                item["offsite"] = item.get("slug") in offsite and item.get("icon") != "plus"
+
+    @staticmethod
+    def add_maps(groups: list[dict], path: str) -> None:
+        """
+        "Client map view" and the others, under their lists, as the old panel
+        had them. Not modules of their own: a map is another way of looking
+        at the same records, so it goes wherever its list goes.
+        """
+        for group in groups:
+            for module in group["modules"]:
+                config = module.extra.get("map")
+                if not config:
+                    continue
+                url = reverse("console:map", args=[module.slug])
+                here = path == url
+                if here:
+                    for item in group["items"]:
+                        item["is_current"] = False
+                    group["has_current"] = True
+                group["items"].append({
+                    "label": config["label"], "url": url, "icon": "map",
+                    "slug": module.slug, "is_current": here,
+                })
+
+    @staticmethod
+    def add_role_lists(groups: list[dict], path: str, role: str) -> None:
+        """
+        "Manager list", "Supervisor list" and one for each other role, under
+        the staff list, as the old panel had a list for each kind of account.
+        Each is the staff list filtered to that role.
+        """
+        from .models import Role
+
+        for group in groups:
+            staff = next((m for m in group["modules"] if m.slug == "staff"), None)
+            if staff is None:
+                continue
+            url = staff.url()
+            items = [
+                {
+                    "label": f"{name} list", "url": f"{url}?role={pk}", "icon": "people",
+                    "slug": staff.slug, "is_current": path == url and role == str(pk),
+                }
+                for pk, name in Role.objects.order_by("name").values_list("group_id", "name")
+            ]
+            if any(item["is_current"] for item in items):
+                for item in group["items"]:
+                    item["is_current"] = False
+            after = max(
+                (n for n, item in enumerate(group["items"]) if item.get("slug") == staff.slug),
+                default=len(group["items"]) - 1,
+            ) + 1
+            group["items"][after:after] = items
 
     @staticmethod
     def add_trash(groups: list[dict], user, path: str) -> None:
@@ -506,6 +684,7 @@ class Registry:
         groups.append({
             "name": "Settings", "items": [entry], "modules": [],
             "icon": "settings", "has_current": entry["is_current"],
+            "category": Registry.category_of("Settings"),
         })
 
     @staticmethod

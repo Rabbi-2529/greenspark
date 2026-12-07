@@ -23,6 +23,8 @@ from .models import AuditEntry
 from .registry import registry
 
 SEEN_KEY = "console_seen_at"
+# Set when someone ticked "Remember me": no idle sign-out for that session.
+REMEMBER_KEY = "console_remember"
 # Don't rewrite the session on every single request.
 TOUCH_EVERY = 60
 
@@ -35,7 +37,7 @@ def chosen_theme(request) -> str:
     """
     Light or dark, if whoever is looking has said which.
 
-    "" means they have not, and the stylesheet follows the operating system.
+    "" means they have not, and the panel is light.
     Anything other than the two names is ignored rather than trusted: it
     arrives in a cookie, and it is written straight into an attribute.
     """
@@ -76,6 +78,21 @@ def site_pages():
     return list(rows)
 
 
+# The session key a saved draft's key waits in for the next page, which hands
+# it to the phone (drafts.js) so the phone can drop its copy.
+DRAFT_SENT = "console_draft_sent"
+
+
+def avatar_url(user) -> str:
+    """Where the signed-in account's photograph is shown from, or "" for none."""
+    from .models import StaffProfile
+
+    if not getattr(user, "is_authenticated", False):
+        return ""
+    photo = StaffProfile.objects.filter(user_id=user.pk).values_list("photo", flat=True).first()
+    return reverse("console:staff_photo", args=[user.pk]) if photo else ""
+
+
 class ConsoleAccessMixin:
     required_rank = roles.VIEWER
 
@@ -111,7 +128,8 @@ class ConsoleAccessMixin:
         """Sign out a session that has sat untouched for too long."""
         now = int(time.time())
         seen = request.session.get(SEEN_KEY)
-        if seen and now - seen > settings.CONSOLE_IDLE_SECONDS:
+        remembered = request.session.get(REMEMBER_KEY)
+        if seen and not remembered and now - seen > settings.CONSOLE_IDLE_SECONDS:
             audit.record(request, AuditEntry.LOGOUT, note="idle timeout")
             logout(request)
             return redirect(f"{reverse('console:login')}?timeout=1")
@@ -140,22 +158,34 @@ class ConsoleAccessMixin:
         A plain ``View`` has no ``get_context_data``, so the views that render
         by hand call this instead of reaching for super().
         """
+        nav = registry.nav(
+            self.request.user,
+            getattr(self, "module", None),
+            creating=bool(getattr(self, "is_create", False)),
+            path=self.request.path,
+            role=self.request.GET.get("role", ""),
+        )
         context = {
-            "console_nav": registry.nav(
-                self.request.user,
-                getattr(self, "module", None),
-                creating=bool(getattr(self, "is_create", False)),
-                path=self.request.path,
+            "console_nav": nav,
+            # Whether the sidebar marks anything as not on the website, and
+            # so needs the line saying what the mark means.
+            "console_offsite": any(item.get("offsite") for group in nav for item in group["items"]),
+            # And whether the screen being looked at is one of them.
+            "module_offsite": any(
+                item.get("offsite") and item.get("slug") == getattr(getattr(self, "module", None), "slug", "")
+                for group in nav for item in group["items"]
             ),
             "console_pages": site_pages(),
             "current_page": self.current_page(),
             "console_role": roles.label_of(self.request.user),
+            "console_avatar": avatar_url(self.request.user),
             # Trash is an entry in the Settings menu now, built by the
             # registry; only the trash screen itself still asks the rank, to
             # decide whether to offer "Empty".
             "console_rank": roles.rank_of(self.request.user),
             "console_theme": chosen_theme(self.request),
             "breadcrumbs": self.breadcrumbs(),
+            "console_draft_sent": self.request.session.pop(DRAFT_SENT, ""),
         }
         context.update(kwargs)
         return context

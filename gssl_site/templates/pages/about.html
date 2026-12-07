@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block head_meta %}{% include "partials/page_meta.html" with title="About Us | Green Spark Solutions Australia" description="An Australian-owned clean technology and carbon project developer in Bangladesh: clean cooking, clean drinking water and renewable energy, with credible carbon finance." og_image="img/illustrations/dawn-paddy-1280.jpg" %}{% endblock %}
+{% block head_meta %}{% include "partials/page_meta.html" with title=page.title description=page.meta_description og_image=page.og_image|default:site_settings.default_og_image %}{% endblock %}
 {% block body_class %}has-dark-hero{% endblock %}
 {% block modals %}{% include "partials/meet_gssl_modal.html" %}{% endblock %}
 
@@ -79,7 +79,7 @@
         <div class="careers-roles stack{% if openings %} careers-roles--open{% endif %}" data-reveal>
           <h3 class="h4">{% if openings %}<span class="open-roles"><span class="open-roles__dot" aria-hidden="true"></span>{{ about.roles_title }}<span class="open-roles__count">{{ openings|length }}</span></span>{% else %}{{ about.roles_title }}{% endif %}</h3>
 <!-- loop:start job-openings -->
-{% for role in openings %}<article class="role-card{% if not forloop.first %} reveal-d{{ forloop.counter0 }}{% endif %}" data-reveal><span class="role-card__flag">Hiring now</span><h3 class="attr-card__title">{{ role.title }}</h3>{% if role.meta %}<p class="attr-card__text text-muted-gs">{{ role.meta }}</p>{% endif %}<p class="attr-card__text">{{ role.summary }}</p>{% if role.closes_on %}<p class="attr-card__text text-muted-gs">Applications close <time datetime="{{ role.closes_on|date:"Y-m-d" }}">{{ role.closes_on|date:"j F Y" }}</time>.</p>{% endif %}{% if role.apply_href %}<p class="attr-card__text"><a href="{{ role.apply_href }}">{{ role.apply_label }}</a></p>{% endif %}</article>
+{% for role in openings %}<article class="role-card{% if not forloop.first %} reveal-d{{ forloop.counter0 }}{% endif %}" data-reveal><span class="role-card__flag">{{ words.careers_label }}</span><h3 class="attr-card__title">{{ role.title }}</h3>{% if role.meta %}<p class="attr-card__text text-muted-gs">{{ role.meta }}</p>{% endif %}<p class="attr-card__text">{{ role.summary }}</p>{% if role.closes_on %}<p class="attr-card__text text-muted-gs">{{ words.careers_text }} <time datetime="{{ role.closes_on|date:"Y-m-d" }}">{{ role.closes_on|date:"j F Y" }}</time>.</p>{% endif %}{% if role.apply_href %}<p class="attr-card__text"><a href="{{ role.apply_href }}">{{ role.apply_label }}</a></p>{% endif %}</article>
 {% endfor %}<!-- loop:end job-openings -->
 {% if not openings %}          <!-- empty state: shown when there are no published openings -->
           <p class="text-muted-gs">{{ about.no_roles_text }}</p>

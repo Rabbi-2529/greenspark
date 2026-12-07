@@ -1,0 +1,10 @@
+<li class="cns-tree__region">
+  <div class="cns-tree__row cns-tree__row--region">
+    <span class="cns-tree__kind">Region</span>
+    <span class="cns-tree__name">{% if item.edit %}<a href="{{ item.edit }}">{{ item.region.name }}</a>{% else %}{{ item.region.name }}{% endif %}</span>
+    <span class="cns-tree__meta">
+      {{ item.region.households }} household{{ item.region.households|pluralize }}{% if item.region.latitude is not None and item.region.longitude is not None %} · {{ item.region.latitude|floatformat:4 }}, {{ item.region.longitude|floatformat:4 }}{% endif %}
+    </span>
+    {% include "console/partials/_tree_actions.html" with what=item.region %}
+  </div>
+</li>

@@ -37,7 +37,7 @@ PAGES_SEED = [
         'status': 'live',
         'title': 'Improved Cookstove Programme (Green ICS) | Green Spark Solutions Australia',
         'meta_description': 'The Green ICS improved cookstove for Bangladeshi households who cook with firewood and biomass. Gold Standard registered phases, how it works, benefits and FAQ.',
-        'og_image': 'img/illustrations/ember-1280.jpg',
+        'og_image': 'img/illustrations/cookstove-smoke-1280.jpg',
         'sections': [
             ('page_hero', 'The Green ICS: cleaner cooking for Bangladeshi homes', ''),
             ('steps', 'How clean cooking works', ''),
@@ -55,8 +55,8 @@ PAGES_SEED = [
         'template': 'programme_rooftop_solar.html',
         'status': 'live',
         'title': 'Rooftop Solar MRV | Programmes in development | Green Spark Solutions Australia',
-        'meta_description': 'Bringing rooftop solar systems together into one carbon programme, so more owners can take part. A Green Spark Solutions programme in development.',
-        'og_image': 'img/illustrations/rooftop-city-1280.jpg',
+        'meta_description': 'How Green Spark brings rooftop solar systems together into one carbon programme, with every system measured, reported and verified.',
+        'og_image': 'img/illustrations/rooftop-panels-1280.jpg',
         'sections': [
             ('page_hero', 'Rooftop Solar MRV', ''),
             ('platform_video', 'The platform', ''),
@@ -70,8 +70,8 @@ PAGES_SEED = [
         'template': 'programme_safe_drinking_water.html',
         'status': 'live',
         'title': 'Safe Drinking Water | Programmes in development | Green Spark Solutions Australia',
-        'meta_description': "Small residential water filters with high filtering capacity, backed by nature's own filtration, for safe drinking water at home. A Green Spark Solutions programme in development.",
-        'og_image': 'img/illustrations/water-1280.jpg',
+        'meta_description': "Small residential water filters with high filtering capacity, backed by nature's own filtration, for safe drinking water at home in rural Bangladesh.",
+        'og_image': 'img/illustrations/child-water-hills-1280.jpg',
         'sections': [
             ('page_hero', 'Safe Drinking Water', ''),
             ('steps', 'How safe drinking water works', ''),

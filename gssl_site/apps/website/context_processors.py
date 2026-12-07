@@ -12,16 +12,20 @@ so the 500 page still renders when the database is the thing that broke.
 
 from django.conf import settings
 from django.db import DatabaseError
+from django.utils.functional import SimpleLazyObject
 
 
 def site(request):
-    from apps.content.models import Project, SiteSettings, SocialLinks
+    from apps.content.models import ContactDetails, Project, SiteSettings, SocialLinks
 
     try:
         # filter().first() rather than load(): a context processor must not
         # write a row on a GET, and an unsaved instance carries the same
         # defaults the migration would have given it.
         site_settings = SiteSettings.objects.filter(pk=1).first() or SiteSettings()
+        # The address, number and hours in the top bar, the footer and the
+        # Enquire page: one record, so a change in the console changes all.
+        contact = ContactDetails.objects.filter(pk=1).first() or ContactDetails()
         social_links = (SocialLinks.objects.filter(pk=1).first() or SocialLinks()).active()
         # only() has to name every field the header prints. It named two and
         # the menu prints three, so rendering the Projects menu fetched each
@@ -35,6 +39,7 @@ def site(request):
         )
     except DatabaseError:
         site_settings = SiteSettings()
+        contact = ContactDetails()
         social_links = SocialLinks().active()
         nav_projects = []
 
@@ -42,6 +47,29 @@ def site(request):
         "site_url": settings.SITE_URL,
         "site_name": settings.SITE_NAME,
         "site_settings": site_settings,
+        "contact": contact,
         "nav_projects": nav_projects,
         "social_links": social_links,
+    }
+
+
+def words(request):
+    """
+    The words of this page and of the chrome around it, from the console's
+    Page text. Lazy: one query on the first ``{{ words.… }}`` a template asks
+    for, none at all on a console screen, which asks for neither.
+    """
+    from apps.content import page_text
+
+    scope = page_text.scope_of(request)
+    loaded: dict = {}
+
+    def get(which):
+        if not loaded:
+            loaded.update(page_text.load(page_text.SITE, *([scope] if scope else [])))
+        return loaded.get(which) or page_text.Words(which or "")
+
+    return {
+        "site_words": SimpleLazyObject(lambda: get(page_text.SITE)),
+        "words": SimpleLazyObject(lambda: get(scope)),
     }

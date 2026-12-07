@@ -1,17 +1,27 @@
 {% extends "console/base.html" %}
+{% load static %}
 
-{% block title %}Overview{% endblock %}
+{% block title %}Dashboard{% endblock %}
+
+{% block console_styles %}
+  {% if map_layers %}<link rel="stylesheet" href="{% static 'console/vendor/leaflet-1.9.4/leaflet.css' %}">{% endif %}
+{% endblock %}
+{% block console_vendor %}
+  {% if map_layers %}
+    <script src="{% static 'console/vendor/leaflet-1.9.4/leaflet.js' %}" defer></script>
+    <script src="{% static 'console/js/maps.js' %}" defer></script>
+  {% endif %}
+{% endblock %}
 
 {% block content %}
   <header class="cns-welcome">
     <div class="cns-welcome__words">
       <p class="cns-eyebrow">{{ today|date:"l, j F Y" }}</p>
       <h1 class="cns-h1">
-        Welcome back, {{ user.get_username }}<span class="cns-welcome__role">{{ console_role }}</span>
+        Welcome, {{ display_name }}<span class="cns-welcome__role"><span aria-hidden="true"> : </span><span class="cns-sr">, signed in as </span>{{ console_role }}</span>
       </h1>
       <p class="cns-lede">
-        Everything on the website and every record the programme keeps is in
-        the menu on the left.
+        {% if shortcuts|length > 1 %}Office work and website control are both in the menu on the left.{% else %}Everything your role covers is in the menu on the left.{% endif %}
       </p>
     </div>
     <a class="cns-btn cns-btn--primary" href="/" target="_blank" rel="noopener">
@@ -20,66 +30,107 @@
     </a>
   </header>
 
-  {% if attention %}
-    <section class="cns-section" aria-labelledby="cns-waiting">
-      <h2 class="cns-h2" id="cns-waiting">Waiting for you</h2>
-      <div class="cns-cards">
-        {% for item in attention %}
-          <a class="cns-card{% if item.count %} cns-card--warn{% endif %}" href="{{ item.url }}">
-            <span class="cns-card__icon">
-              <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-{{ item.icon }}"></use></svg>
-            </span>
-            <span class="cns-card__value">{{ item.count }}</span>
-            <span class="cns-card__label">{{ item.label }}</span>
-            {% if not item.count %}<span class="cns-card__note">{{ item.calm }}</span>{% endif %}
-          </a>
-        {% endfor %}
+  {% if attention or needs_import %}
+    <section class="cns-section" aria-labelledby="cns-pending">
+      <div class="cns-sectionhead">
+        <h2 class="cns-h2" id="cns-pending">Pending work</h2>
+        {% if pending_total %}
+          <span class="cns-tag cns-tag--warn">{{ pending_total }} need{{ pending_total|pluralize:"s," }} attention</span>
+        {% else %}
+          <span class="cns-tag">Nothing needs attention</span>
+        {% endif %}
       </div>
-    </section>
-  {% endif %}
-
-  {% if needs_import %}
-    <section class="cns-section" aria-labelledby="cns-import">
-      <div class="cns-notice">
-        <span class="cns-notice__icon">
-          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-warn"></use></svg>
-        </span>
-        <div class="cns-notice__body">
-          <h2 class="cns-h3" id="cns-import">The programme's records are not here yet</h2>
-          <p>
-            Clients, surveys, products and sales are still in the old panel.
-            One command signs in, fetches them and loads them — run it from
-            the <code>gssl_site</code> folder, and it will ask for the password:
-          </p>
-          <p><code class="cns-code">manage.py import_operations old/ --api https://ics.greensparksolutions.com --username NAME</code></p>
-          <p class="cns-muted">
-            Add <code>--dry-run</code> first to see what it finds without
-            writing anything. Delete the <code>old/</code> folder afterwards:
-            it holds names, phone numbers and national IDs.
-          </p>
+      {% if attention %}
+        <div class="cns-cards">
+          {% for item in attention %}
+            <a class="cns-card{% if item.count %} cns-card--warn{% endif %}" href="{{ item.url }}">
+              <span class="cns-card__icon">
+                <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-{{ item.icon }}"></use></svg>
+              </span>
+              <span class="cns-card__value">{{ item.count }}</span>
+              <span class="cns-card__label">{{ item.label }}</span>
+              {% if item.count %}<span class="cns-card__note cns-card__note--warn">Attention required</span>{% else %}<span class="cns-card__note">{{ item.calm }}</span>{% endif %}
+            </a>
+          {% endfor %}
         </div>
-      </div>
+      {% endif %}
+
+      {% if needs_import %}
+        <div class="cns-notice">
+          <span class="cns-notice__icon">
+            <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-warn"></use></svg>
+          </span>
+          <div class="cns-notice__body">
+            <h3 class="cns-h3" id="cns-import">The programme's records are not here yet</h3>
+            <p>
+              Clients, surveys, products and sales are still in the old panel.
+              One command signs in, fetches them and loads them — run it from
+              the <code>gssl_site</code> folder, and it will ask for the password:
+            </p>
+            <p><code class="cns-code">manage.py import_operations old/ --api https://ics.greensparksolutions.com --username NAME</code></p>
+            <p class="cns-muted">
+              Add <code>--dry-run</code> first to see what it finds without
+              writing anything. Delete the <code>old/</code> folder afterwards:
+              it holds names, phone numbers and national IDs.
+            </p>
+          </div>
+        </div>
+      {% endif %}
     </section>
   {% endif %}
 
-  {% if programme %}
-    <section class="cns-section" aria-labelledby="cns-programme">
-      <h2 class="cns-h2" id="cns-programme">The programme</h2>
-      <div class="cns-figures">
-        {% for figure in programme %}
-          <a class="cns-figure" href="{{ figure.url }}">
-            <span class="cns-figure__value">{{ figure.value }}</span>
-            <span class="cns-figure__label">{{ figure.label }}</span>
-            {% if figure.note %}<span class="cns-figure__note">{{ figure.note }}</span>{% endif %}
-          </a>
-        {% endfor %}
+  {% if programmes %}
+    <section class="cns-section" aria-labelledby="cns-programmes">
+      <div class="cns-sectionhead">
+        <h2 class="cns-h2" id="cns-programmes">Our programmes</h2>
+        <span class="cns-tag">{{ programmes|length }} running</span>
       </div>
+      {% for programme in programmes %}
+        <article class="cns-programme">
+          <header class="cns-programme__head">
+            <span class="cns-programme__n" aria-hidden="true">{{ forloop.counter }}</span>
+            <div class="cns-programme__words">
+              <h3 class="cns-programme__name">{{ programme.name }}</h3>
+              <p class="cns-programme__blurb">{{ programme.blurb }}</p>
+            </div>
+            <span class="cns-tag cns-tag--live">Active</span>
+          </header>
+          <div class="cns-figures">
+            {% for figure in programme.figures %}
+              <a class="cns-figure" href="{{ figure.url }}">
+                <span class="cns-figure__value">{{ figure.value }}</span>
+                <span class="cns-figure__label">{{ figure.label }}</span>
+                {% if figure.note %}<span class="cns-figure__note">{{ figure.note }}</span>{% endif %}
+              </a>
+            {% endfor %}
+          </div>
+          {% comment %}
+            Every client, survey and sale with a location, on one map. A pin
+            opens a short summary and the way to the record; the full map
+            views are a click away.
+          {% endcomment %}
+          {% if map_layers %}
+            <div class="cns-programme__map">
+              <div class="cns-programme__maphead">
+                <h4 class="cns-h3">On the map</h4>
+                <p class="cns-programme__maplinks">
+                  {% for link in map_links %}<a class="cns-sectionhead__more" href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
+                </p>
+              </div>
+              <div class="cns-map cns-map--dash" data-cns-livemap="cns-dash-map" role="region" aria-label="Map of the programme's clients, surveys and sales">
+                <p class="cns-map__fallback">The map needs JavaScript. The map views and lists have every record.</p>
+              </div>
+            </div>
+          {% endif %}
+        </article>
+      {% endfor %}
+      {% if map_layers %}{{ map_layers|json_script:"cns-dash-map" }}{% endif %}
     </section>
   {% endif %}
 
   {% if website %}
     <section class="cns-section" aria-labelledby="cns-website">
-      <h2 class="cns-h2" id="cns-website">The website</h2>
+      <h2 class="cns-h2" id="cns-website">Our website</h2>
       <div class="cns-figures">
         {% for figure in website %}
           <a class="cns-figure" href="{{ figure.url }}">
@@ -95,12 +146,30 @@
   {% if shortcuts %}
     <section class="cns-section" aria-labelledby="cns-jump">
       <h2 class="cns-h2" id="cns-jump">Jump to</h2>
-      <div class="cns-jump">
-        {% for item in shortcuts %}
-          <a class="cns-jump__item" href="{{ item.url }}">
-            <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-{{ item.module.icon }}"></use></svg>
-            {{ item.module.label_plural }}
-          </a>
+      <div class="cns-jumpgrid">
+        {% for half in shortcuts %}
+          <div class="cns-jumpcol">
+            <h3 class="cns-jumpcol__title">{{ half.name }}</h3>
+            <ul class="cns-jumplist">
+              {% for item in half.items %}
+                <li class="cns-jumplist__item">
+                  <a class="cns-jumplist__open" href="{{ item.url }}">
+                    <span class="cns-jumplist__icon">
+                      <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-{{ item.module.icon }}"></use></svg>
+                    </span>
+                    <span class="cns-jumplist__label">{{ item.module.label_plural }}</span>
+                    <svg class="cns-icon cns-jumplist__go" aria-hidden="true"><use href="#cns-i-right"></use></svg>
+                  </a>
+                  {% if item.create_url %}
+                    <a class="cns-jumplist__new" href="{{ item.create_url }}">
+                      <svg class="cns-icon cns-icon--sm" aria-hidden="true"><use href="#cns-i-plus"></use></svg>
+                      New<span class="cns-sr"> {{ item.module.label|lower }}</span>
+                    </a>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
         {% endfor %}
       </div>
     </section>
@@ -110,22 +179,46 @@
     </p>
   {% endif %}
 
-  {% if recent %}
+  {% if shortcuts %}
     <section class="cns-section" aria-labelledby="cns-recent">
-      <h2 class="cns-h2" id="cns-recent">Recent changes</h2>
-      <ul class="cns-feed">
-        {% for entry in recent %}
-          <li class="cns-feed__item">
-            <span class="cns-feed__when">{{ entry.at|date:"j M Y, H:i" }}</span>
-            <span class="cns-feed__what">
-              <strong>{{ entry.actor_label|default:"someone" }}</strong>
-              {{ entry.get_action_display }}
-              {% if entry.object_label %}<em>{{ entry.object_label }}</em>{% endif %}
-              {% if entry.module %}<span class="cns-muted">in {{ entry.module }}</span>{% endif %}
-            </span>
-          </li>
-        {% endfor %}
-      </ul>
+      <div class="cns-sectionhead">
+        <h2 class="cns-h2" id="cns-recent">Recent changes</h2>
+        <span class="cns-tag">Last {{ recent_days }} days</span>
+        {% if activity_url %}<a class="cns-sectionhead__more" href="{{ activity_url }}">All activity</a>{% endif %}
+      </div>
+      {% if recent %}
+        <ol class="cns-log">
+          {% for item in recent %}
+            {% with entry=item.entry %}
+              <li class="cns-log__item">
+                <span class="cns-log__avatar" aria-hidden="true">{{ entry.actor_label|default:"?"|slice:":1"|upper }}</span>
+                <div class="cns-log__body">
+                  <p class="cns-log__line">
+                    <strong class="cns-log__who">{{ entry.actor_label|default:"someone" }}</strong>
+                    <span class="cns-log__action cns-log__action--{{ entry.action }}">{{ entry.get_action_display }}</span>
+                    {% if entry.object_label %}<span class="cns-log__what">{{ entry.object_label }}</span>{% endif %}
+                  </p>
+                  <p class="cns-log__meta">
+                    <span class="cns-log__where">{{ item.module.label_plural }}</span>
+                    <span aria-hidden="true">·</span>
+                    <time datetime="{{ entry.at|date:'c' }}">{{ entry.at|date:"j M Y, H:i" }}</time>
+                    <span aria-hidden="true">·</span>
+                    <span>{{ entry.at|timesince }} ago</span>
+                  </p>
+                </div>
+                {% if item.url %}
+                  <a class="cns-btn cns-btn--sm cns-log__details" href="{{ item.url }}">
+                    Details
+                    <svg class="cns-icon cns-icon--sm" aria-hidden="true"><use href="#cns-i-right"></use></svg>
+                  </a>
+                {% endif %}
+              </li>
+            {% endwith %}
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="cns-empty">Nothing has changed in the last {{ recent_days }} days.</p>
+      {% endif %}
     </section>
   {% endif %}
 {% endblock %}

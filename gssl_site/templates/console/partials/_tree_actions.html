@@ -1,0 +1,4 @@
+{% if item.edit or item.delete %}<span class="cns-tree__actions">
+  {% if item.edit %}<a class="cns-btn cns-btn--sm cns-btn--edit" href="{{ item.edit }}"><svg class="cns-icon cns-icon--sm" aria-hidden="true"><use href="#cns-i-edit"></use></svg>Edit<span class="cns-sr"> {{ what }}</span></a>{% endif %}
+  {% if item.delete %}<a class="cns-btn cns-btn--sm cns-btn--danger" href="{{ item.delete }}"><svg class="cns-icon cns-icon--sm" aria-hidden="true"><use href="#cns-i-trash"></use></svg>Delete<span class="cns-sr"> {{ what }}</span></a>{% endif %}
+</span>{% endif %}

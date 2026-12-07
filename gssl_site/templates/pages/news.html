@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block head_meta %}{% include "partials/page_meta.html" with title="News & Insights | Green Spark Solutions Australia" description="News, insights and field stories from Green Spark Solutions Australia: programme updates, notes from the field and plain-language insights on carbon projects." og_image="img/illustrations/leaves-1280.jpg" %}{% endblock %}
+{% block head_meta %}{% include "partials/page_meta.html" with title=page.title description=page.meta_description og_image=page.og_image|default:site_settings.default_og_image %}{% endblock %}
 {% block body_class %}has-dark-hero{% endblock %}
 
 {% block content %}
@@ -9,9 +9,9 @@
   <div class="page-hero__media" aria-hidden="true"><picture><source media="(max-width: 767.98px)" type="image/webp" srcset="{% static 'img/illustrations/leaves-m.webp' %}"><source media="(max-width: 767.98px)" srcset="{% static 'img/illustrations/leaves-m.jpg' %}"><source type="image/webp" srcset="{% static 'img/illustrations/leaves-1280.webp' %} 1280w, {% static 'img/illustrations/leaves-1920.webp' %} 1920w" sizes="100vw"><img src="{% static 'img/illustrations/leaves-1280.jpg' %}" srcset="{% static 'img/illustrations/leaves-1280.jpg' %} 1280w, {% static 'img/illustrations/leaves-1920.jpg' %} 1920w" sizes="100vw" width="1920" height="1080" alt="" fetchpriority="high" decoding="async"></picture></div>
   <div class="page-hero__inner container-gs">
     <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="{% url 'website:home' %}">Home</a></li><li aria-current="page">News &amp; Insights</li></ol></nav>
-    <p class="eyebrow">News &amp; Insights</p>
-    <h1>News, insights and field stories</h1>
-    <p class="lead">Programme updates, notes from the field and plain-language insights on carbon projects, clean energy and safe water.</p>
+    <p class="eyebrow">{{ words.page_hero_small_heading }}</p>
+    <h1>{{ words.page_hero_heading }}</h1>
+    <p class="lead">{{ words.page_hero_introduction }}</p>
   </div>
 </section>{% endif %}
 {% if sections.featured and featured_post %}<section class="section" aria-labelledby="featured-title">
@@ -19,11 +19,11 @@
     <article data-glow class="post-feature" data-reveal>
       <a class="post-feature__media" href="{% url 'website:news_article' featured_post.slug %}" tabindex="-1" aria-hidden="true">{% if featured_post.picture.src %}<picture>{% if featured_post.picture.webp_srcset %}<source type="image/webp" srcset="{{ featured_post.picture.webp_srcset }}" sizes="(min-width: 992px) 55vw, 100vw">{% endif %}<img src="{{ featured_post.picture.src }}"{% if featured_post.picture.srcset %} srcset="{{ featured_post.picture.srcset }}" sizes="(min-width: 992px) 55vw, 100vw" width="960" height="720"{% endif %} alt="" loading="lazy" decoding="async"></picture>{% endif %}</a>
       <div class="post-feature__body stack">
-        <div class="cluster"><span class="badge badge--priority">Featured</span></div>
+        <div class="cluster"><span class="badge badge--priority">{{ words.featured_text }}</span></div>
         <div class="post-card__meta">{% if featured_post.category_name %}<span class="post-card__cat">{{ featured_post.category_name }}</span>{% endif %}<time datetime="{{ featured_post.published_on|date:'Y-m-d' }}">{{ featured_post.published_on|date:'j F Y' }}</time><span>{{ featured_post.reading_minutes }} min read</span></div>
         <h2 class="post-feature__title glow-text" id="featured-title"><a href="{% url 'website:news_article' featured_post.slug %}">{{ featured_post.title }}</a></h2>
         <p class="lead glow-body">{{ featured_post.excerpt }}</p>
-        <div><a class="btn btn--primary" href="{% url 'website:news_article' featured_post.slug %}"><span class="btn__label">Read the story</span><svg class="icon icon-nudge" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.45 11.96C9.28 12.12 14.12 12.06 19.2 11.94M13.2 6.34C15.1 8.27 17.05 10.16 19.13 12.09M19.03 11.94C17.04 13.79 15.13 15.71 13.2 17.75"/></svg></a></div>
+        <div><a class="btn btn--primary" href="{% url 'website:news_article' featured_post.slug %}"><span class="btn__label">{{ words.featured_button }}</span><svg class="icon icon-nudge" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.45 11.96C9.28 12.12 14.12 12.06 19.2 11.94M13.2 6.34C15.1 8.27 17.05 10.16 19.13 12.09M19.03 11.94C17.04 13.79 15.13 15.71 13.2 17.75"/></svg></a></div>
       </div>
     </article>
   </div>
@@ -32,7 +32,7 @@
   <div class="container-gs">
     <h2 class="visually-hidden" id="all-posts-title">All posts</h2>
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-5">
-      <div class="filters" data-filter-group="post-grid" role="group" aria-label="Filter posts"><button class="filter-chip" type="button" data-filter="all" aria-pressed="true">All</button>{% for category in categories %}<button class="filter-chip" type="button" data-filter="{{ category.key }}" aria-pressed="false">{{ category.name }}</button>{% endfor %}</div>
+      <div class="filters" data-filter-group="post-grid" role="group" aria-label="Filter posts"><button class="filter-chip" type="button" data-filter="all" aria-pressed="true">{{ words.all_posts_button }}</button>{% for category in categories %}<button class="filter-chip" type="button" data-filter="{{ category.key }}" aria-pressed="false">{{ category.name }}</button>{% endfor %}</div>
       <p class="small text-muted-gs mb-0" data-filter-live aria-live="polite">{{ posts|length }} post{{ posts|length|pluralize }} shown</p>
     </div>
     <div class="row g-4" id="post-grid">
@@ -40,7 +40,7 @@
 {% for post in posts %}{% include 'partials/post_card.html' %}{% endfor %}
 <!-- loop:end posts -->
     </div>
-    <div class="empty-state" data-filter-empty{% if posts %} hidden{% endif %}><p class="h4">No posts in this category yet</p><p class="text-muted-gs">Try another category.</p></div>
+    <div class="empty-state" data-filter-empty{% if posts %} hidden{% endif %}><p class="h4">{{ words.all_posts_text_1 }}</p><p class="text-muted-gs">{{ words.all_posts_text_2 }}</p></div>
   </div>
 </section>{% endif %}
 {% endblock %}

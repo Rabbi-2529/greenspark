@@ -13,8 +13,11 @@ permissions all come from a single readable list.
 from django.contrib.auth import get_user_model
 
 from . import roles
-from .forms import ProgrammeForm, ProjectForm, StaffCreateForm, StaffForm
-from .models import AuditEntry
+from .forms import (
+    DistrictForm, ProgrammeForm, ProjectForm, RegionForm, RoleForm, StaffCreateForm,
+    StaffForm, UnionForm, UpazilaForm, UpazilaPickForm, VillageForm,
+)
+from .models import AuditEntry, Role
 from .registry import Column, Filter, Inline, Module, registry
 
 from apps.content.models import (
@@ -26,14 +29,15 @@ from apps.content.models import (
     HomePage,
     JobOpening, NoticeBar, Page, PolicySection, Post, PostCategory,
     PostSection, PrivacyPage,
-    Programme, ProgrammeAttribute, ProgrammeStep, Project, ProjectAttribute,
+    PageText, Programme, Project, ProjectAttribute,
     ProjectImage, ProjectParagraph, Section, SiteSettings, SlideBadge,
     SlideFact, SocialLinks, TeamGroup, TeamLeader, TeamPage,
     Video, VisionAttribute, WhyGsslPage, WhyItem
 )
 from apps.operations.models import (
-    ICS_TYPES, RECORD_STATUSES, SEXES, Client, Division, Product, ProductImage,
-    Region, Sale, Survey, SurveyImage, Upazila,
+    ICS_TYPES, PHOTOS_PER_RECORD, RECORD_STATUSES, SEXES, Client, ClientImage,
+    Division, Product, ProductImage, Region, Sale, SaleImage, Survey, SurveyImage,
+    Union, Upazila, Village,
 )
 from apps.operations.models import District as OpsDistrict
 from apps.website.models import (
@@ -49,6 +53,36 @@ def page_choices():
 
 
 # --- The site map -----------------------------------------------------------
+
+registry.register(Module(
+    slug="page-text",
+    model=PageText,
+    label="Page text",
+    label_plural="Page text",
+    group="Page text",
+    icon="page",
+    blurb="Every heading, paragraph, button and picture description on the "
+          "website that has no record of its own, page by page, in the order "
+          "the website shows them.",
+
+    # The words are made with the pages that show them: a template asks for a
+    # key, so one cannot be added or removed here without the page changing
+    # too. What they say is the whole point of the screen.
+    can_create=False,
+    can_delete=False,
+    fields=("text",),
+    columns=(
+        Column("label", "Text", link=True),
+        Column("page", "Page", kind="muted"),
+        Column("text", "Words", truncate=70),
+        Column("updated_at", "Last changed", kind="datetime"),
+    ),
+    search_fields=("label", "text"),
+    ordering=("page", "sort_order"),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+))
+
 
 registry.register(Module(
     slug="pages",
@@ -209,22 +243,9 @@ registry.register(Module(
     unpublish_text="Hide from the site",
     publish_done="is shown on the site",
     unpublish_done="is hidden from the site",
-    inlines=(
-        Inline(
-            model=ProgrammeAttribute,
-            label_plural="Attributes",
-            fields=("icon", "title", "text", "sort_order"),
-            order_field="sort_order",
-            extra=1,
-        ),
-        Inline(
-            model=ProgrammeStep,
-            label_plural="How it works",
-            fields=("title", "text", "sort_order"),
-            order_field="sort_order",
-            extra=1,
-        ),
-    ),
+    # A programme page's own words -- its attributes, its steps, all of it --
+    # are under Page text, where they are read from. The attribute and step
+    # rows this form used to carry were never shown on the site.
     columns=(
         Column("label", "Programme", link=True),
         Column("key", "Key", kind="muted"),
@@ -246,6 +267,7 @@ registry.register(Module(
 registry.register(Module(
     slug="approach",
     pages=("home", "about"),
+    bands=("home.approach", "about.approach"),
     model=ApproachItem,
     label="Approach point",
     label_plural="Approach points",
@@ -312,6 +334,7 @@ registry.register(Module(
 registry.register(Module(
     slug="districts",
     pages=("home", "programme_improved_cookstove"),
+    bands=("home.where", "programme_improved_cookstove.where"),
     model=District,
     # "District" alone would be two different things in one menu: this is the
     # ten the home page's map lights up, and Region > Districts is where a
@@ -807,6 +830,7 @@ registry.register(Module(
     slug="posts",
     group="News",
     pages=("news", "news_article", "home"),
+    bands=("news.all_posts", "news_article.article", "home.news"),
     model=Post,
     label="Article",
     label_plural="News & insights",
@@ -1039,6 +1063,7 @@ registry.register(Module(
 registry.register(Module(
     slug="carousel",
     pages=("home",),
+    bands=("home.project_carousel",),
     model=CarouselSlide,
     label="Carousel card",
     label_plural="Home carousel",
@@ -1325,7 +1350,7 @@ registry.register(Module(
 # What an empty one of these lists says. "Previous data not showing" was
 # asked of the Clients screen, so that is where the answer belongs.
 EMPTY_HINT = (
-    "These come from the old panel. The Overview says how to bring them over "
+    "These come from the old panel. The Dashboard says how to bring them over "
     "- until then the list is empty because nothing has been imported, not "
     "because nothing exists."
 )
@@ -1347,6 +1372,22 @@ def division_choices():
             Division.objects.order_by("name").values_list("pk", "name")]
 
 
+def photographs(model) -> Inline:
+    """
+    The photographs on a client, survey or sale: three upload boxes, as the
+    old panel had ("Images, max 3 images").
+    """
+    return Inline(
+        model=model,
+        label="Photo",
+        label_plural="Photographs",
+        fields=("image", "caption", "sort_order"),
+        order_field="sort_order",
+        extra=PHOTOS_PER_RECORD,
+        max_num=PHOTOS_PER_RECORD,
+    )
+
+
 registry.register(Module(
     slug="clients",
     group="Clients",
@@ -1357,7 +1398,9 @@ registry.register(Module(
     blurb="Households the programme has registered: who they are, how they cook "
           "today, and when their stove was collected, installed and is next due "
           "to be monitored.",
+    form_base=UpazilaPickForm,
 
+    inlines=(photographs(ClientImage),),
     fieldsets=(
         ("The household", ("name", "date_of_birth", "sex", "national_id",
                            "contact_no_mobile", "email")),
@@ -1372,18 +1415,18 @@ registry.register(Module(
         ("Who registered them", ("introducer_date", "representative_name",
                                  "representative_id", "area_manager",
                                  "field_supervisor", "field_user",
-                                 "head_office_location")),
+                                 "head_office_location", "pdf_file")),
         ("Handling", ("status", "notes")),
     ),
     columns=(
-        Column("name", "Household", link=True),
-        Column("where", "Where", kind="muted", truncate=40, sortable=False),
-        Column("region", "Region", kind="muted"),
-        Column("contact_no_mobile", "Mobile", kind="muted"),
-        Column("type_of_green_ics_offered", "Stove", kind="badge"),
-        Column("date_of_installation", "Installed", kind="date"),
-        Column("date_of_scheduled_monitoring", "Monitor due", kind="date"),
-        Column("status", "Status", kind="badge"),
+        Column("name", "Household", link=True, style="title"),
+        Column("where", "Where", kind="muted", truncate=40, sortable=False, style="place"),
+        Column("region", "Region", style="region"),
+        Column("contact_no_mobile", "Mobile", style="phone"),
+        Column("type_of_green_ics_offered", "Stove", kind="badge", style="tag"),
+        Column("date_of_installation", "Installed", kind="date", style="date"),
+        Column("date_of_scheduled_monitoring", "Monitor due", kind="date", style="due"),
+        Column("status", "Status", kind="badge", style="status"),
     ),
     search_fields=("name", "national_id", "contact_no_mobile", "village", "union",
                    "upazila", "address", "representative_name"),
@@ -1391,13 +1434,17 @@ registry.register(Module(
         Filter("status", "Status", choices=tuple(RECORD_STATUSES)),
         Filter("region", "Region", lookup="region__pk", choices=region_choices),
         Filter("type_of_green_ics_offered", "Stove", choices=tuple(ICS_TYPES)),
-        Filter("sex", "Sex", choices=tuple(SEXES)),
+        Filter("sex", "Male or female", choices=(("male", "Male"), ("female", "Female"))),
+        Filter("installed", "Installed", kind="daterange", lookup="date_of_installation"),
     ),
     ordering=("-created_at", "-pk"),
     select_related=("region",),
     extra={
         "exportable": True,
         "empty_hint": EMPTY_HINT,
+        "file_fields": ("pdf_file",),
+        "map": {"lat": "home_location_latitude", "lng": "home_location_longitude",
+                "label": "Client map view"},
         "export_columns": [
             "legacy_id", "name", "date_of_birth", "sex", "national_id",
             "contact_no_mobile", "email", "address", "house_no", "village",
@@ -1413,6 +1460,7 @@ registry.register(Module(
     view_rank=roles.PUBLISHER,
     edit_rank=roles.PUBLISHER,
     delete_rank=roles.ADMINISTRATOR,
+    drafts="name",
 ))
 
 
@@ -1425,16 +1473,9 @@ registry.register(Module(
     icon="clipboard",
     blurb="Household surveys from the field. The signed form and the photographs "
           "are kept off the public web, like any other record of a named person.",
+    form_base=UpazilaPickForm,
 
-    inlines=(
-        Inline(
-            model=SurveyImage,
-            label_plural="Photographs",
-            fields=("image", "caption", "sort_order"),
-            order_field="sort_order",
-            extra=1,
-        ),
-    ),
+    inlines=(photographs(SurveyImage),),
     fieldsets=(
         ("The household", ("name", "household_address", "union", "upazila",
                            "client", "region")),
@@ -1469,10 +1510,12 @@ registry.register(Module(
         "exportable": True,
         "empty_hint": EMPTY_HINT,
         "file_fields": ("pdf_file",),
+        "map": {"lat": "latitude", "lng": "longitude", "label": "Survey map view"},
     },
     view_rank=roles.PUBLISHER,
     edit_rank=roles.PUBLISHER,
     delete_rank=roles.ADMINISTRATOR,
+    drafts="name",
 ))
 
 
@@ -1520,8 +1563,17 @@ registry.register(Module(
     icon="cart",
     blurb="One stove going to one household.",
 
-    fields=("client", "product", "region", "quantity", "price", "sold_on",
-            "status", "notes"),
+    inlines=(photographs(SaleImage),),
+    fieldsets=(
+        ("The sale", ("client", "product", "region", "quantity", "price", "sold_on",
+                      "status", "notes")),
+        ("The installation", ("form_no", "installation_date", "green_ics_serial_no",
+                              "installed_area", "next_monitoring_date",
+                              "location_latitude", "location_longitude", "ics_code",
+                              "pdf_file")),
+        ("Who installed it", ("installer_name", "installer_id", "area_manager",
+                              "head_office_location", "device_id")),
+    ),
     columns=(
         Column("sold_on", "Sold", kind="date"),
         Column("product", "Product", link=True),
@@ -1530,17 +1582,25 @@ registry.register(Module(
         Column("quantity", "Quantity", kind="number", align="center"),
         Column("status", "Status", kind="badge"),
     ),
-    search_fields=("client__name", "product__title", "notes"),
+    search_fields=("client__name", "product__title", "notes", "form_no",
+                   "green_ics_serial_no", "installer_name"),
     filters=(
         Filter("status", "Status", choices=tuple(RECORD_STATUSES)),
         Filter("region", "Region", lookup="region__pk", choices=region_choices),
     ),
     ordering=("-sold_on", "-pk"),
     select_related=("client", "product", "region"),
-    extra={"exportable": True, "empty_hint": EMPTY_HINT},
+    extra={
+        "exportable": True,
+        "empty_hint": EMPTY_HINT,
+        "file_fields": ("pdf_file",),
+        "map": {"lat": "location_latitude", "lng": "location_longitude",
+                "label": "Sales map view"},
+    },
     view_rank=roles.PUBLISHER,
     edit_rank=roles.PUBLISHER,
     delete_rank=roles.ADMINISTRATOR,
+    drafts="client",
 ))
 
 
@@ -1552,6 +1612,7 @@ registry.register(Module(
     label_plural="Divisions",
     icon="layers",
     blurb="The eight divisions of Bangladesh, as the programme's records use them.",
+    nav_parent="regions",
 
     fields=("name",),
     columns=(
@@ -1578,8 +1639,9 @@ registry.register(Module(
     icon="layers",
     blurb="Districts, under their division. Not the list the home page's map "
           "lights up — that is Home page › Districts.",
+    nav_parent="regions",
 
-    fields=("name", "division"),
+    form_class=DistrictForm,
     columns=(
         Column("name", "District", link=True),
         Column("division", "Division", kind="muted"),
@@ -1603,8 +1665,9 @@ registry.register(Module(
     label_plural="Upazilas",
     icon="layers",
     blurb="Upazilas, under their district.",
+    nav_parent="regions",
 
-    fields=("name", "district"),
+    form_class=UpazilaForm,
     columns=(
         Column("name", "Upazila", link=True),
         Column("district", "District", kind="muted"),
@@ -1619,15 +1682,64 @@ registry.register(Module(
 
 
 registry.register(Module(
+    slug="unions",
+    group="Region",
+    model=Union,
+    label="Union",
+    label_plural="Unions",
+    icon="layers",
+    blurb="Unions, under their upazila. The client and survey forms offer them by upazila.",
+    nav_parent="regions",
+
+    form_class=UnionForm,
+    columns=(
+        Column("name", "Union", link=True),
+        Column("upazila", "Upazila", kind="muted"),
+    ),
+    search_fields=("name", "upazila__name"),
+    ordering=("upazila__name", "name"),
+    select_related=("upazila",),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
+    slug="villages",
+    group="Region",
+    model=Village,
+    label="Village",
+    label_plural="Villages",
+    icon="layers",
+    blurb="Villages, under their union. The client form offers them by union.",
+    nav_parent="regions",
+
+    form_class=VillageForm,
+    columns=(
+        Column("name", "Village", link=True),
+        Column("union", "Union", kind="muted"),
+    ),
+    search_fields=("name", "union__name"),
+    ordering=("union__name", "name"),
+    select_related=("union",),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
     slug="regions",
     group="Region",
     model=Region,
     label="Region",
     label_plural="Regions",
     icon="layers",
-    blurb="A working area. Clients, sales and surveys are filed against one.",
+    blurb="Every working area, under the upazila, district and division it is in. "
+          "Clients, sales and surveys are filed against a region.",
 
-    fields=("name", "division", "district", "upazila"),
+    form_class=RegionForm,
     columns=(
         Column("name", "Region", link=True),
         Column("division", "Division", kind="muted"),
@@ -1646,12 +1758,16 @@ registry.register(Module(
 
 # --- Settings ---------------------------------------------------------------
 
+def role_choices():
+    return Role.objects.order_by("name").values_list("group_id", "name")
+
+
 registry.register(Module(
     slug="staff",
     model=User,
     label="Staff account",
     label_plural="Staff accounts",
-    group="People",
+    group="The Team",
     icon="people",
     blurb="Who can sign in to the console, and what each of them may do.",
 
@@ -1666,10 +1782,44 @@ registry.register(Module(
         Column("last_login", "Last signed in", kind="datetime"),
     ),
     search_fields=("username", "email", "first_name", "last_name"),
-    filters=(Filter("is_active", "Active", kind="bool"),),
+    filters=(
+        # The old panel had a list for each kind of account; this is that
+        # list, and the menu links to it once per role.
+        Filter("role", "Role", choices=role_choices, lookup="groups"),
+        Filter("is_active", "Active", kind="bool"),
+    ),
     ordering=("username",),
 
     # Accounts are an administrator's business, and nobody else's.
+    view_rank=roles.ADMINISTRATOR,
+    edit_rank=roles.ADMINISTRATOR,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
+    slug="roles",
+    model=Role,
+    label="Role",
+    label_plural="Roles",
+    group="The Team",
+    icon="settings",
+    blurb="What each kind of account may do, screen by screen. Give someone a "
+          "role on their staff account.",
+
+    form_class=RoleForm,
+    columns=(
+        Column("name", "Role", link=True, style="title"),
+        Column("summary", "Allows", sortable=False),
+        Column("validator_panel", "Validator panel", kind="bool", align="center"),
+        Column("holders", "Accounts", kind="number", align="center", sortable=False),
+        Column("description", "Who it is for", kind="muted", truncate=80, sortable=False),
+    ),
+    search_fields=("name", "description"),
+    ordering=("name",),
+    select_related=("group",),
+
+    # Whoever can change roles can make themselves anything.
     view_rank=roles.ADMINISTRATOR,
     edit_rank=roles.ADMINISTRATOR,
     delete_rank=roles.ADMINISTRATOR,
@@ -1681,7 +1831,7 @@ registry.register(Module(
     model=AuditEntry,
     label="Activity entry",
     label_plural="Activity",
-    group="People",
+    group="The Team",
     icon="history",
     blurb="Every change made in the console, who made it and when.",
 

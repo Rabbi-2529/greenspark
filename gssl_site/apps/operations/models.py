@@ -55,6 +55,46 @@ class LegacyModel(models.Model):
         abstract = True
 
 
+def validate_signed_form(uploaded) -> None:
+    """
+    A signed form: a PDF, or a photograph of the paper, as the old panel took
+    both. Checked when it arrives, not again on every later save: a file
+    already on the server has passed once, or came across from the old one.
+    """
+    if getattr(uploaded, "_committed", False):
+        return
+    from apps.website.models import validate_attachment
+
+    validate_attachment(uploaded)
+
+
+def validate_photo(uploaded) -> None:
+    """A photograph from the field, checked the way the gallery's are."""
+    if getattr(uploaded, "_committed", False):
+        return
+    from apps.content.photos import validate_upload
+
+    validate_upload(uploaded)
+
+
+# What the upload boxes say they take, and offer the phone's camera or files
+# for. The checks above are what is enforced; these only describe them.
+validate_signed_form.accept = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+validate_signed_form.kinds = "PDF, JPG or PNG"
+validate_signed_form.max_bytes_setting = "ATTACHMENT_MAX_BYTES"
+validate_photo.accept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+validate_photo.kinds = "JPG, PNG or WebP"
+validate_photo.max_bytes_setting = "UPLOAD_IMAGE_MAX_BYTES"
+# A large photograph is made smaller on the phone before it is sent (the
+# longest side, in pixels), so it goes on a weak signal: console.js.
+# A photographed paper form keeps more, so its writing stays legible.
+validate_photo.shrink_to = 1600
+validate_signed_form.shrink_to = 2400
+
+# Three photographs to a record, as the old panel had: image 1, 2 and 3.
+PHOTOS_PER_RECORD = 3
+
+
 # --- Where the programme works ----------------------------------------------
 
 class Division(LegacyModel):
@@ -111,6 +151,47 @@ class Upazila(LegacyModel):
         return self.name
 
 
+class Union(LegacyModel):
+    """
+    A union parishad: the council area under an upazila, and the line on a
+    client's or a survey's address between the village and the upazila.
+
+    Those records keep the union as words, the way the old panel's records
+    came, so an import never has to match a spelling to a row. This is the
+    list their forms offer, by upazila, instead of an empty box to type in.
+    """
+
+    name = models.CharField(max_length=120)
+    upazila = models.ForeignKey(
+        Upazila, on_delete=models.PROTECT, related_name="unions",
+    )
+
+    class Meta:
+        ordering = ["upazila__name", "name"]
+        unique_together = [("upazila", "name")]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Village(LegacyModel):
+    """
+    A village under its union. Like the union, a client keeps its village as
+    words; this is the list the client form offers, narrowed to the union
+    chosen, as the old panel's village list did.
+    """
+
+    name = models.CharField(max_length=120)
+    union = models.ForeignKey(Union, on_delete=models.PROTECT, related_name="villages")
+
+    class Meta:
+        ordering = ["union__name", "name"]
+        unique_together = [("union", "name")]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Region(LegacyModel):
     """
     A working area. The old panel stores all three parents on it rather than
@@ -144,7 +225,9 @@ SEXES = [("male", "Male"), ("female", "Female"), ("other", "Other")]
 COOKING_DEVICES = [
     ("traditional", "Traditional"), ("gas", "Gas"), ("electrical", "Electrical"),
 ]
-COOKING_PLACES = [("indoor", "Indoor"), ("outdoor", "Outdoor")]
+COOKING_PLACES = [("indoor", "Indoor"), ("semi_indoor", "Semi indoor"), ("outdoor", "Outdoor")]
+# The old panel stored a number and showed a range: "3" was "3-4" times.
+TIMES_COOKED = [(1, "1-2"), (2, "2-3"), (3, "3-4")]
 FUELS = [("wood_bio_mixed", "Wood / biomass mixed"), ("gas", "Gas")]
 ICS_TYPES = [("single", "Single burner"), ("double", "Double burner")]
 RECORD_STATUSES = [
@@ -213,7 +296,7 @@ class Client(LegacyModel):
     cooking_device = models.CharField(max_length=20, choices=COOKING_DEVICES, blank=True)
     place_for_cooking = models.CharField(max_length=20, choices=COOKING_PLACES, blank=True)
     type_of_fuel_used = models.CharField(max_length=20, choices=FUELS, blank=True)
-    times_cook_per_day = models.PositiveIntegerField(null=True, blank=True)
+    times_cook_per_day = models.PositiveIntegerField(choices=TIMES_COOKED, null=True, blank=True)
 
     # The stove.
     type_of_green_ics_offered = models.CharField(
@@ -233,6 +316,13 @@ class Client(LegacyModel):
     )
     form_no = models.CharField("form number", max_length=20, blank=True)
     notes = models.TextField("internal notes", blank=True)
+
+    # The paper form the household signed, and their photographs (ClientImage,
+    # below). Private, like a survey's: see apps/website/storage.py.
+    pdf_file = models.FileField(
+        "signed form", upload_to="clients/%Y/%m", blank=True, storage=private_storage,
+        validators=[validate_signed_form],
+    )
 
     # What the old system holds that this one has no column for. Nothing is
     # dropped on the way in; see the importer.
@@ -267,6 +357,26 @@ class Client(LegacyModel):
         return ", ".join(part for part in parts if part)
 
 
+class ClientImage(models.Model):
+    """A photograph taken when the household was registered. Private."""
+
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="images")
+    image = models.FileField(
+        "photo", upload_to="clients/%Y/%m", storage=private_storage,
+        validators=[validate_photo],
+    )
+    caption = models.CharField(max_length=200, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "pk"]
+        verbose_name = "client photo"
+        verbose_name_plural = "client photos"
+
+    def __str__(self) -> str:
+        return self.caption or self.image.name.rsplit("/", 1)[-1]
+
+
 # --- What the programme installs --------------------------------------------
 
 class Product(LegacyModel):
@@ -275,7 +385,9 @@ class Product(LegacyModel):
     title = models.CharField(max_length=160)
     quantity = models.IntegerField(
         "in stock", default=0,
-        help_text="How many are on hand. A sale does not change this on its own.",
+        help_text="How many are on hand. Recording a sale takes its quantity off; "
+                  "rejecting or deleting the sale puts it back. Sales imported "
+                  "from the old panel do not change it.",
     )
     description = models.TextField(blank=True)
 
@@ -324,13 +436,82 @@ class Sale(LegacyModel):
     )
     notes = models.TextField("internal notes", blank=True)
 
+    # The stove installation form, in the old panel's own field names.
+    form_no = models.CharField("form number", max_length=20, blank=True)
+    installation_date = models.DateField("date on the form", null=True, blank=True)
+    installer_name = models.CharField(max_length=160, blank=True)
+    installer_id = models.CharField("installer ID", max_length=60, blank=True)
+    head_office_location = models.CharField(max_length=200, blank=True)
+    area_manager = models.CharField(max_length=160, blank=True)
+    device_id = models.CharField(
+        "device ID", max_length=60, blank=True,
+        help_text="The tablet or phone the form was filled in on.",
+    )
+    installed_area = models.CharField(
+        "installed", max_length=20, choices=COOKING_PLACES, blank=True,
+    )
+    green_ics_serial_no = models.CharField("stove serial number", max_length=50, blank=True)
+    ics_code = models.CharField("ICS code", max_length=50, blank=True)
+    next_monitoring_date = models.DateField("next monitoring", null=True, blank=True)
+    location_latitude = models.DecimalField(
+        "latitude", max_digits=14, decimal_places=6, null=True, blank=True,
+    )
+    location_longitude = models.DecimalField(
+        "longitude", max_digits=14, decimal_places=6, null=True, blank=True,
+    )
+    pdf_file = models.FileField(
+        "signed form", upload_to="sales/%Y/%m", blank=True, storage=private_storage,
+        validators=[validate_signed_form],
+    )
+    legacy_pdf = models.CharField(
+        "signed form, on the old server", max_length=300, blank=True,
+        help_text="The address the file had there. The file itself is still on "
+                  "that server: copying them over is its own job.",
+    )
+    legacy_images = models.JSONField(
+        "photographs, on the old server", default=list, blank=True,
+    )
+
     class Meta:
         ordering = ["-sold_on", "-pk"]
+
+    def clean(self):
+        """A sale cannot take more of a product than is in stock."""
+        from django.core.exceptions import ValidationError
+
+        from .stock import available_for
+
+        available = available_for(self)
+        if available is not None and (self.quantity or 0) > available:
+            raise ValidationError({
+                "quantity": f"Only {max(available, 0)} of {self.product} in stock. Lower "
+                            "the quantity, or update the stock on the product first.",
+            })
 
     def __str__(self) -> str:
         product = self.product.title if self.product else "A product"
         client = self.client.name if self.client else "a household"
         return f"{product} — {client}"
+
+
+class SaleImage(models.Model):
+    """A photograph of the stove once installed. Private."""
+
+    sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name="images")
+    image = models.FileField(
+        "photo", upload_to="sales/%Y/%m", storage=private_storage,
+        validators=[validate_photo],
+    )
+    caption = models.CharField(max_length=200, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "pk"]
+        verbose_name = "installation photo"
+        verbose_name_plural = "installation photos"
+
+    def __str__(self) -> str:
+        return self.caption or self.image.name.rsplit("/", 1)[-1]
 
 
 # --- What the field teams find ----------------------------------------------
@@ -407,6 +588,7 @@ class Survey(LegacyModel):
     # over by the console. See apps/website/storage.py.
     pdf_file = models.FileField(
         "signed form", upload_to="surveys/%Y/%m", blank=True, storage=private_storage,
+        validators=[validate_signed_form],
     )
     legacy_pdf = models.CharField(
         "signed form, on the old server", max_length=300, blank=True,
@@ -440,7 +622,10 @@ class SurveyImage(models.Model):
     """A photograph taken during a survey. Private, like the form itself."""
 
     survey = models.ForeignKey(Survey, on_delete=models.CASCADE, related_name="images")
-    image = models.FileField(upload_to="surveys/%Y/%m", storage=private_storage)
+    image = models.FileField(
+        "photo", upload_to="surveys/%Y/%m", storage=private_storage,
+        validators=[validate_photo],
+    )
     caption = models.CharField(max_length=200, blank=True)
     sort_order = models.PositiveIntegerField(default=0)
 

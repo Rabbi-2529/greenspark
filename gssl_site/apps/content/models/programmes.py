@@ -1,10 +1,12 @@
 """
 Programmes — the six things Green Spark does.
 
-Phase 3 needs a programme mainly as the thing a project belongs to: its name,
-its colour hook and the page it links to. The richer fields the programme
-pages themselves need (body copy, attributes, how-it-works steps) arrive with
-those pages.
+A programme is the thing a project belongs to: its name, its colour hook and
+the page it links to. The words on the programme pages themselves -- the body
+copy, the attributes, the how-it-works steps -- are Page text, one row per
+heading and paragraph, because each of the six pages is laid out differently.
+The attribute and step tables that were meant for them were never read by a
+page, and went when the pages' words moved into the console.
 
 ``url_name`` is the name of a route in ``apps.website.pages``, not a path, for
 the same reason Phase 2 kept routes in code: ``{% url %}`` resolves it, so a
@@ -63,34 +65,3 @@ class Programme(models.Model):
     def route(self) -> str:
         """What ``{% url %}`` needs: the namespaced route name."""
         return f"website:{self.url_name}"
-
-
-class ProgrammeAttribute(models.Model):
-    """One of the icon / title / text rows on a programme page."""
-
-    programme = models.ForeignKey(Programme, on_delete=models.CASCADE, related_name="attributes")
-    icon = models.CharField(max_length=40, blank=True)
-    title = models.CharField(max_length=160)
-    text = models.TextField(blank=True, validators=[validate_inline])
-    sort_order = models.PositiveIntegerField(default=0)
-
-    class Meta:
-        ordering = ["sort_order", "pk"]
-
-    def __str__(self) -> str:
-        return self.title
-
-
-class ProgrammeStep(models.Model):
-    """One step of a programme's “how it works”."""
-
-    programme = models.ForeignKey(Programme, on_delete=models.CASCADE, related_name="steps")
-    title = models.CharField(max_length=160)
-    text = models.TextField(blank=True, validators=[validate_inline])
-    sort_order = models.PositiveIntegerField(default=0)
-
-    class Meta:
-        ordering = ["sort_order", "pk"]
-
-    def __str__(self) -> str:
-        return self.title

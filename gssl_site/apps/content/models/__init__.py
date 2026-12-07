@@ -17,10 +17,11 @@ from .home import ApproachItem, Counter, District, HomePage
 from .news import Post, PostCategory, PostSection
 from .pages import Page, Section, SectionVisibility
 from .privacy import PolicySection, PrivacyPage
-from .programmes import Programme, ProgrammeAttribute, ProgrammeStep
+from .programmes import Programme
 from .projects import Project, ProjectAttribute, ProjectImage, ProjectParagraph
 from .site import ContactDetails, MailSettings, NoticeBar, SiteSettings, SocialLinks
 from .team import TeamGroup, TeamLeader, TeamPage
+from .texts import PageText
 from .videos import Video
 from .why import WhyGsslPage, WhyItem
 
@@ -51,14 +52,13 @@ __all__ = [
     "SlideFact",
     "NoticeBar",
     "Page",
+    "PageText",
     "PolicySection",
     "Post",
     "PostCategory",
     "PostSection",
     "PrivacyPage",
     "Programme",
-    "ProgrammeAttribute",
-    "ProgrammeStep",
     "Project",
     "ProjectAttribute",
     "ProjectImage",

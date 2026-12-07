@@ -10,7 +10,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import Page, WhyGsslPage, WhyItem
-from .models.pages import UNLISTED
+from .models.pages import OFFLINE, UNLISTED
 
 
 class WhyGsslSeedTests(TestCase):
@@ -48,12 +48,17 @@ class WhyGsslSeedTests(TestCase):
 
 
 class WhyGsslStatusTests(TestCase):
-    """Moving the content into the database must not publish the page."""
+    """Nothing links to the page, so it is offline: see migration 0057."""
 
-    def test_the_page_is_still_unlisted(self):
-        self.assertEqual(Page.objects.get(name="why_gssl").status, UNLISTED)
+    def test_the_page_is_offline(self):
+        self.assertEqual(Page.objects.get(name="why_gssl").status, OFFLINE)
 
-    def test_it_answers_and_tells_search_engines_to_stay_away(self):
+    def test_it_answers_page_not_found(self):
+        response = self.client.get(reverse("website:why_gssl"))
+        self.assertEqual(response.status_code, 404)
+
+    def test_put_back_unlisted_it_answers_and_tells_search_engines_to_stay_away(self):
+        Page.objects.filter(name="why_gssl").update(status=UNLISTED)
         response = self.client.get(reverse("website:why_gssl"))
         self.assertEqual(response.status_code, 200)
         self.assertIn("noindex", response.content.decode())
@@ -64,8 +69,10 @@ class WhyGsslStatusTests(TestCase):
 
 
 class WhyGsslRenderTests(TestCase):
+    """The page as it renders when it is switched back on."""
 
     def setUp(self):
+        Page.objects.filter(name="why_gssl").update(status=UNLISTED)
         self.url = reverse("website:why_gssl")
 
     def body(self) -> str:

@@ -12,7 +12,7 @@
     {% if post.category_name %}<p class="eyebrow">{{ post.category_name }}</p>{% endif %}
     <h1>{{ post.title }}</h1>
     <p class="lead">{{ post.excerpt }}</p>
-    <div class="article-meta">{% if post.author %}<span>By {{ post.author }}</span>{% endif %}<time datetime="{{ post.published_on|date:'Y-m-d' }}">{{ post.published_on|date:'j F Y' }}</time><span>{{ post.reading_minutes }} min read</span></div>
+    <div class="article-meta">{% if post.author %}<span>{{ words.page_hero_text }} {{ post.author }}</span>{% endif %}<time datetime="{{ post.published_on|date:'Y-m-d' }}">{{ post.published_on|date:'j F Y' }}</time><span>{{ post.reading_minutes }} min read</span></div>
   </div>
 </section>{% endif %}
 {% if sections.article %}<section class="section">
@@ -28,14 +28,14 @@
       </div>
       <aside class="col-lg-4">
         <div class="panel panel--sticky stack-lg">
-          <h2 class="h4">Share this article</h2>
+          <h2 class="h4">{{ words.article_heading_1 }}</h2>
           <div class="d-grid gap-2">
-            <a class="btn btn--call btn--block" href="https://www.linkedin.com/sharing/share-offsite/?url={{ share_url|urlencode:'' }}" target="_blank" rel="noopener"><svg class="icon icon--fill" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.4 9.1h3.4V20H4.4zM6.1 3.8a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM9.9 9.1h3.3v1.5c.5-.9 1.6-1.8 3.4-1.8 3.6 0 4.2 2.3 4.2 5.4v5.8h-3.4v-5.1c0-1.2 0-2.8-1.7-2.8s-2 1.3-2 2.7V20H9.9z"/></svg><span class="btn__label">Share on LinkedIn</span><span class="visually-hidden"> (opens in a new tab)</span></a>
-            <a class="btn btn--call btn--block" href="https://www.facebook.com/sharer/sharer.php?u={{ share_url|urlencode:'' }}" target="_blank" rel="noopener"><svg class="icon icon--fill" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.6 21v-7.6h2.6l.4-3.1h-3V8.4c0-.9.3-1.5 1.5-1.5h1.6V4.1a21 21 0 0 0-2.4-.1c-2.4 0-4 1.4-4 4.1v2.3H7.7v3.1h2.6V21z"/></svg><span class="btn__label">Share on Facebook</span><span class="visually-hidden"> (opens in a new tab)</span></a>
-            <a class="btn btn--call btn--block" href="https://wa.me/?text={{ share_url|urlencode:'' }}" target="_blank" rel="noopener"><svg class="icon icon--fill" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5a9.4 9.4 0 0 0-8.1 14.2L2.5 21.5l4.9-1.3A9.4 9.4 0 1 0 12 2.5zm0 17.2a7.8 7.8 0 0 1-4-1.1l-.3-.2-2.9.8.8-2.8-.2-.3A7.8 7.8 0 1 1 12 19.7zm4.3-5.8c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.4 6.4 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.7-1.7c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6c.1.2 1.7 2.6 4.1 3.6 1.5.7 2.1.7 2.9.6.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1l-.4-.2z"/></svg><span class="btn__label">Share on WhatsApp</span><span class="visually-hidden"> (opens in a new tab)</span></a>
+            <a class="btn btn--call btn--block" href="https://www.linkedin.com/sharing/share-offsite/?url={{ share_url|urlencode:'' }}" target="_blank" rel="noopener"><svg class="icon icon--fill" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.4 9.1h3.4V20H4.4zM6.1 3.8a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM9.9 9.1h3.3v1.5c.5-.9 1.6-1.8 3.4-1.8 3.6 0 4.2 2.3 4.2 5.4v5.8h-3.4v-5.1c0-1.2 0-2.8-1.7-2.8s-2 1.3-2 2.7V20H9.9z"/></svg><span class="btn__label">{{ words.article_button_1 }}</span><span class="visually-hidden"> (opens in a new tab)</span></a>
+            <a class="btn btn--call btn--block" href="https://www.facebook.com/sharer/sharer.php?u={{ share_url|urlencode:'' }}" target="_blank" rel="noopener"><svg class="icon icon--fill" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.6 21v-7.6h2.6l.4-3.1h-3V8.4c0-.9.3-1.5 1.5-1.5h1.6V4.1a21 21 0 0 0-2.4-.1c-2.4 0-4 1.4-4 4.1v2.3H7.7v3.1h2.6V21z"/></svg><span class="btn__label">{{ words.article_button_2 }}</span><span class="visually-hidden"> (opens in a new tab)</span></a>
+            <a class="btn btn--call btn--block" href="https://wa.me/?text={{ share_url|urlencode:'' }}" target="_blank" rel="noopener"><svg class="icon icon--fill" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5a9.4 9.4 0 0 0-8.1 14.2L2.5 21.5l4.9-1.3A9.4 9.4 0 1 0 12 2.5zm0 17.2a7.8 7.8 0 0 1-4-1.1l-.3-.2-2.9.8.8-2.8-.2-.3A7.8 7.8 0 1 1 12 19.7zm4.3-5.8c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.4 6.4 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.7-1.7c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6c.1.2 1.7 2.6 4.1 3.6 1.5.7 2.1.7 2.9.6.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1l-.4-.2z"/></svg><span class="btn__label">{{ words.article_button_3 }}</span><span class="visually-hidden"> (opens in a new tab)</span></a>
           </div>
-          <div class="stack"><h2 class="h4">Talk to us</h2><p class="text-muted-gs">Questions about this?</p>
-            <div class="cluster"><a class="btn btn--primary" href="{% url 'website:enquire' %}"><span class="btn__label">Enquire</span><svg class="icon icon-nudge" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.45 11.96C9.28 12.12 14.12 12.06 19.2 11.94M13.2 6.34C15.1 8.27 17.05 10.16 19.13 12.09M19.03 11.94C17.04 13.79 15.13 15.71 13.2 17.75"/></svg></a></div></div>
+          <div class="stack"><h2 class="h4">{{ words.article_heading_2 }}</h2><p class="text-muted-gs">{{ words.article_text }}</p>
+            <div class="cluster"><a class="btn btn--primary" href="{% url 'website:enquire' %}"><span class="btn__label">{{ words.article_button_4 }}</span><svg class="icon icon-nudge" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.45 11.96C9.28 12.12 14.12 12.06 19.2 11.94M13.2 6.34C15.1 8.27 17.05 10.16 19.13 12.09M19.03 11.94C17.04 13.79 15.13 15.71 13.2 17.75"/></svg></a></div></div>
         </div>
       </aside>
     </div>
@@ -43,8 +43,8 @@
 </section>{% endif %}
 {% if sections.related and related %}<section class="section section--surface" aria-labelledby="related-title">
   <div class="container-gs">
-    <div class="section-heading section-heading--split" data-reveal><div><p class="eyebrow">Keep reading</p><h2 id="related-title">More news &amp; insights</h2></div>
-      <div class="section-heading__aside"><a class="btn btn--outline" href="{% url 'website:news' %}"><span class="btn__label">All news &amp; insights</span><svg class="icon icon-nudge" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.45 11.96C9.28 12.12 14.12 12.06 19.2 11.94M13.2 6.34C15.1 8.27 17.05 10.16 19.13 12.09M19.03 11.94C17.04 13.79 15.13 15.71 13.2 17.75"/></svg></a></div></div>
+    <div class="section-heading section-heading--split" data-reveal><div><p class="eyebrow">{{ words.related_small_heading }}</p><h2 id="related-title">{{ words.related_heading }}</h2></div>
+      <div class="section-heading__aside"><a class="btn btn--outline" href="{% url 'website:news' %}"><span class="btn__label">{{ words.related_button }}</span><svg class="icon icon-nudge" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.45 11.96C9.28 12.12 14.12 12.06 19.2 11.94M13.2 6.34C15.1 8.27 17.05 10.16 19.13 12.09M19.03 11.94C17.04 13.79 15.13 15.71 13.2 17.75"/></svg></a></div></div>
     <div class="row g-4">
 <!-- loop:start related-posts -->
 {% for post in related %}{% include 'partials/post_card.html' %}{% endfor %}

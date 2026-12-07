@@ -70,7 +70,10 @@ PAGES: tuple[Page, ...] = (
     # in the Page table carries the section switches every album page shares.
 
     # Why GSSL — hidden from the menus by GSSL; its content leads What We Do.
-    Page("why_gssl", "why-gssl/", "why_gssl.html", nav="why-gssl", status=UNLISTED),
+    # Offline since December 2026: nothing links to it, and Green Spark asked
+    # for nothing to stay active that is not on the site. Its words are still
+    # in the console, marked as not on the website.
+    Page("why_gssl", "why-gssl/", "why_gssl.html", nav="why-gssl", status=OFFLINE),
 
     # News & Insights — GSSL asked for this section to be removed. Every post
     # in it is a design-build sample.
@@ -108,7 +111,9 @@ PAGES: tuple[Page, ...] = (
     # About Us
     Page("about", "about-us/", "about.html", nav="about"),
     Page("team", "about-us/team/", "team.html", nav="about"),
-    Page("faq", "faq/", "faq.html", nav="about", status=UNLISTED),
+    # Offline for the same reason as Why GSSL. The questions themselves are
+    # still on the cookstove programme page.
+    Page("faq", "faq/", "faq.html", nav="about", status=OFFLINE),
 
     # Utility
     Page("enquire", "contact-us/", "enquire.html", nav="enquire"),

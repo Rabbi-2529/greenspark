@@ -1,0 +1,92 @@
+{% extends "console/base.html" %}
+
+{% block title %}Validator panel{% endblock %}
+
+{% block content %}
+  <header class="cns-welcome">
+    <div class="cns-welcome__words">
+      <p class="cns-eyebrow">Validator panel · {{ today|date:"l, j F Y" }}</p>
+      <h1 class="cns-h1">
+        Welcome, {{ display_name }}<span class="cns-welcome__role"><span aria-hidden="true"> : </span><span class="cns-sr">, signed in as </span>{{ console_role }}</span>
+      </h1>
+      <p class="cns-lede">
+        Green Spark's programme records and the documents behind them, for
+        carbon-credit validation and verification. Everything here is read
+        only. Exports and downloads are recorded in Green Spark's activity log.
+      </p>
+    </div>
+  </header>
+
+  {% for programme in programmes %}
+    <section class="cns-section" aria-labelledby="cns-programme-{{ forloop.counter }}">
+      <article class="cns-programme">
+        <header class="cns-programme__head">
+          <span class="cns-programme__n" aria-hidden="true">{{ forloop.counter }}</span>
+          <div class="cns-programme__words">
+            <h2 class="cns-programme__name" id="cns-programme-{{ forloop.counter }}">{{ programme.name }}</h2>
+            <p class="cns-programme__blurb">{{ programme.blurb }}</p>
+          </div>
+          <span class="cns-tag cns-tag--live">Active</span>
+        </header>
+        <div class="cns-figures">
+          {% for figure in programme.figures %}
+            <a class="cns-figure" href="{{ figure.url }}">
+              <span class="cns-figure__value">{{ figure.value }}</span>
+              <span class="cns-figure__label">{{ figure.label }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      </article>
+    </section>
+  {% endfor %}
+
+  {% if records %}
+    <section class="cns-section" aria-labelledby="cns-records">
+      <h2 class="cns-h2" id="cns-records">Records to check</h2>
+      <ul class="cns-jumplist cns-jumplist--records">
+        {% for item in records %}
+          <li class="cns-jumplist__item">
+            <a class="cns-jumplist__open" href="{{ item.module.url }}">
+              <span class="cns-jumplist__icon">
+                <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-{{ item.module.icon }}"></use></svg>
+              </span>
+              <span class="cns-jumplist__label">
+                {{ item.module.label_plural }} <span class="cns-jumplist__count">{{ item.count }}</span>
+                <span class="cns-jumplist__what">{{ item.what }}</span>
+              </span>
+              <svg class="cns-icon cns-jumplist__go" aria-hidden="true"><use href="#cns-i-right"></use></svg>
+            </a>
+            {% if item.export_url %}
+              <a class="cns-jumplist__new" href="{{ item.export_url }}">
+                <svg class="cns-icon cns-icon--sm" aria-hidden="true"><use href="#cns-i-external"></use></svg>
+                CSV<span class="cns-sr"> of {{ item.module.label_plural|lower }}</span>
+              </a>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if documents %}
+    <section class="cns-section" aria-labelledby="cns-documents">
+      <h2 class="cns-h2" id="cns-documents">Documents on file</h2>
+      <div class="cns-figures">
+        {% for figure in documents %}
+          <a class="cns-figure" href="{{ figure.url }}">
+            <span class="cns-figure__value">{{ figure.value }}</span>
+            <span class="cns-figure__label">{{ figure.label }}</span>
+            {% if figure.note %}<span class="cns-figure__note">{{ figure.note }}</span>{% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if not records %}
+    <p class="cns-empty">
+      This account's role gives it nothing to read yet. An administrator sets
+      what a role may see under The Team › Roles.
+    </p>
+  {% endif %}
+{% endblock %}

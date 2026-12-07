@@ -12,7 +12,19 @@ anyone using a screen reader.
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import FaqGroup, FaqItem, FaqPage, Programme
+from .models import FaqGroup, FaqItem, FaqPage, Page, Programme
+from .models.pages import UNLISTED
+
+
+class FaqPageOn(TestCase):
+    """
+    The FAQ page is offline (migration 0057): these check it as it renders
+    when it is switched back on.
+    """
+
+    def setUp(self):
+        super().setUp()
+        Page.objects.filter(name="faq").update(status=UNLISTED)
 
 
 class FaqSeedTests(TestCase):
@@ -84,10 +96,11 @@ class FaqSeedTests(TestCase):
                 self.fail(f"{item.question}: {problem.messages}")
 
 
-class NumberingTests(TestCase):
+class NumberingTests(FaqPageOn):
     """The ids, and which panel starts open."""
 
     def setUp(self):
+        super().setUp()
         self.body = self.client.get(reverse("website:faq")).content.decode()
 
     def test_the_ids_run_across_the_whole_page_not_within_each_topic(self):
@@ -159,9 +172,10 @@ class NumberingTests(TestCase):
         self.assertEqual(body.count('aria-expanded="true"'), 1)
 
 
-class FaqRenderTests(TestCase):
+class FaqRenderTests(FaqPageOn):
 
     def setUp(self):
+        super().setUp()
         self.url = reverse("website:faq")
 
     def body(self) -> str:
@@ -216,7 +230,7 @@ class FaqRenderTests(TestCase):
         self.assertIn('id="new"', body)
 
 
-class FaqItemPlacementTests(TestCase):
+class FaqItemPlacementTests(FaqPageOn):
 
     def test_a_question_with_no_topic_and_no_programme_is_shown_nowhere(self):
         orphan = FaqItem.objects.create(question="Where am I?", answer="Nowhere.")
