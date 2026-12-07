@@ -13,8 +13,11 @@ permissions all come from a single readable list.
 from django.contrib.auth import get_user_model
 
 from . import roles
-from .forms import ProgrammeForm, ProjectForm, StaffCreateForm, StaffForm
-from .models import AuditEntry
+from .forms import (
+    DistrictForm, ProgrammeForm, ProjectForm, RegionForm, RoleForm, StaffCreateForm,
+    StaffForm, UpazilaForm, UpazilaPickForm,
+)
+from .models import AuditEntry, Role
 from .registry import Column, Filter, Inline, Module, registry
 
 from apps.content.models import (
@@ -1357,6 +1360,7 @@ registry.register(Module(
     blurb="Households the programme has registered: who they are, how they cook "
           "today, and when their stove was collected, installed and is next due "
           "to be monitored.",
+    form_base=UpazilaPickForm,
 
     fieldsets=(
         ("The household", ("name", "date_of_birth", "sex", "national_id",
@@ -1426,6 +1430,7 @@ registry.register(Module(
     icon="clipboard",
     blurb="Household surveys from the field. The signed form and the photographs "
           "are kept off the public web, like any other record of a named person.",
+    form_base=UpazilaPickForm,
 
     inlines=(
         Inline(
@@ -1553,6 +1558,7 @@ registry.register(Module(
     label_plural="Divisions",
     icon="layers",
     blurb="The eight divisions of Bangladesh, as the programme's records use them.",
+    nav_parent="regions",
 
     fields=("name",),
     columns=(
@@ -1579,8 +1585,9 @@ registry.register(Module(
     icon="layers",
     blurb="Districts, under their division. Not the list the home page's map "
           "lights up — that is Home page › Districts.",
+    nav_parent="regions",
 
-    fields=("name", "division"),
+    form_class=DistrictForm,
     columns=(
         Column("name", "District", link=True),
         Column("division", "Division", kind="muted"),
@@ -1604,8 +1611,9 @@ registry.register(Module(
     label_plural="Upazilas",
     icon="layers",
     blurb="Upazilas, under their district.",
+    nav_parent="regions",
 
-    fields=("name", "district"),
+    form_class=UpazilaForm,
     columns=(
         Column("name", "Upazila", link=True),
         Column("district", "District", kind="muted"),
@@ -1626,9 +1634,10 @@ registry.register(Module(
     label="Region",
     label_plural="Regions",
     icon="layers",
-    blurb="A working area. Clients, sales and surveys are filed against one.",
+    blurb="Every working area, under the upazila, district and division it is in. "
+          "Clients, sales and surveys are filed against a region.",
 
-    fields=("name", "division", "district", "upazila"),
+    form_class=RegionForm,
     columns=(
         Column("name", "Region", link=True),
         Column("division", "Division", kind="muted"),
@@ -1671,6 +1680,35 @@ registry.register(Module(
     ordering=("username",),
 
     # Accounts are an administrator's business, and nobody else's.
+    view_rank=roles.ADMINISTRATOR,
+    edit_rank=roles.ADMINISTRATOR,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
+    slug="roles",
+    model=Role,
+    label="Role",
+    label_plural="Roles",
+    group="People",
+    icon="settings",
+    blurb="What each kind of account may do, screen by screen. Give someone a "
+          "role on their staff account.",
+
+    form_class=RoleForm,
+    columns=(
+        Column("name", "Role", link=True, style="title"),
+        Column("summary", "Allows", sortable=False),
+        Column("validator_panel", "Validator panel", kind="bool", align="center"),
+        Column("holders", "Accounts", kind="number", align="center", sortable=False),
+        Column("description", "Who it is for", kind="muted", truncate=80, sortable=False),
+    ),
+    search_fields=("name", "description"),
+    ordering=("name",),
+    select_related=("group",),
+
+    # Whoever can change roles can make themselves anything.
     view_rank=roles.ADMINISTRATOR,
     edit_rank=roles.ADMINISTRATOR,
     delete_rank=roles.ADMINISTRATOR,

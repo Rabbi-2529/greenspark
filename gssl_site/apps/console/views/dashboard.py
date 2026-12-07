@@ -34,8 +34,8 @@ from ..registry import registry
 # is one click away in the menu; a dashboard that links to everything points
 # at nothing.
 SHORTCUTS = (
-    (registry.OFFICE_WORK, ("clients", "surveys", "sales", "products", "enquiries")),
-    (registry.WEBSITE_CONTROL, ("pages", "projects", "events", "albums", "posts")),
+    (registry.OFFICE_WORK, ("clients", "surveys", "sales", "products", "regions")),
+    (registry.WEBSITE_CONTROL, ("pages", "projects", "events", "albums", "enquiries")),
 )
 
 # The programmes the office runs, and the records that are theirs. Only the
@@ -66,13 +66,43 @@ CHANGES = (
 )
 
 
+# What a validator is shown, in the order they would check it.
+VALIDATOR_RECORDS = (
+    ("clients", "Who received a stove: the household, where they live, and when it "
+                "was installed and is next monitored."),
+    ("surveys", "The baseline survey of each household, with the signed form and "
+                "photographs where there are any."),
+    ("sales", "Each stove going to a household."),
+    ("products", "The stoves distributed, and how many are in stock."),
+    ("regions", "Where the programme works: divisions, districts, upazilas and regions."),
+)
+
+
 class DashboardView(ConsoleAccessMixin, TemplateView):
+    """
+    The front page. An account whose role opens on the validator panel --
+    a carbon-credit validator or verifier -- gets that instead: the
+    programme's records and documents, read-only, and nothing about the
+    office's own work or the website.
+    """
+
     template_name = "console/dashboard.html"
+    validator_template = "console/validator.html"
+
+    def get_template_names(self):
+        if roles.is_validator(self.request.user):
+            return [self.validator_template]
+        return [self.template_name]
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["today"] = timezone.localdate()
         context["display_name"] = self.request.user.get_full_name() or self.request.user.get_username()
+        if roles.is_validator(self.request.user):
+            context["programmes"] = self.programmes()
+            context["records"] = self.validator_records()
+            context["documents"] = self.documents()
+            return context
         context["attention"] = self.attention()
         context["pending_total"] = sum(item["count"] for item in context["attention"])
         context["programmes"] = self.programmes()
@@ -264,7 +294,7 @@ class DashboardView(ConsoleAccessMixin, TemplateView):
         for entry in entries:
             module = visible[entry.module]
             if entry.object_id and entry.object_id in alive.get(entry.module, ()):
-                url = module.row_url(entry.object_id)
+                url = module.row_url(entry.object_id, user)
             elif entry.action == AuditEntry.DELETE and trash:
                 url = trash
             elif activity:
@@ -272,6 +302,44 @@ class DashboardView(ConsoleAccessMixin, TemplateView):
             else:
                 url = ""
             out.append({"entry": entry, "module": module, "url": url})
+        return out
+
+    def validator_records(self) -> list[dict]:
+        """The lists a validator checks, with how many and the export."""
+        out = []
+        for slug, what in VALIDATOR_RECORDS:
+            module = self.allowed(slug)
+            if module is None:
+                continue
+            out.append({
+                "module": module, "what": what,
+                "count": module.model._default_manager.count(),
+                "export_url": module.export_url() if module.extra.get("exportable") else "",
+            })
+        return out
+
+    def documents(self) -> list[dict]:
+        """The evidence on file: signed forms and photographs."""
+        out = []
+        surveys = self.allowed("surveys")
+        if surveys:
+            from apps.operations.models import SurveyImage
+
+            rows = surveys.model._default_manager
+            out.append(self.figure(
+                "Signed survey forms", rows.exclude(pdf_file="").count(), surveys.url(),
+                note=f"of {rows.count()} surveys",
+            ))
+            out.append(self.figure(
+                "Survey photographs", SurveyImage.objects.count(), surveys.url(),
+            ))
+        clients = self.allowed("clients")
+        if clients:
+            rows = clients.model._default_manager
+            out.append(self.figure(
+                "Client forms on the old server", rows.exclude(legacy_pdf="").count(),
+                clients.url(), note="address kept on each client",
+            ))
         return out
 
     def needs_import(self) -> bool:

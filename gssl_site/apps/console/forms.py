@@ -42,9 +42,67 @@ def markup_fields(form: forms.BaseForm) -> frozenset[str]:
     return frozenset(getattr(model, "MARKUP_FIELDS", ()))
 
 
-def theme(form: forms.BaseForm) -> None:
-    """Add the console's classes to every widget on a form, in place."""
+# What Django puts at the top of a list with nothing chosen.
+DJANGO_BLANK = "---------"
+BLANK_LABEL = "Choose…"
+
+
+def friendly_blank(field: forms.Field) -> None:
+    """
+    "Choose…" instead of Django's row of dashes at the top of a list.
+
+    The dashes are a developer's placeholder; on the New client form they
+    sat under "Sex" looking like a field somebody forgot to fill in.
+    """
+    if isinstance(field, forms.ModelChoiceField):
+        if field.empty_label == DJANGO_BLANK:
+            field.empty_label = BLANK_LABEL
+    elif isinstance(field, forms.ChoiceField) and not isinstance(field, forms.MultipleChoiceField):
+        choices = list(field.choices)
+        if choices and choices[0] == ("", DJANGO_BLANK):
+            field.choices = [("", BLANK_LABEL)] + choices[1:]
+
+
+class PrivateFileInput(forms.ClearableFileInput):
+    """
+    The file box for a file kept off the public web -- a survey's signed
+    form, its photographs. Django's own links the current file to its URL,
+    and a private file has none: asking for it raised, so a survey with a
+    form attached could not be opened for editing at all. This names the
+    file instead; the record's page has the download.
+    """
+
+    template_name = "console/widgets/private_file.html"
+
+    def is_initial(self, value):
+        return bool(value and getattr(value, "name", None))
+
+
+def is_private(form: forms.BaseForm, name: str) -> bool:
+    """Whether a field of this form stores its file in private storage."""
+    from apps.website.storage import PrivateStorage
+
+    model = getattr(getattr(form, "_meta", None), "model", None)
+    if model is None:
+        return False
+    try:
+        field = model._meta.get_field(name)
+    except Exception:
+        return False
+    return isinstance(getattr(field, "storage", None), PrivateStorage)
+
+
+def theme(form: forms.BaseForm, names=None) -> None:
+    """
+    Add the console's classes to every widget on a form, in place -- or to
+    the fields named, for a form that adds some after it was built.
+    """
     for name, field in form.fields.items():
+        if names is not None and name not in names:
+            continue
+        friendly_blank(field)
+        if isinstance(field.widget, forms.ClearableFileInput) and is_private(form, name):
+            field.widget = PrivateFileInput(attrs=field.widget.attrs)
         widget = field.widget
         css = DEFAULT_WIDGET_CLASS
         for widget_type, class_name in WIDGET_CLASSES.items():
@@ -102,8 +160,6 @@ def theme(form: forms.BaseForm) -> None:
             widget.attrs.setdefault("data-enhance", "select")
         if field.required and not isinstance(widget, (forms.CheckboxInput, forms.RadioSelect)):
             widget.attrs.setdefault("required", "required")
-        if form.errors.get(name):
-            widget.attrs["aria-invalid"] = "true"
 
 
 class ConsoleFormMixin:
@@ -138,6 +194,20 @@ class ConsoleFormMixin:
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         theme(self)
+
+    def full_clean(self):
+        """
+        Mark the fields that failed, once the form has been checked.
+
+        This used to be done while theming, which read ``form.errors`` and so
+        validated the form inside ``__init__`` -- before a subclass had added
+        its own fields or filled in a list's choices, which were then never
+        checked at all.
+        """
+        super().full_clean()
+        for name in self._errors or {}:
+            if name in self.fields:
+                self.fields[name].widget.attrs["aria-invalid"] = "true"
 
     def grouped_fields(self):
         """
@@ -254,6 +324,281 @@ class ProgrammeForm(ConsoleModelForm):
     )
 
 
+# --- Places -------------------------------------------------------------------
+
+class ParentSelect(forms.Select):
+    """
+    A list whose options each say which row of another list they belong to,
+    so console.js can narrow it: pick a division and only its districts are
+    offered. Without the script every option is there and the form checks
+    the pairing when it is saved.
+    """
+
+    def __init__(self, *args, parents=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.parents = parents or {}
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        parent = self.parents.get(str(getattr(value, "value", value)))
+        if parent:
+            option["attrs"]["data-parent"] = parent
+        return option
+
+
+def narrowed_by(form, child: str, parent: str, parents: dict) -> None:
+    """Make ``child`` a list console.js narrows by the choice in ``parent``."""
+    field = form.fields[child]
+    attrs = dict(field.widget.attrs)
+    attrs["data-cns-parent"] = parent
+    widget = ParentSelect(attrs=attrs, parents=parents)
+    widget.choices = field.widget.choices
+    field.widget = widget
+
+
+class RegionForm(ConsoleModelForm):
+    """
+    A region, and everything it sits in, on one form.
+
+    Each of division, district and upazila is picked from the ones already
+    here or typed in new, and a new one is added when the region is saved --
+    so a region in a district nobody has entered yet is one form, not four.
+    """
+
+    new_division = forms.CharField(
+        label="Or add a new division", required=False, max_length=120,
+        help_text="Typed in, it is added and used instead of the choice above.",
+    )
+    new_district = forms.CharField(
+        label="Or add a new district", required=False, max_length=120,
+        help_text="Added under the division above.",
+    )
+    new_upazila = forms.CharField(
+        label="Or add a new upazila", required=False, max_length=120,
+        help_text="Added under the district above.",
+    )
+
+    class Meta:
+        from apps.operations.models import Region
+
+        model = Region
+        fields = ("name", "division", "district", "upazila", "latitude", "longitude")
+
+    fieldsets = (
+        ("The region", ("name",)),
+        ("Where it is", ("division", "new_division", "district", "new_district",
+                         "upazila", "new_upazila")),
+        ("On the map", ("latitude", "longitude")),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from apps.operations.models import District, Upazila
+
+        self.fields["name"].label = "Region name"
+        self.fields["division"].help_text = "Pick one, or add a new one below."
+        self.fields["district"].help_text = "Only the districts of the division chosen are offered."
+        self.fields["upazila"].help_text = "Only the upazilas of the district chosen are offered."
+        narrowed_by(self, "district", "division", {
+            str(pk): str(parent) for pk, parent in District.objects.values_list("pk", "division_id")
+        })
+        narrowed_by(self, "upazila", "district", {
+            str(pk): str(parent) for pk, parent in Upazila.objects.values_list("pk", "district_id")
+        })
+
+    def clean(self):
+        data = super().clean()
+        division = data.get("division")
+        district = data.get("district")
+        upazila = data.get("upazila")
+        new_division = (data.get("new_division") or "").strip()
+        new_district = (data.get("new_district") or "").strip()
+        new_upazila = (data.get("new_upazila") or "").strip()
+
+        # Work up from the most particular choice, so that picking an
+        # upazila alone files the region under its district and division.
+        if upazila and not new_upazila:
+            if district and not new_district and upazila.district_id != district.pk:
+                self.add_error("upazila", f"{upazila} is in {upazila.district}, not {district}.")
+            district = district if new_district else upazila.district
+        if district and not new_district:
+            if division and not new_division and district.division_id != division.pk:
+                self.add_error("district", f"{district} is in {district.division} division, not {division}.")
+            division = division if new_division else district.division
+
+        if new_upazila and not (district or new_district):
+            self.add_error("new_upazila", "Choose or add the district it is in.")
+        if new_district and not (division or new_division):
+            self.add_error("new_district", "Choose or add the division it is in.")
+
+        self.places = {
+            "division": division, "district": district, "upazila": upazila,
+            "new_division": new_division, "new_district": new_district,
+            "new_upazila": new_upazila,
+        }
+        return data
+
+    def save(self, commit=True):
+        from apps.operations.models import District, Division, Upazila
+
+        places = self.places
+        region = super().save(commit=False)
+        division, district, upazila = places["division"], places["district"], places["upazila"]
+        if places["new_division"]:
+            division = (
+                Division.objects.filter(name__iexact=places["new_division"]).first()
+                or Division.objects.create(name=places["new_division"])
+            )
+        if places["new_district"]:
+            district = (
+                District.objects.filter(division=division, name__iexact=places["new_district"]).first()
+                or District.objects.create(division=division, name=places["new_district"])
+            )
+        if places["new_upazila"]:
+            upazila = (
+                Upazila.objects.filter(district=district, name__iexact=places["new_upazila"]).first()
+                or Upazila.objects.create(district=district, division=division,
+                                          name=places["new_upazila"])
+            )
+        region.division, region.district, region.upazila = division, district, upazila
+        if commit:
+            region.save()
+        return region
+
+
+class DistrictForm(ConsoleModelForm):
+    class Meta:
+        from apps.operations.models import District
+
+        model = District
+        fields = ("name", "division")
+
+
+class UpazilaForm(ConsoleModelForm):
+    """An upazila under its district; its division follows the district's."""
+
+    class Meta:
+        from apps.operations.models import Upazila
+
+        model = Upazila
+        fields = ("name", "district")
+
+    def save(self, commit=True):
+        upazila = super().save(commit=False)
+        upazila.division_id = upazila.district.division_id
+        if commit:
+            upazila.save()
+        return upazila
+
+
+class UpazilaPickForm(ConsoleModelForm):
+    """
+    For a record that names its upazila in words -- a client, a survey --
+    which is how the old panel's records came. The words are kept, so
+    nothing imported has to change, but the form offers the upazilas that
+    are in the database, by district, instead of an empty box to type in.
+    A name that is not in the list (an imported one, say) stays selected.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if "upazila" not in self.fields:
+            return
+        from apps.operations.models import Upazila
+
+        model_field = self.fields["upazila"]
+        current = self.initial.get("upazila") or ""
+        grouped: dict[str, list] = {}
+        known = set()
+        for name, district in Upazila.objects.order_by(
+            "district__name", "name",
+        ).values_list("name", "district__name"):
+            grouped.setdefault(district, []).append((name, name))
+            known.add(name)
+        choices = [("", BLANK_LABEL)] + list(grouped.items())
+        if current and current not in known:
+            choices.append(("Recorded before, not in the list", [(current, current)]))
+        self.fields["upazila"] = forms.ChoiceField(
+            label=model_field.label, required=False, choices=choices,
+            help_text="Upazilas are added on the Regions page.",
+        )
+        theme(self, names={"upazila"})
+
+
+# --- Roles ------------------------------------------------------------------
+
+# Screens a role cannot hand out: whoever can change accounts or roles can
+# make themselves anything, so that stays with full access.
+NOT_IN_ROLES = ("staff", "roles")
+
+
+class RoleForm(ConsoleModelForm):
+    """
+    A role: its name, and screen by screen what its holders may do.
+
+    One row of tick-boxes per screen in the menu, in the menu's order and
+    its two halves, so the form reads like the console it gives access to.
+    """
+
+    class Meta:
+        from .models import Role
+
+        model = Role
+        fields = ("name", "description", "full_access", "validator_panel")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .registry import registry
+
+        held = self.instance.permissions or {}
+        halves: dict[str, list[str]] = {registry.OFFICE_WORK: [], registry.WEBSITE_CONTROL: []}
+        added = set()
+        order = {name: index for index, name in enumerate(registry.GROUP_ORDER)}
+        modules = sorted(
+            (m for m in registry.all() if m.slug not in NOT_IN_ROLES),
+            key=lambda m: order.get(m.group, len(order)),
+        )
+        for module in modules:
+            name = f"can__{module.slug}"
+            actions = module.actions()
+            self.fields[name] = forms.MultipleChoiceField(
+                label=module.label_plural,
+                required=False,
+                choices=[(action, roles.ACTION_LABELS[action]) for action in actions],
+                widget=forms.CheckboxSelectMultiple,
+                initial=[action for action in held.get(module.slug, ()) if action in actions],
+                help_text=module.group if module.group != module.label_plural else "",
+            )
+            self.fields[name].widget.attrs["class"] = "cns-perms"
+            halves[registry.category_of(module.group)].append(name)
+            added.add(name)
+        theme(self, names=added)
+        self.fieldsets = (
+            ("The role", ("name", "description", "full_access", "validator_panel")),
+            (registry.OFFICE_WORK, tuple(halves[registry.OFFICE_WORK])),
+            (registry.WEBSITE_CONTROL, tuple(halves[registry.WEBSITE_CONTROL])),
+        )
+
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+        if name in roles.GROUP_RANKS:
+            raise forms.ValidationError(
+                f"“{name}” is one of the built-in website ranks. Call this role something else."
+            )
+        return name
+
+    def save(self, commit=True):
+        role = super().save(commit=False)
+        role.permissions = {
+            name[len("can__"):]: list(values)
+            for name, values in self.cleaned_data.items()
+            if name.startswith("can__") and values
+        }
+        if commit:
+            role.save()
+        return role
+
+
 # --- Staff accounts ---------------------------------------------------------
 
 User = get_user_model()
@@ -261,26 +606,50 @@ User = get_user_model()
 STAFF_FIELDS = ("username", "first_name", "last_name", "email", "is_active")
 
 
+RANK_CHOICES = (
+    (str(roles.EDITOR), "Editor — change website content, but not publish it"),
+    (str(roles.PUBLISHER), "Publisher — change, publish and delete website content"),
+    (str(roles.ADMINISTRATOR), "Administrator — everything, plus staff accounts and roles"),
+)
+READ_ONLY = (str(roles.VIEWER), "Read only — can sign in, changes nothing")
+ROLE_PREFIX = "role-"
+
+
+def role_choices():
+    """
+    Every role an account can be given: the ones made in the console first --
+    Office admin, Field officer, Validator and any others -- then the
+    website's three built-in ranks.
+    """
+    from .models import Role
+
+    made = [
+        (f"{ROLE_PREFIX}{role.pk}",
+         f"{role.name} — {role.description}" if role.description else role.name)
+        for role in Role.objects.order_by("name")
+    ]
+    out = [READ_ONLY]
+    if made:
+        out.append(("Roles", made))
+    out.append(("Website ranks", list(RANK_CHOICES)))
+    return out
+
+
 class StaffForm(ConsoleModelForm):
     """
     Edit a staff account.
 
-    Role is a single choice rather than a free pick of groups: the console has
-    exactly three roles and showing the raw group list invites a half-assigned
-    account. ``is_staff`` is not offered either — every account the console
-    creates is staff, which is what makes it able to sign in here.
+    Role is a single choice rather than a free pick of groups: an account has
+    one role, and showing the raw group list invites a half-assigned account.
+    ``is_staff`` is not offered either — every account the console creates is
+    staff, which is what makes it able to sign in here.
     """
 
-    role = forms.TypedChoiceField(
+    role = forms.ChoiceField(
         label="Role",
-        coerce=int,
-        choices=[
-            (roles.VIEWER, "Read only — can sign in and read, change nothing"),
-            (roles.EDITOR, "Editor — change content, but not publish it"),
-            (roles.PUBLISHER, "Publisher — change, publish and delete content"),
-            (roles.ADMINISTRATOR, "Administrator — everything, plus staff accounts"),
-        ],
-        help_text="A new account starts read-only until someone gives it a role.",
+        choices=(READ_ONLY,),
+        help_text="A new account starts read-only until someone gives it a role. "
+                  "Roles are made and changed under People › Roles.",
     )
 
     class Meta:
@@ -294,6 +663,9 @@ class StaffForm(ConsoleModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        from .models import Role
+
+        self.fields["role"].choices = role_choices()
 
         # Django's own wording here is written for developers.
         self.fields["is_active"].label = "Can sign in"
@@ -304,15 +676,22 @@ class StaffForm(ConsoleModelForm):
         self.fields["username"].help_text = "What they type to sign in. Letters, digits and @ . + - _ only."
         self.fields["email"].label = "Email address"
 
+        initial = READ_ONLY[0]
         if self.instance.pk:
-            self.fields["role"].initial = roles.rank_of(self.instance)
-        else:
-            self.fields["role"].initial = roles.VIEWER
+            held = Role.objects.filter(group__user=self.instance).order_by("name").first()
+            if held is not None:
+                initial = f"{ROLE_PREFIX}{held.pk}"
+            else:
+                names = set(self.instance.groups.values_list("name", flat=True))
+                rank = max((roles.GROUP_RANKS[n] for n in names if n in roles.GROUP_RANKS),
+                           default=roles.VIEWER)
+                initial = str(rank)
+        self.fields["role"].initial = initial
         if self.instance.pk and self.instance.is_superuser:
             # A superuser's access is not ours to change from here.
             self.fields["role"].disabled = True
             self.fields["role"].help_text = (
-                "This is a superuser account. Its access is set outside the console."
+                "This is the super admin account. Its access is set outside the console."
             )
 
     def save(self, commit=True):
@@ -329,12 +708,21 @@ class StaffForm(ConsoleModelForm):
             return
         from django.contrib.auth.models import Group
 
-        wanted = self.cleaned_data.get("role", roles.VIEWER)
-        names = [name for name, rank in roles.GROUP_RANKS.items() if rank == wanted]
+        from .models import Role
+
+        wanted = self.cleaned_data.get("role") or READ_ONLY[0]
         user.groups.remove(*Group.objects.filter(name__in=roles.GROUP_RANKS))
-        if names:
-            group, _ = Group.objects.get_or_create(name=names[0])
-            user.groups.add(group)
+        user.groups.remove(*Group.objects.filter(console_role__isnull=False))
+        if wanted.startswith(ROLE_PREFIX):
+            role = Role.objects.filter(pk=wanted[len(ROLE_PREFIX):]).first()
+            if role is not None:
+                user.groups.add(role.group)
+        else:
+            names = [name for name, rank in roles.GROUP_RANKS.items() if str(rank) == wanted]
+            if names:
+                group, _ = Group.objects.get_or_create(name=names[0])
+                user.groups.add(group)
+        roles.forget(user)
 
 
 class StaffCreateForm(StaffForm):

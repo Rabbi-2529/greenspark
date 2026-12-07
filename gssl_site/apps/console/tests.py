@@ -204,7 +204,8 @@ class RoleTests(TestCase):
         """
         self.client.force_login(self.admin)
         body = self.client.get(reverse("console:dashboard")).content.decode()
-        missing = [m.slug for m in registry.all() if m.url() not in body]
+        # Divisions, districts and upazilas are on the Regions page instead.
+        missing = [m.slug for m in registry.all() if m.url() not in body and not m.nav_parent]
         self.assertEqual(missing, [])
         for group in ("Gallery", "Events", "Projects", "FAQ", "Home page"):
             with self.subTest(group=group):
@@ -1003,10 +1004,14 @@ class RegistryTests(TestCase):
         categories = [group["category"] for group in registry.nav(admin)]
         self.assertEqual(categories, sorted(categories, key=lambda c: c != registry.OFFICE_WORK))
         self.assertEqual(
-            {registry.category_of(name) for name in ("Clients", "Survey", "Messages")},
+            {registry.category_of(name) for name in ("Clients", "Survey", "Region")},
             {registry.OFFICE_WORK},
         )
-        self.assertEqual(registry.category_of("Projects"), registry.WEBSITE_CONTROL)
+        # What the website's forms send in is the website's business.
+        self.assertEqual(
+            {registry.category_of(name) for name in ("Projects", "Messages")},
+            {registry.WEBSITE_CONTROL},
+        )
 
 
 class SidebarPagesTests(TestCase):

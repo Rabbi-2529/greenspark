@@ -30,7 +30,7 @@
 {% endblock %}
 
 {% block content %}
-  <form class="cns-form cns-form--wide" method="post" action="" enctype="multipart/form-data" data-guard novalidate>
+  <form class="cns-form cns-form--wide" method="post" action="" enctype="multipart/form-data" data-guard novalidate{% if stepped %} data-cns-steps{% endif %}{% if is_create %} data-creating{% endif %}>
     {% csrf_token %}
 
     {% comment %}
@@ -62,7 +62,7 @@
         {% if not is_create and may_delete %}
           <a class="cns-btn cns-btn--danger cns-btn--sm" href="{% url 'console:delete' module.slug object.pk %}">Delete</a>
         {% endif %}
-        <button class="cns-btn cns-btn--primary" type="submit">
+        <button class="cns-btn cns-btn--primary" type="submit" data-cns-submit>
           {% if is_create %}Create{% else %}Save changes{% endif %}
         </button>
       </div>
@@ -74,8 +74,32 @@
       </p>
     {% endif %}
 
+    {% comment %}
+      A long form goes one section at a time (console.js): this says which
+      step you are on and lets you open any of them. Hidden until the script
+      takes over; without it every section is on the page at once.
+    {% endcomment %}
+    {% if stepped %}
+      <nav class="cns-steps" aria-label="Steps of this form" data-cns-stepnav hidden>
+        <p class="cns-steps__now">
+          <span class="cns-steps__count" data-cns-step-count>Step 1 of {{ steps|length }}</span>
+          <span aria-hidden="true">·</span>
+          <strong class="cns-steps__name" data-cns-step-name>{{ steps.0 }}</strong>
+        </p>
+        <progress class="cns-steps__bar" max="{{ steps|length }}" value="1" data-cns-step-bar aria-hidden="true"></progress>
+        <ol class="cns-steps__list">
+          {% for step in steps %}
+            <li><button class="cns-steps__item" type="button" data-cns-goto="{{ forloop.counter0 }}">
+              <span class="cns-steps__n">{{ forloop.counter }}</span>
+              <span class="cns-steps__label">{{ step }}</span>
+            </button></li>
+          {% endfor %}
+        </ol>
+      </nav>
+    {% endif %}
+
     {% for heading, fields in groups %}
-      <fieldset class="cns-fieldset">
+      <fieldset class="cns-fieldset" data-cns-step="{{ heading|default:'Details' }}">
         {% if heading %}<legend class="cns-legend">{{ heading }}</legend>{% endif %}
         <div class="cns-grid">
           {% for field in fields %}
@@ -86,7 +110,7 @@
     {% endfor %}
 
     {% for block in inline_blocks %}
-      <fieldset class="cns-fieldset">
+      <fieldset class="cns-fieldset" data-cns-step="{{ block.inline.heading }}">
         <legend class="cns-legend">{{ block.inline.heading }}</legend>
         {{ block.formset.management_form }}
         {% if block.formset.non_form_errors %}
@@ -159,7 +183,17 @@
     {% endfor %}
 
     <div class="cns-actions">
-      <button class="cns-btn cns-btn--primary" type="submit">
+      {% if stepped %}
+        <button class="cns-btn" type="button" data-cns-back hidden>
+          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-left"></use></svg>
+          Back
+        </button>
+        <button class="cns-btn{% if is_create %} cns-btn--primary{% endif %}" type="button" data-cns-next hidden>
+          Next
+          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-right"></use></svg>
+        </button>
+      {% endif %}
+      <button class="cns-btn cns-btn--primary" type="submit" data-cns-submit>
         {% if is_create %}Create{% else %}Save changes{% endif %}
       </button>
       <a class="cns-btn cns-btn--quiet" href="{{ cancel_url }}">Cancel</a>

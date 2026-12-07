@@ -177,6 +177,9 @@ class Module:
 
     form_class: type | None = None
     create_form_class: type | None = None   # when creating needs a different form
+    # The class a form generated from ``fields``/``fieldsets`` is built on,
+    # for a module that wants one thing changed and the rest generated.
+    form_base: type | None = None
     # Either a flat tuple of field names, or the same names grouped into
     # headed blocks as ((heading, (field, …)), …). A module with twenty fields
     # on it -- a page singleton, typically -- declares the groups and gets both
@@ -216,6 +219,12 @@ class Module:
     pages: tuple[str, ...] = ()
     delete_rank: int = roles.PUBLISHER
 
+    # A list that lives on another module's page instead of in the menu.
+    # Divisions, districts and upazilas are all on the Regions page, so their
+    # forms go back there when saved or cancelled, their breadcrumb names it,
+    # and the menu lights Regions while one of them is open.
+    nav_parent: str = ""
+
     extra: dict = field(default_factory=dict)
 
     # --- names ---
@@ -249,21 +258,46 @@ class Module:
 
     # --- capability, given a user ---
 
+    # Each of these asks two things: whether the account's rank reaches the
+    # module's, and whether a role made in the console allows it. Either is
+    # enough. A Field officer has no rank at all and may still create a
+    # client, because their role says so.
+
     def may_view(self, user) -> bool:
-        return roles.has_rank(user, self.view_rank)
+        return roles.has_rank(user, self.view_rank) or roles.allows(user, self.slug, roles.VIEW)
 
     def may_edit(self, user) -> bool:
-        return not self.readonly and roles.has_rank(user, self.edit_rank)
+        return not self.readonly and (
+            roles.has_rank(user, self.edit_rank) or roles.allows(user, self.slug, roles.EDIT)
+        )
 
     def may_create(self, user) -> bool:
-        return self.can_create and self.may_edit(user)
+        # Not "may edit": a Field officer adds clients and may not change the
+        # ones already there.
+        return self.can_create and not self.readonly and (
+            roles.has_rank(user, self.edit_rank) or roles.allows(user, self.slug, roles.CREATE)
+        )
 
     def may_delete(self, user) -> bool:
         return (
             self.can_delete
             and not self.readonly
-            and roles.has_rank(user, self.delete_rank)
+            and (
+                roles.has_rank(user, self.delete_rank)
+                or roles.allows(user, self.slug, roles.DELETE)
+            )
         )
+
+    def actions(self) -> tuple[str, ...]:
+        """What a role can be allowed to do here, for the role form."""
+        out = [roles.VIEW]
+        if self.can_create and not self.readonly and not self.singleton:
+            out.append(roles.CREATE)
+        if not self.readonly or self.staff_fields or self.publish_field:
+            out.append(roles.EDIT)
+        if self.can_delete and not self.readonly and not self.singleton:
+            out.append(roles.DELETE)
+        return tuple(out)
 
     def may_annotate(self, user) -> bool:
         """
@@ -272,7 +306,9 @@ class Module:
         Like the publish switch, this is not the edit form: a module can be
         read-only and still take a reply.
         """
-        return bool(self.staff_fields) and roles.has_rank(user, self.edit_rank)
+        return bool(self.staff_fields) and (
+            roles.has_rank(user, self.edit_rank) or roles.allows(user, self.slug, roles.EDIT)
+        )
 
     def may_publish(self, user) -> bool:
         """
@@ -281,7 +317,9 @@ class Module:
         A module can be read-only and still carry one switch — an enquiry is
         never edited, but it does get marked answered.
         """
-        return bool(self.publish_field) and roles.has_rank(user, self.edit_rank)
+        return bool(self.publish_field) and (
+            roles.has_rank(user, self.edit_rank) or roles.allows(user, self.slug, roles.EDIT)
+        )
 
     def publish_label(self, obj) -> str:
         """What the switch says for this row."""
@@ -315,9 +353,21 @@ class Module:
     def file_url(self, pk, field: str) -> str:
         return reverse("console:file", args=[self.slug, pk, field])
 
-    def row_url(self, pk) -> str:
-        """Where a row's own link goes: the form, or the read-only page."""
-        return self.view_url(pk) if self.readonly else self.edit_url(pk)
+    def row_url(self, pk, user=None) -> str:
+        """
+        Where a row's own link goes: the form, or the read-only page -- the
+        read-only page also for somebody who may read this but not change it.
+        """
+        if self.readonly or (user is not None and not self.may_edit(user)):
+            return self.view_url(pk)
+        return self.edit_url(pk)
+
+    @property
+    def home(self) -> "Module":
+        """The module whose page this one lives on: its parent, or itself."""
+        if self.nav_parent:
+            return registry.get(self.nav_parent) or self
+        return self
 
     # --- data ---
 
@@ -406,21 +456,23 @@ class Registry:
     GROUP_ORDER = (
         # Office work first: the programme's own records -- Client, Survey,
         # Product, Sales and Region, the order the panel Green Spark had
-        # before used -- then the inbox and the staff. Then website control:
-        # the site's content in roughly the order it appears on the site, and
-        # its settings. Web, the page list, comes last of all, in the template.
-        "Clients", "Survey", "Product", "Sales", "Region", "Messages", "People",
+        # before used -- then the staff. Then website control: the site's
+        # content in roughly the order it appears on the site, what visitors
+        # send through it, and its settings. Web, the page list, comes last of
+        # all, in the template.
+        "Clients", "Survey", "Product", "Sales", "Region", "People",
         "Home page", "About us", "Projects", "Events", "Gallery", "News",
-        "FAQ", "Privacy policy", "Settings",
+        "FAQ", "Privacy policy", "Messages", "Settings",
     )
 
     # The two halves of the menu Green Spark asked for: the office's own work
-    # -- the programme's records, the inbox and the staff -- and everything
-    # that changes the website. A group not named here is website control,
-    # which is what anything new in this panel has so far turned out to be.
+    # -- the programme's records and the staff -- and everything to do with
+    # the website, including the enquiries and feedback its forms send in. A
+    # group not named here is website control, which is what anything new in
+    # this panel has so far turned out to be.
     OFFICE_WORK = "Office work"
     WEBSITE_CONTROL = "Website control"
-    OFFICE_GROUPS = ("Clients", "Survey", "Product", "Sales", "Region", "Messages", "People")
+    OFFICE_GROUPS = ("Clients", "Survey", "Product", "Sales", "Region", "People")
 
     @classmethod
     def category_of(cls, group: str) -> str:
@@ -493,12 +545,17 @@ class Registry:
         # Projects, Events and the FAQ -- rather than having to go in through a
         # page to reach them. The Web menu above stays what it says it is: a
         # page, its settings and its bands.
-        visible = [m for m in self._modules.values() if m.may_view(user)]
+        visible = [
+            m for m in self._modules.values() if m.may_view(user) and not m.nav_parent
+        ]
         groups: dict[str, list[Module]] = {}
         for module in visible:
             groups.setdefault(module.group, []).append(module)
 
         current_slug = getattr(current, "slug", None)
+        if getattr(current, "nav_parent", ""):
+            # A district open on its own: it lives on the Regions page.
+            current_slug, creating = current.nav_parent, False
         ordered = [name for name in self.GROUP_ORDER if name in groups]
         ordered += [name for name in groups if name not in self.GROUP_ORDER]
         built = [

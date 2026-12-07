@@ -586,6 +586,7 @@
   color: var(--gs-color-text-muted);
 }
 .cns-filters .cns-input, .cns-filters .cns-select { padding: 10px 14px; }
+.cns-filters .cns-select { padding-right: 40px; }
 .cns-filters.is-live .cns-filters__apply { display: none; }
 .cns-search { position: relative; display: flex; align-items: center; }
 .cns-search .cns-icon { position: absolute; left: var(--gs-space-3); color: var(--gs-color-text-muted); pointer-events: none; }
@@ -692,7 +693,59 @@
   transition: border-color var(--gs-dur-fast) var(--gs-ease);
 }
 .cns-textarea { resize: vertical; min-height: 6rem; }
-.cns-select { appearance: none; padding-right: var(--gs-space-8); background-image: none; }
+.cns-select { appearance: none; padding-right: var(--gs-space-10); background-image: none; }
+/* A list says it is a list: the same chevron the menu uses, drawn in the
+   muted text colour so it reads in both modes. */
+select.cns-select:not([multiple]) {
+  background: var(--gs-color-surface) right 18px center / 14px 14px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* ---- Searchable lists (Select2) ------------------------------------------
+   A list of eight or more is searchable. Select2 brings its own white box
+   and blue highlight; these put it on the same field as everything else,
+   in either mode. */
+.cns .select2-container--default .select2-selection--single,
+.cns .select2-container--default .select2-selection--multiple {
+  min-height: 46px; height: auto;
+  border: 1.5px solid var(--gs-color-border); border-radius: var(--gs-radius-md);
+  background: var(--gs-color-surface);
+}
+.cns .select2-container--default .select2-selection--single { padding: 11px 64px 11px 22px; }
+.cns .select2-container--default .select2-selection--single .select2-selection__rendered {
+  padding: 0; line-height: 1.4; color: var(--gs-color-text); font-size: var(--gs-fs-small);
+}
+.cns .select2-container--default .select2-selection--single .select2-selection__placeholder { color: var(--gs-color-text-muted); }
+.cns .select2-container--default .select2-selection--single .select2-selection__arrow { top: 0; right: 14px; height: 100%; }
+.cns .select2-container--default .select2-selection--single .select2-selection__arrow b { border-top-color: var(--gs-color-text-muted); }
+.cns .select2-container--default.select2-container--open .select2-selection--single .select2-selection__arrow b { border-bottom-color: var(--gs-color-text-muted); }
+.cns .select2-container--default .select2-selection--single .select2-selection__clear {
+  margin-right: var(--gs-space-6); color: var(--gs-color-text-muted); font-size: 1.1rem;
+}
+.cns .select2-container--default:hover .select2-selection { border-color: var(--cns-hover-line); }
+.cns .select2-container--default.select2-container--focus .select2-selection,
+.cns .select2-container--default.select2-container--open .select2-selection { border-color: var(--gs-color-primary); }
+.cns .select2-dropdown {
+  border: 1.5px solid var(--gs-color-primary); border-radius: var(--gs-radius-md);
+  background: var(--gs-color-surface); color: var(--gs-color-text);
+  box-shadow: var(--gs-shadow-md); overflow: hidden;
+}
+.cns .select2-container--default .select2-search--dropdown { padding: var(--gs-space-2); }
+.cns .select2-container--default .select2-search--dropdown .select2-search__field {
+  padding: 8px 12px; border: 1.5px solid var(--gs-color-border); border-radius: var(--gs-radius-sm);
+  background: var(--gs-color-surface); color: var(--gs-color-text); font: inherit; font-size: var(--gs-fs-small);
+}
+.cns .select2-container--default .select2-search--dropdown .select2-search__field:focus { border-color: var(--gs-color-primary); outline: none; }
+.cns .select2-results__option { padding: 8px 14px; font-size: var(--gs-fs-small); }
+.cns .select2-container--default .select2-results__option[aria-selected="true"] { background: var(--gs-linen-100); color: var(--gs-color-text); }
+.cns .select2-container--default .select2-results__option--highlighted[aria-selected] { background: var(--gs-leaf-100); color: var(--gs-color-text); }
+.cns .select2-container--default .select2-results__group {
+  padding: 10px 14px 4px;
+  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
+  letter-spacing: var(--gs-ls-caps); text-transform: uppercase; color: var(--gs-color-text-muted);
+}
+.cns .select2-container--default .select2-results__option .select2-results__option { padding-left: 22px; }
+.cns .select2-container--default .select2-results__option[aria-disabled="true"] { color: var(--gs-color-text-muted); }
 .cns-input:hover, .cns-select:hover, .cns-textarea:hover,
 .cns-file:hover { border-color: var(--cns-hover-line); }
 .cns-input:focus, .cns-select:focus, .cns-textarea:focus,
@@ -921,6 +974,157 @@
   padding: var(--gs-space-4);
   border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-md);
   background: var(--gs-linen-50);
+}
+
+/* ---- A form, one step at a time -------------------------------------------
+   console.js shows one section of a long form at a time. Over them: which
+   step this is, a bar for how far along, and the steps themselves, any of
+   which opens on a click. Without the script none of this is shown and the
+   sections follow one another as before. */
+
+.cns-steps {
+  position: sticky; top: 76px; z-index: 2;
+  margin: 0 0 var(--gs-space-5); padding: var(--gs-space-4) var(--gs-space-5);
+  border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-lg);
+  background: var(--gs-color-surface); box-shadow: var(--gs-shadow-sm);
+}
+.cns-steps__now {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--gs-space-2);
+  margin: 0 0 var(--gs-space-3);
+  font-size: var(--gs-fs-small); color: var(--gs-color-text-muted);
+}
+.cns-steps__count {
+  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
+  letter-spacing: var(--gs-ls-caps); text-transform: uppercase;
+}
+.cns-steps__name { font-size: var(--gs-fs-body); font-weight: var(--gs-fw-semibold); color: var(--gs-leaf-700); }
+.cns-steps__bar {
+  display: block; width: 100%; height: 6px; margin: 0 0 var(--gs-space-3);
+  appearance: none; border: 0; border-radius: var(--gs-radius-pill);
+  background: var(--gs-linen-100); overflow: hidden;
+}
+.cns-steps__bar::-webkit-progress-bar { background: var(--gs-linen-100); border-radius: var(--gs-radius-pill); }
+.cns-steps__bar::-webkit-progress-value {
+  background: var(--gs-leaf-500); border-radius: var(--gs-radius-pill);
+  transition: width var(--gs-dur-fast) var(--gs-ease);
+}
+.cns-steps__bar::-moz-progress-bar { background: var(--gs-leaf-500); border-radius: var(--gs-radius-pill); }
+.cns-steps__list {
+  display: flex; flex-wrap: wrap; gap: var(--gs-space-2);
+  margin: 0; padding: 0; list-style: none;
+}
+.cns-steps__item {
+  display: inline-flex; align-items: center; gap: var(--gs-space-2);
+  padding: var(--gs-space-1) var(--gs-space-3) var(--gs-space-1) var(--gs-space-1);
+  border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-pill);
+  background: transparent; color: var(--gs-color-text-muted);
+  font: inherit; font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-medium);
+  cursor: pointer;
+}
+.cns-steps__item:hover { border-color: var(--gs-leaf-500); color: var(--gs-color-text); }
+.cns-steps__item:focus-visible { outline: 2px solid var(--gs-color-focus); outline-offset: 2px; }
+.cns-steps__n {
+  display: inline-grid; place-items: center;
+  width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  background: var(--gs-linen-100); color: var(--gs-color-text);
+  font-variant-numeric: tabular-nums;
+}
+.cns-steps__item.is-done .cns-steps__n { background: var(--gs-leaf-100); color: var(--gs-leaf-700); }
+.cns-steps__item[aria-current="step"] {
+  border-color: var(--gs-color-primary); color: var(--gs-color-text);
+  background: var(--gs-leaf-100);
+}
+.cns-steps__item[aria-current="step"] .cns-steps__n {
+  background: var(--gs-color-primary); color: var(--gs-color-on-primary);
+}
+
+.cns-form.is-stepped [data-cns-step][hidden],
+.cns-form [data-cns-back][hidden],
+.cns-form [data-cns-next][hidden] { display: none; }
+/* Creating, the record is made on the last step: Create waits there. */
+.cns-form.is-stepped[data-creating]:not(.is-last-step) [data-cns-submit] { display: none; }
+
+@media (max-width: 900px) {
+  .cns-steps { position: static; }
+  /* The numbers alone, so seven steps fit on two lines of a phone. */
+  .cns-steps__label { display: none; }
+  .cns-steps__item { padding: var(--gs-space-1); }
+  .cns-steps__item[aria-current="step"] .cns-steps__label { display: inline; padding-right: var(--gs-space-2); }
+}
+
+/* ---- What a role may do -------------------------------------------------
+   One row of tick-boxes per screen: View, Create, Edit, Delete. */
+
+.cns-perms { display: flex; flex-wrap: wrap; gap: var(--gs-space-2) var(--gs-space-4); margin: 0; padding: 0; }
+.cns-perms > div { display: contents; }
+.cns-perms label {
+  display: inline-flex; align-items: center; gap: var(--gs-space-2);
+  font-size: var(--gs-fs-small); cursor: pointer;
+}
+.cns-perms input { width: 1.05rem; height: 1.05rem; accent-color: var(--gs-leaf-600); }
+
+/* ---- Regions: every place, one page --------------------------------------
+   Division, district, upazila, region: each a row, each indented under the
+   one it is in, with its own Edit and Delete. */
+
+.cns-tally {
+  display: flex; flex-wrap: wrap; gap: var(--gs-space-2);
+  margin: 0 0 var(--gs-space-5); padding: 0; list-style: none;
+}
+.cns-tally__item {
+  padding: var(--gs-space-1) var(--gs-space-3);
+  border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-pill);
+  background: var(--gs-color-surface);
+  font-size: var(--gs-fs-small); color: var(--gs-color-text-muted);
+}
+.cns-tally__n { font-weight: var(--gs-fw-semibold); color: var(--gs-color-text); font-variant-numeric: tabular-nums; }
+.cns-tree__adds { grid-column: span 2; }
+.cns-tree__addlinks { display: flex; flex-wrap: wrap; gap: var(--gs-space-2); }
+
+.cns-tree, .cns-tree__list { margin: 0; padding: 0; list-style: none; }
+.cns-tree { display: grid; gap: var(--gs-space-4); }
+.cns-tree__division {
+  border: 1px solid var(--gs-color-border); border-radius: var(--gs-radius-lg);
+  background: var(--gs-color-surface); box-shadow: var(--gs-shadow-sm);
+  overflow: hidden;
+}
+.cns-tree__row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--gs-space-2) var(--gs-space-3);
+  padding: var(--gs-space-3) var(--gs-space-5);
+  border-top: 1px solid var(--gs-color-border);
+}
+.cns-tree__row:hover { background: var(--cns-hover-bg); }
+.cns-tree__row--division {
+  border-top: 0; border-bottom: 2px solid var(--gs-leaf-500);
+  background: var(--gs-linen-50);
+}
+.cns-tree__row--district { padding-left: calc(var(--gs-space-5) + var(--gs-space-6)); }
+.cns-tree__row--upazila { padding-left: calc(var(--gs-space-5) + var(--gs-space-12)); }
+.cns-tree__district > .cns-tree__list > .cns-tree__region > .cns-tree__row { padding-left: calc(var(--gs-space-5) + var(--gs-space-12)); }
+.cns-tree__upazila .cns-tree__row--region { padding-left: calc(var(--gs-space-5) + var(--gs-space-16) + var(--gs-space-2)); }
+.cns-tree__division > .cns-tree__list > .cns-tree__region > .cns-tree__row { padding-left: calc(var(--gs-space-5) + var(--gs-space-6)); }
+
+.cns-tree__kind {
+  flex: none; min-width: 4.75rem;
+  font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
+  letter-spacing: var(--gs-ls-caps); text-transform: uppercase;
+  color: var(--gs-color-text-muted);
+}
+.cns-tree__row--division .cns-tree__kind { color: var(--gs-leaf-700); }
+.cns-tree__row--region .cns-tree__kind { color: var(--gs-prog-cookstove-ink); }
+.cns-tree__name { flex: 1 1 12rem; min-width: 0; font-weight: var(--gs-fw-medium); overflow-wrap: break-word; }
+.cns-tree__row--division .cns-tree__name { font-size: var(--gs-fs-body); font-weight: var(--gs-fw-semibold); }
+.cns-tree__row--region .cns-tree__name a { color: var(--gs-leaf-700); font-weight: var(--gs-fw-semibold); text-decoration: none; }
+.cns-tree__row--region .cns-tree__name a:hover { text-decoration: underline; }
+.cns-tree__meta { font-size: var(--gs-fs-small); color: var(--gs-color-text-muted); font-variant-numeric: tabular-nums; }
+.cns-tree__actions { display: inline-flex; gap: var(--gs-space-2); margin-left: auto; }
+.cns-tree__none { margin: 0; padding: var(--gs-space-3) var(--gs-space-5); font-size: var(--gs-fs-small); color: var(--gs-color-text-muted); }
+
+@media (max-width: 900px) {
+  .cns-tree__row { padding-left: var(--gs-space-4) !important; padding-right: var(--gs-space-4); }
+  .cns-tree__district { border-left: 3px solid var(--gs-leaf-100); }
+  .cns-tree__upazila { border-left: 3px solid var(--gs-leaf-100); margin-left: var(--gs-space-3); }
+  .cns-tree__actions { margin-left: 0; width: 100%; }
 }
 
 /* ---- Sign-in -------------------------------------------------------------
@@ -1338,6 +1542,18 @@
   font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
 }
 .cns-jumplist__new:hover { border-style: solid; border-color: var(--gs-leaf-500); background: var(--gs-leaf-100); }
+/* The validator panel's records: a count beside the name and a line on what
+   each holds. */
+.cns-jumplist__count {
+  margin-left: var(--gs-space-2); padding: 0 var(--gs-space-2);
+  border-radius: var(--gs-radius-pill); background: var(--gs-leaf-100);
+  color: var(--gs-leaf-700); font-size: var(--gs-fs-xs); font-weight: var(--gs-fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.cns-jumplist__what {
+  display: block; margin-top: var(--gs-space-1);
+  font-size: var(--gs-fs-small); font-weight: var(--gs-fw-regular); color: var(--gs-color-text-muted);
+}
 
 /* Recent changes: who, what they did, to what, where and when, and a way
    to the record. The verb is coloured by what it did. */

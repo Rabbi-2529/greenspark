@@ -26,7 +26,7 @@ from django.views import View
 
 from .. import audit, revisions
 from ..forms import ConsoleModelForm
-from .crud import ModuleQueryMixin
+from .crud import ModuleQueryMixin, file_field_of, inline_rows
 
 
 class ModuleExportView(ModuleQueryMixin, View):
@@ -136,6 +136,42 @@ class ModuleFileView(ModuleQueryMixin, View):
         return FileResponse(
             stream, as_attachment=True, filename=PurePosixPath(handle.name).name,
         )
+
+
+class ModuleRowFileView(ModuleQueryMixin, View):
+    """
+    A file on one of a record's own rows -- a survey's photograph -- handed
+    to whoever may read the record. Private like the record's own files, and
+    logged the same way.
+    """
+
+    action = "view"
+
+    def get(self, request, *args, **kwargs):
+        module = self.module
+        obj = self.get_object_or_404()
+        for inline in module.inlines:
+            name = file_field_of(inline.model)
+            if not name:
+                continue
+            row = inline_rows(module, inline, obj).filter(pk=kwargs.get("row")).first()
+            if row is None:
+                continue
+            handle = getattr(row, name, None)
+            if not handle:
+                break
+            try:
+                stream = handle.open("rb")
+            except FileNotFoundError as exc:
+                raise Http404("The file is not on the server any more.") from exc
+            audit.record(
+                request, "download", obj=obj, module=module.slug,
+                note=PurePosixPath(handle.name).name,
+            )
+            return FileResponse(
+                stream, as_attachment=True, filename=PurePosixPath(handle.name).name,
+            )
+        raise Http404("No such file on this record.")
 
 
 class ModuleNoteView(ModuleQueryMixin, View):

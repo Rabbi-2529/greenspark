@@ -32,6 +32,11 @@ urlpatterns = [
          name="trash_restore"),
     path("trash/empty/", views.TrashEmptyView.as_view(), name="trash_empty"),
 
+    # Every place the programme works, on one page: divisions, districts,
+    # upazilas and regions together. The address is the regions list's own,
+    # so every link to that list arrives here.
+    path("regions/", views.RegionsView.as_view(), {"slug": "regions"}, name="regions"),
+
     # Every module, through the same six views.
     path("<slug:slug>/", views.ModuleListView.as_view(), name="list"),
     path("<slug:slug>/data/", views.ModuleDataView.as_view(), name="data"),
@@ -43,6 +48,8 @@ urlpatterns = [
     path("<slug:slug>/<int:pk>/delete/", views.ModuleDeleteView.as_view(), name="delete"),
     path("<slug:slug>/<int:pk>/publish/", views.ModulePublishView.as_view(), name="publish"),
     path("<slug:slug>/<int:pk>/file/<slug:field>/", views.ModuleFileView.as_view(), name="file"),
+    path("<slug:slug>/<int:pk>/rows/<int:row>/file/", views.ModuleRowFileView.as_view(),
+         name="row_file"),
     path("<slug:slug>/<int:pk>/note/", views.ModuleNoteView.as_view(), name="note"),
     path("<slug:slug>/<int:pk>/restore/<int:revision>/",
          views.ModuleRestoreView.as_view(), name="restore"),

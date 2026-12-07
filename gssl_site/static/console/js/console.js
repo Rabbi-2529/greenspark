@@ -2,8 +2,8 @@
    Green Spark — website console
    Progressive enhancement only. Every screen works with JavaScript off: the
    filters have an Apply button (hidden once they apply themselves),
-   ordering falls back to the sort field on the form, and nothing here is
-   required to save a change.
+   ordering falls back to the sort field on the form, a stepped form shows
+   all its sections at once, and nothing here is required to save a change.
    No inline scripts and no inline styles: the console runs under the site's
    own Content-Security-Policy.
    ========================================================================== */
@@ -247,6 +247,162 @@
     });
   }
 
+  /* ---- Lists that narrow each other --------------------------------------
+     Pick a division and the district list offers only its districts; pick
+     a district and the upazilas follow. The server marks each option with
+     its parent (data-parent) and each narrowed list with the field it
+     follows (data-cns-parent). Without this every option is offered and the
+     form checks the pairing when it is saved.
+
+     Select2 announces its changes through jQuery, which a plain
+     addEventListener never hears, so the listening and the telling go
+     through jQuery when it is on the page. */
+
+  function onChange(el, handler) {
+    if (window.jQuery) window.jQuery(el).on("change", handler);
+    else el.addEventListener("change", handler);
+  }
+
+  function announce(el) {
+    if (window.jQuery) window.jQuery(el).trigger("change");
+    else el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function wireNarrowing() {
+    document.querySelectorAll("select[data-cns-parent]").forEach(function (child) {
+      var form = child.form;
+      var parent = form && form.elements[child.getAttribute("data-cns-parent")];
+      if (!parent || !parent.tagName || parent.tagName !== "SELECT") return;
+      var every = Array.prototype.slice.call(child.options);
+
+      function narrow(tell) {
+        var chosen = parent.value;
+        var keep = child.value;
+        while (child.options.length) child.remove(0);
+        every.forEach(function (option) {
+          var owner = option.getAttribute("data-parent");
+          if (!option.value || !chosen || !owner || owner === chosen) child.add(option);
+        });
+        var still = Array.prototype.some.call(child.options, function (option) {
+          return option.value === keep;
+        });
+        child.value = still ? keep : "";
+        if (tell && child.value !== keep) announce(child);
+      }
+
+      narrow(false);
+      onChange(parent, function () { narrow(true); });
+    });
+  }
+
+  /* ---- A long form, one step at a time -----------------------------------
+     A record's form runs to thirty fields in seven sections. Green Spark
+     asked for it as steps: one section on the screen, Back and Next, a bar
+     that says how far along you are, and Create on the last step. Next
+     checks the section it is leaving, so a missing name is found on the
+     step it belongs to rather than after the last one.
+
+     Any step can be opened from the list at the top -- editing a record is
+     usually one change in one section, and walking through six to reach it
+     would be a chore. After a save that failed, the form opens on the first
+     step with a problem in it.
+
+     Without JavaScript every section is shown, one after another, and the
+     form saves the same way. */
+
+  function wireSteps() {
+    var form = document.querySelector("form[data-cns-steps]");
+    if (!form) return;
+    var steps = Array.prototype.slice.call(form.querySelectorAll("[data-cns-step]"));
+    if (steps.length < 2) return;
+
+    var nav = form.querySelector("[data-cns-stepnav]");
+    var count = form.querySelector("[data-cns-step-count]");
+    var name = form.querySelector("[data-cns-step-name]");
+    var bar = form.querySelector("[data-cns-step-bar]");
+    var items = Array.prototype.slice.call(form.querySelectorAll("[data-cns-goto]"));
+    var back = form.querySelector("[data-cns-back]");
+    var next = form.querySelector("[data-cns-next]");
+    var creating = form.hasAttribute("data-creating");
+    var last = steps.length - 1;
+    var current = 0;
+
+    form.classList.add("is-stepped");
+    [nav, back, next].forEach(function (el) { if (el) el.hidden = false; });
+
+    function fieldsOf(step) {
+      return Array.prototype.slice.call(step.querySelectorAll("input, select, textarea"));
+    }
+
+    function firstProblem(index) {
+      var fields = fieldsOf(steps[index]);
+      for (var i = 0; i < fields.length; i += 1) {
+        var field = fields[i];
+        if (field.disabled || !field.willValidate) continue;
+        if (!field.checkValidity()) return field;
+      }
+      return null;
+    }
+
+    function show(index, move) {
+      current = Math.max(0, Math.min(last, index));
+      steps.forEach(function (step, i) { step.hidden = i !== current; });
+      if (count) count.textContent = "Step " + (current + 1) + " of " + steps.length;
+      if (name) name.textContent = steps[current].getAttribute("data-cns-step");
+      if (bar) { bar.max = steps.length; bar.value = current + 1; }
+      items.forEach(function (item, i) {
+        if (i === current) item.setAttribute("aria-current", "step");
+        else item.removeAttribute("aria-current");
+        item.classList.toggle("is-done", i < current);
+      });
+      if (back) back.hidden = current === 0;
+      if (next) next.hidden = current === last;
+      form.classList.toggle("is-last-step", current === last);
+      if (move && nav) {
+        nav.scrollIntoView({ block: "start", behavior: "smooth" });
+        var first = fieldsOf(steps[current]).filter(function (field) {
+          return field.type !== "hidden" && !field.disabled;
+        })[0];
+        if (first) first.focus({ preventScroll: true });
+      }
+    }
+
+    function goTo(index) {
+      if (creating && index > current) {
+        for (var i = current; i < index; i += 1) {
+          var problem = firstProblem(i);
+          if (problem) {
+            if (i !== current) show(i, true);
+            problem.reportValidity();
+            return;
+          }
+        }
+      }
+      show(index, true);
+    }
+
+    if (next) next.addEventListener("click", function () { goTo(current + 1); });
+    if (back) back.addEventListener("click", function () { show(current - 1, true); });
+    items.forEach(function (item, i) {
+      item.addEventListener("click", function () { goTo(i); });
+    });
+
+    /* Enter in a box moves on rather than creating a half-filled record. */
+    form.addEventListener("keydown", function (event) {
+      var target = event.target;
+      if (event.key !== "Enter" || !creating || current === last) return;
+      if (!target || target.tagName === "TEXTAREA" || target.tagName === "BUTTON") return;
+      event.preventDefault();
+      goTo(current + 1);
+    });
+
+    var start = 0;
+    for (var i = 0; i < steps.length; i += 1) {
+      if (steps[i].querySelector(".has-error, .cns-errors")) { start = i; break; }
+    }
+    show(start, false);
+  }
+
   /* ---- Light or dark ------------------------------------------------------
 
      The server has already put the choice on the body from a cookie, so the
@@ -294,6 +450,8 @@
     wireUnsavedGuard();
     wireReorder();
     wireInlineAdd();
+    wireNarrowing();
+    wireSteps();
     wireThemeSwitch();
   }
 

@@ -1,0 +1,129 @@
+{% extends "console/base.html" %}
+
+{% block title %}Regions{% endblock %}
+
+{% block content %}
+  <header class="cns-head">
+    <div>
+      <p class="cns-eyebrow">{{ module.group }}</p>
+      <h1 class="cns-h1">Regions</h1>
+      <p class="cns-lede">{{ module.blurb }}</p>
+    </div>
+    <div class="cns-head__actions">
+      {% if add.region %}
+        <a class="cns-btn cns-btn--primary" href="{{ add.region }}">
+          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-plus"></use></svg>
+          Create region
+        </a>
+      {% endif %}
+    </div>
+  </header>
+
+  <ul class="cns-tally" aria-label="How many of each">
+    <li class="cns-tally__item"><span class="cns-tally__n">{{ totals.divisions }}</span> division{{ totals.divisions|pluralize }}</li>
+    <li class="cns-tally__item"><span class="cns-tally__n">{{ totals.districts }}</span> district{{ totals.districts|pluralize }}</li>
+    <li class="cns-tally__item"><span class="cns-tally__n">{{ totals.upazilas }}</span> upazila{{ totals.upazilas|pluralize }}</li>
+    <li class="cns-tally__item"><span class="cns-tally__n">{{ totals.regions }}</span> region{{ totals.regions|pluralize }}</li>
+    <li class="cns-tally__item"><span class="cns-tally__n">{{ totals.households }}</span> household{{ totals.households|pluralize }}</li>
+  </ul>
+
+  <form class="cns-filters" method="get" action="" data-cns-live role="search" aria-labelledby="cns-filters-title">
+    <div class="cns-filters__head">
+      <h2 class="cns-filters__title" id="cns-filters-title">
+        <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-filter"></use></svg>
+        Find a place
+      </h2>
+      <a class="cns-filters__clear" href="{{ module.url }}" data-cns-clear{% if not is_filtered %} hidden{% endif %}>Clear</a>
+    </div>
+    <div class="cns-filters__row">
+      <div class="cns-filters__field cns-filters__field--search">
+        <label class="cns-filters__label" for="cns-q">Search divisions, districts, upazilas and regions</label>
+        <div class="cns-search">
+          <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-search"></use></svg>
+          <input class="cns-input" id="cns-q" type="search" name="q" value="{{ search }}"
+                 placeholder="Type a name" autocomplete="off">
+        </div>
+      </div>
+      {% if add.division or add.district or add.upazila %}
+        <div class="cns-filters__field cns-tree__adds">
+          <span class="cns-filters__label">Add on its own</span>
+          <span class="cns-tree__addlinks">
+            {% if add.division %}<a class="cns-btn cns-btn--sm" href="{{ add.division }}">New division</a>{% endif %}
+            {% if add.district %}<a class="cns-btn cns-btn--sm" href="{{ add.district }}">New district</a>{% endif %}
+            {% if add.upazila %}<a class="cns-btn cns-btn--sm" href="{{ add.upazila }}">New upazila</a>{% endif %}
+          </span>
+        </div>
+      {% endif %}
+      <button class="cns-btn cns-filters__apply" type="submit">Search</button>
+    </div>
+  </form>
+
+  <div class="cns-results" data-cns-results aria-live="polite">
+    {% if tree or unplaced %}
+      <ol class="cns-tree">
+        {% for node in tree %}
+          <li class="cns-tree__division">
+            <div class="cns-tree__row cns-tree__row--division">
+              <span class="cns-tree__kind">Division</span>
+              <span class="cns-tree__name">{{ node.division.name }}</span>
+              <span class="cns-tree__meta">{{ node.districts|length }} district{{ node.districts|length|pluralize }} · {{ node.region_count }} region{{ node.region_count|pluralize }}</span>
+              {% include "console/partials/_tree_actions.html" with item=node what=node.division %}
+            </div>
+
+            {% if node.districts or node.regions %}
+              <ol class="cns-tree__list">
+                {% for branch in node.districts %}
+                  <li class="cns-tree__district">
+                    <div class="cns-tree__row cns-tree__row--district">
+                      <span class="cns-tree__kind">District</span>
+                      <span class="cns-tree__name">{{ branch.district.name }}</span>
+                      {% include "console/partials/_tree_actions.html" with item=branch what=branch.district %}
+                    </div>
+                    {% if branch.upazilas or branch.regions %}
+                      <ol class="cns-tree__list">
+                        {% for leaf in branch.upazilas %}
+                          <li class="cns-tree__upazila">
+                            <div class="cns-tree__row cns-tree__row--upazila">
+                              <span class="cns-tree__kind">Upazila</span>
+                              <span class="cns-tree__name">{{ leaf.upazila.name }}</span>
+                              {% include "console/partials/_tree_actions.html" with item=leaf what=leaf.upazila %}
+                            </div>
+                            {% if leaf.regions %}
+                              <ol class="cns-tree__list">
+                                {% for item in leaf.regions %}{% include "console/partials/_tree_region.html" %}{% endfor %}
+                              </ol>
+                            {% endif %}
+                          </li>
+                        {% endfor %}
+                        {% for item in branch.regions %}{% include "console/partials/_tree_region.html" %}{% endfor %}
+                      </ol>
+                    {% endif %}
+                  </li>
+                {% endfor %}
+                {% for item in node.regions %}{% include "console/partials/_tree_region.html" %}{% endfor %}
+              </ol>
+            {% else %}
+              <p class="cns-tree__none">No districts in this division yet.</p>
+            {% endif %}
+          </li>
+        {% endfor %}
+
+        {% if unplaced %}
+          <li class="cns-tree__division">
+            <div class="cns-tree__row cns-tree__row--division">
+              <span class="cns-tree__kind">Not filed</span>
+              <span class="cns-tree__name">Regions with no division, district or upazila</span>
+            </div>
+            <ol class="cns-tree__list">
+              {% for item in unplaced %}{% include "console/partials/_tree_region.html" %}{% endfor %}
+            </ol>
+          </li>
+        {% endif %}
+      </ol>
+    {% elif is_filtered %}
+      <p class="cns-empty">Nothing matches “{{ search }}”.</p>
+    {% else %}
+      <p class="cns-empty">No places yet. Create a region and add its division, district and upazila with it.</p>
+    {% endif %}
+  </div>
+{% endblock %}

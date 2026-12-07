@@ -83,7 +83,8 @@ class ModuleMixin(ConsoleAccessMixin):
         return context
 
     def breadcrumbs(self):
-        return [(self.module.label_plural, self.module.url())]
+        home = self.module.home
+        return [(home.label_plural, home.url())]
 
 
 # --- Query building, shared by the list and the JSON feed -------------------
@@ -196,7 +197,7 @@ class ModuleListView(ModuleQueryMixin, ListView):
                 {"cell": cell, "column": column}
                 for column, cell in zip(module.columns, module.row(obj))
             ],
-            "url": module.row_url(obj.pk),
+            "url": module.row_url(obj.pk, self.request.user),
             "delete_url": module.delete_url(obj.pk),
             "publish_url": reverse("console:publish", args=[module.slug, obj.pk]),
             "publish_label": module.publish_label(obj),
@@ -284,7 +285,7 @@ class ModuleDataView(ModuleQueryMixin, View):
         for obj in qs[start:start + length]:
             rows.append({
                 "pk": obj.pk,
-                "url": module.row_url(obj.pk),
+                "url": module.row_url(obj.pk, request.user),
                 "cells": [
                     {"kind": cell.kind, "text": cell.text, "truthy": cell.truthy}
                     for cell in module.row(obj)
@@ -318,18 +319,15 @@ class ModuleEditView(ModuleMixin, View):
         # get a refusal for clicking a row in it -- true since Phase 1 for
         # the impact figures, the settings records and the privacy policy.
         # They get the record, read-only, which is what they came for.
-        if (
-            not self.is_create
-            and self.module.may_view(request.user)
-            and not self.module.may_edit(request.user)
-        ):
+        if self.is_create:
+            # Creating is its own permission: a Field officer may add a
+            # client and may not change one.
+            if not self.module.may_create(request.user):
+                return self.refuse(request)
+            return None
+        if self.module.may_view(request.user) and not self.module.may_edit(request.user):
             return redirect(self.module.view_url(self.kwargs["pk"]))
-        refused = super().check_access(request)
-        if refused is not None:
-            return refused
-        if self.is_create and not self.module.may_create(request.user):
-            return self.refuse(request)
-        return None
+        return super().check_access(request)
 
     def form_class(self):
         module = self.module
@@ -343,7 +341,7 @@ class ModuleEditView(ModuleMixin, View):
                 f"console module {module.slug!r} needs form_class, fields or fieldsets; "
                 "a console form never falls back to every field on the model."
             )
-        form = modelform_factory(module.model, form=ConsoleModelForm, fields=names)
+        form = modelform_factory(module.model, form=module.form_base or ConsoleModelForm, fields=names)
         if module.fieldsets:
             # Declared on the module rather than in a form subclass that would
             # exist only to carry them.
@@ -406,16 +404,21 @@ class ModuleEditView(ModuleMixin, View):
             request,
             f"{self.module.label} “{obj}” was {'created' if self.is_create else 'saved'}.",
         )
-        return redirect(self.module.url())
+        return redirect(self.module.home.url())
 
     def render(self, form, blocks, instance, status=200):
+        groups = form.grouped_fields() if hasattr(form, "grouped_fields") else [("", list(form))]
+        steps = [heading or "Details" for heading, _fields in groups]
+        steps += [block["inline"].heading for block in blocks]
         context = self.module_context(
             form=form,
-            groups=form.grouped_fields() if hasattr(form, "grouped_fields") else [("", list(form))],
+            groups=groups,
             inline_blocks=blocks,
             object=instance,
             is_create=self.is_create,
-            cancel_url=self.module.url(),
+            steps=steps,
+            stepped=stepped(groups, steps),
+            cancel_url=self.module.home.url(),
             revisions=(
                 [] if instance is None else list(revisions.history(instance)[:10])
             ),
@@ -427,7 +430,8 @@ class ModuleEditView(ModuleMixin, View):
 
     def breadcrumbs(self):
         label = f"New {self.module.label.lower()}" if self.is_create else "Edit"
-        return [(self.module.label_plural, self.module.url()), (label, "")]
+        home = self.module.home
+        return [(home.label_plural, home.url()), (label, "")]
 
 
 def public_link(obj, module) -> dict | None:
@@ -453,6 +457,20 @@ def public_link(obj, module) -> dict | None:
     return {"label": "Preview", "url": preview.url_for(obj), "draft": True}
 
 
+# A form goes one section at a time when it is long enough for that to help:
+# the client form's seven sections and thirty fields, not a region's name and
+# where it is, which reads best on one screen.
+STEP_FROM_FIELDS = 11
+STEP_FROM_SECTIONS = 4
+
+
+def stepped(groups, steps) -> bool:
+    if len(steps) < 2:
+        return False
+    fields = sum(len(fields) for _heading, fields in groups)
+    return fields >= STEP_FROM_FIELDS or len(steps) >= STEP_FROM_SECTIONS
+
+
 def wants(attribute: str, form, blocks) -> bool:
     """
     Whether this screen needs a vendored script fetched for ``attribute``.
@@ -472,6 +490,27 @@ def wants(attribute: str, form, blocks) -> bool:
         getattr(block["formset"].empty_form, attribute, False)
         for block in blocks
     )
+
+
+# How many related rows a record's page lists before it says how many more.
+RELATED_LIMIT = 50
+
+
+def file_field_of(model) -> str:
+    """The first file field on a model, or ""."""
+    for field in model._meta.fields:
+        if isinstance(field, models.FileField):
+            return field.name
+    return ""
+
+
+def inline_rows(module, inline, obj):
+    """The rows of one inline that belong to this record."""
+    fk = inline.fk_name or next(
+        field.name for field in inline.model._meta.fields
+        if getattr(field, "related_model", None) is module.model
+    )
+    return inline.model._default_manager.filter(**{fk: obj})
 
 
 class ModuleDetailView(ModuleMixin, View):
@@ -496,7 +535,8 @@ class ModuleDetailView(ModuleMixin, View):
             publish_label=self.module.publish_label(obj),
             staff_form=self.staff_form(obj),
             may_annotate=self.module.may_annotate(request.user),
-            files=self.files(obj),
+            files=self.files(obj) + self.row_files(obj),
+            related=self.related(obj),
             history=AuditEntry.objects.filter(
                 module=self.module.slug, object_id=str(obj.pk)
             )[:10],
@@ -532,9 +572,65 @@ class ModuleDetailView(ModuleMixin, View):
             })
         return out
 
+    def row_files(self, obj) -> list[dict]:
+        """
+        Files on the rows under this record -- a survey's photographs -- each
+        with the link that hands it over. A validator checking a household
+        needs the photographs as much as the form.
+        """
+        out = []
+        for inline in self.module.inlines:
+            name = file_field_of(inline.model)
+            if not name:
+                continue
+            for row in inline_rows(self.module, inline, obj):
+                handle = getattr(row, name, None)
+                if not handle:
+                    continue
+                out.append({
+                    "label": inline.item_label,
+                    "name": handle.name.rsplit("/", 1)[-1],
+                    "url": reverse("console:row_file", args=[self.module.slug, obj.pk, row.pk]),
+                })
+        return out
+
+    def related(self, obj) -> list[dict]:
+        """
+        Other records that point at this one, from screens this account may
+        open: a household's surveys and sales, a region's clients. Rows that
+        are edited on this record's own form are left out; they are part of it.
+        """
+        user = self.request.user
+        own = {inline.model for inline in self.module.inlines}
+        out = []
+        for rel in self.module.model._meta.related_objects:
+            if not rel.one_to_many or rel.related_model in own:
+                continue
+            module = next(
+                (m for m in registry.all()
+                 if m.model is rel.related_model and not m.nav_parent and m.may_view(user)),
+                None,
+            )
+            if module is None:
+                continue
+            rows = getattr(obj, rel.get_accessor_name()).all()
+            total = rows.count()
+            if not total:
+                continue
+            out.append({
+                "module": module,
+                "total": total,
+                "rows": [
+                    {"label": str(row), "url": module.row_url(row.pk, user)}
+                    for row in rows[:RELATED_LIMIT]
+                ],
+            })
+        return out
+
     def breadcrumbs(self):
         label = str(getattr(self, "object", "")) or "Details"
-        return [(self.module.label_plural, self.module.url()), (label, "")]
+        home = self.module.home
+        return [(home.label_plural, home.url()), (label, "")]
 
 
 class ModuleDeleteView(ModuleMixin, View):
@@ -546,12 +642,13 @@ class ModuleDeleteView(ModuleMixin, View):
         context = self.module_context(
             object=obj,
             related=self.related_counts(obj),
-            cancel_url=self.module.url(),
+            cancel_url=self.module.home.url(),
         )
         return render(request, self.template_name, context)
 
     def breadcrumbs(self):
-        return [(self.module.label_plural, self.module.url()), ("Delete", "")]
+        home = self.module.home
+        return [(home.label_plural, home.url()), ("Delete", "")]
 
     def post(self, request, *args, **kwargs):
         obj = self.get_object_or_404()
@@ -566,7 +663,7 @@ class ModuleDeleteView(ModuleMixin, View):
         revisions.record(obj, user=request.user, note=revisions.DELETED)
         obj.delete()
         messages.success(request, f"{self.module.label} “{label}” was deleted.")
-        return redirect(self.module.url())
+        return redirect(self.module.home.url())
 
     def related_counts(self, obj) -> list[str]:
         """

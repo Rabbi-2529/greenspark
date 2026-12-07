@@ -10,7 +10,7 @@
         Welcome, {{ display_name }}<span class="cns-welcome__role"><span aria-hidden="true"> : </span><span class="cns-sr">, signed in as </span>{{ console_role }}</span>
       </h1>
       <p class="cns-lede">
-        Office work and website control are both in the menu on the left.
+        {% if shortcuts|length > 1 %}Office work and website control are both in the menu on the left.{% else %}Everything your role covers is in the menu on the left.{% endif %}
       </p>
     </div>
     <a class="cns-btn cns-btn--primary" href="/" target="_blank" rel="noopener">
