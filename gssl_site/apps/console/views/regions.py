@@ -15,7 +15,7 @@ from __future__ import annotations
 from django.db.models import Count
 from django.views.generic import TemplateView
 
-from apps.operations.models import District, Division, Region, Union, Upazila
+from apps.operations.models import District, Division, Region, Union, Upazila, Village
 
 from ..registry import registry
 from .crud import ModuleMixin
@@ -44,6 +44,7 @@ class RegionsView(ModuleMixin, TemplateView):
             "district": registry.get("region-districts"),
             "upazila": registry.get("upazilas"),
             "union": registry.get("unions"),
+            "village": registry.get("villages"),
             "region": registry.get("regions"),
         }
 
@@ -53,6 +54,9 @@ class RegionsView(ModuleMixin, TemplateView):
         unions: dict[int, list] = {}
         for union in Union.objects.order_by("name"):
             unions.setdefault(union.upazila_id, []).append(union)
+        villages: dict[int, list] = {}
+        for village in Village.objects.order_by("name"):
+            villages.setdefault(village.union_id, []).append(village)
         regions = list(
             Region.objects.annotate(households=Count("clients")).order_by("name")
         )
@@ -101,11 +105,19 @@ class RegionsView(ModuleMixin, TemplateView):
                 for upazila in (u for u in upazilas if u.district_id == district.pk):
                     found = by_upazila.get(upazila.pk, [])
                     upazila_hit = district_hit or matches(upazila.name)
-                    union_items = [
-                        {"union": union, **links(modules["union"], user, union)}
-                        for union in unions.get(upazila.pk, [])
-                        if upazila_hit or matches(union.name)
-                    ]
+                    union_items = []
+                    for union in unions.get(upazila.pk, []):
+                        union_hit = upazila_hit or matches(union.name)
+                        village_items = [
+                            {"village": village, **links(modules["village"], user, village)}
+                            for village in villages.get(union.pk, [])
+                            if union_hit or matches(village.name)
+                        ]
+                        if union_hit or village_items:
+                            union_items.append({
+                                "union": union, "villages": village_items,
+                                **links(modules["union"], user, union),
+                            })
                     if upazila_hit or found or union_items:
                         upazila_items.append({
                             "upazila": upazila, "regions": found, "unions": union_items,
@@ -141,6 +153,7 @@ class RegionsView(ModuleMixin, TemplateView):
                 "divisions": len(divisions), "districts": len(districts),
                 "upazilas": len(upazilas),
                 "unions": sum(len(items) for items in unions.values()),
+                "villages": sum(len(items) for items in villages.values()),
                 "regions": len(regions),
                 "households": sum(r.households for r in regions),
             },

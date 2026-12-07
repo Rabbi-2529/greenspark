@@ -230,6 +230,11 @@ class Module:
     # and the menu lights Regions while one of them is open.
     nav_parent: str = ""
 
+    # Field officers fill these in where the signal comes and goes: a new
+    # one can be saved as a draft on the phone and sent later (drafts.js).
+    # The field named here is what the list of drafts calls each one.
+    drafts: str = ""
+
     extra: dict = field(default_factory=dict)
 
     # --- names ---
@@ -532,7 +537,7 @@ class Registry:
         ]
 
     def nav(self, user, current=None, creating: bool = False,
-            path: str = "") -> list[dict]:
+            path: str = "", role: str = "") -> list[dict]:
         """
         The sidebar: groups in GROUP_ORDER, each holding what this user may do.
 
@@ -577,6 +582,7 @@ class Registry:
         ]
         self.add_trash(built, user, path)
         self.add_maps(built, path)
+        self.add_role_lists(built, path, role)
         self.mark_offsite(built)
         return built
 
@@ -619,6 +625,36 @@ class Registry:
                     "label": config["label"], "url": url, "icon": "map",
                     "slug": module.slug, "is_current": here,
                 })
+
+    @staticmethod
+    def add_role_lists(groups: list[dict], path: str, role: str) -> None:
+        """
+        "Manager list", "Supervisor list" and one for each other role, under
+        the staff list, as the old panel had a list for each kind of account.
+        Each is the staff list filtered to that role.
+        """
+        from .models import Role
+
+        for group in groups:
+            staff = next((m for m in group["modules"] if m.slug == "staff"), None)
+            if staff is None:
+                continue
+            url = staff.url()
+            items = [
+                {
+                    "label": f"{name} list", "url": f"{url}?role={pk}", "icon": "people",
+                    "slug": staff.slug, "is_current": path == url and role == str(pk),
+                }
+                for pk, name in Role.objects.order_by("name").values_list("group_id", "name")
+            ]
+            if any(item["is_current"] for item in items):
+                for item in group["items"]:
+                    item["is_current"] = False
+            after = max(
+                (n for n, item in enumerate(group["items"]) if item.get("slug") == staff.slug),
+                default=len(group["items"]) - 1,
+            ) + 1
+            group["items"][after:after] = items
 
     @staticmethod
     def add_trash(groups: list[dict], user, path: str) -> None:

@@ -35,6 +35,7 @@ from .models import (
     Survey,
     SurveyImage,
     Union,
+    Village,
 )
 
 TABLES = {
@@ -47,7 +48,10 @@ TABLES = {
     "api_product": ("title", "quantity"),
     "api_productimage": ("image", "product_id"),
     "api_inventorytransaction": ("single_burner", "double_burner"),
-    "accounts_user": ("username", "first_name", "last_name", "email", "role", "created_at"),
+    "accounts_user": (
+        "username", "first_name", "last_name", "email", "role", "created_at", "phone",
+        "profile_picture",
+    ),
     "api_client": command.CLIENT_TEXT + command.CLIENT_NUMBERS + command.CLIENT_DATES + (
         "head_office_location_id", "field_supervisor_id", "field_user_id", "village_id",
         "union_id", "upazila_id", "region_id", "home_location_latitude",
@@ -94,7 +98,8 @@ ROWS = {
         {"id": 62, "username": "officer1", "first_name": "Field", "last_name": "Officer",
          "email": "officer@example.test", "role": "field_user", "created_at": "2024-12-01 09:00:00"},
         {"id": 61, "username": "supervisor", "first_name": "Field", "last_name": "Supervisor",
-         "email": "", "role": "field_supervisor", "created_at": None},
+         "email": "", "role": "field_supervisor", "created_at": None, "phone": "01700000000",
+         "profile_picture": "profile_pic/supervisor.jpg"},
     ],
     "api_client": [{
         "id": 93, "form_no": "1", "name": "Sample Household", "sex": "female",
@@ -168,6 +173,7 @@ class ImportOldDatabaseTests(TestCase):
         self.assertEqual(Division.objects.get().name, "Dhaka")
         self.assertEqual(Region.objects.count(), 2)
         self.assertEqual(Union.objects.get().upazila.name, "Ghior")
+        self.assertEqual(Village.objects.get().union.name, "Nali")
 
     def test_a_client_s_links_become_names(self):
         self.run_import()
@@ -231,7 +237,9 @@ class ImportOldDatabaseTests(TestCase):
         self.assertFalse(admin.is_active)
         self.assertFalse(admin.has_usable_password())
         self.assertEqual([g.name for g in admin.groups.all()], ["Office admin"])
-        self.assertFalse(User.objects.get(username="supervisor").groups.exists())
+        supervisor = User.objects.get(username="supervisor")
+        self.assertEqual([g.name for g in supervisor.groups.all()], ["Supervisor"])
+        self.assertEqual(supervisor.console_profile.phone, "01700000000")
         # An account already here is not touched.
         self.assertTrue(User.objects.get(username="officer1").check_password("kept-as-it-is-1"))
 
@@ -243,7 +251,9 @@ class ImportOldDatabaseTests(TestCase):
 
     def test_it_says_what_did_not_come_across(self):
         out = self.run_import()
-        for words in ("Villages (1)", "Stock deliveries (2)", "Survey batches (1)",
+        self.assertNotIn("Villages (1)", out)
+        self.assertIn("Villages           1 new", out)
+        for words in ("Stock deliveries (2)", "Survey batches (1)",
                       "1 sale(s) had no client"):
             self.assertIn(words, out)
 
@@ -277,6 +287,7 @@ class ImportOldFilesTests(TestCase):
         "media/001-Form.pdf": b"%PDF-1.4 survey form",
         # survey_image/0001-1pic.jpg is missing, as some were on the old server.
         "media/product_images/single.jpg": b"product photo",
+        "media/profile_pic/supervisor.jpg": b"staff photo",
     }
 
     def setUp(self):
@@ -319,7 +330,10 @@ class ImportOldFilesTests(TestCase):
         self.assertFalse(SurveyImage.objects.exists())
         self.assertEqual(ProductImage.objects.get().product.legacy_id, 10)
 
-        self.assertIn("3 signed forms, 3 photographs, 1 product photographs", out)
+        self.assertIn("3 signed forms, 3 photographs, 1 staff photographs, 1 product photographs", out)
+        supervisor = get_user_model().objects.get(username="supervisor")
+        with supervisor.console_profile.photo.open("rb") as handle:
+            self.assertEqual(handle.read(), b"staff photo")
         self.assertIn("survey_image/0001-1pic.jpg", out)
 
     def test_a_second_run_copies_nothing_twice(self):

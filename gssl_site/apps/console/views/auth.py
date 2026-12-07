@@ -15,17 +15,25 @@ import time
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
+from django.contrib.auth.views import (
+    LoginView, LogoutView, PasswordChangeView, PasswordResetCompleteView,
+    PasswordResetConfirmView, PasswordResetDoneView, PasswordResetView,
+)
 from django.core.cache import cache
-from django.http import Http404
+from django.http import Http404, HttpResponse
+from django.shortcuts import render
 from django.shortcuts import redirect
 from django.urls import reverse, reverse_lazy
+from django.views import View
 from django.views.generic import FormView
 
 from .. import audit, roles
-from ..forms import ConsolePasswordChangeForm, ConsoleSetPasswordForm, ConsoleAuthenticationForm
+from ..forms import (
+    ConsoleAuthenticationForm, ConsolePasswordChangeForm, ConsolePasswordResetForm,
+    ConsoleSetPasswordForm, PrivateFileInput, ProfileForm, StaffProfileForm,
+)
 from ..mixins import REMEMBER_KEY, SEEN_KEY, ConsoleAccessMixin
-from ..models import AuditEntry
+from ..models import AuditEntry, StaffProfile
 from ..registry import registry
 
 User = get_user_model()
@@ -196,3 +204,136 @@ class StaffPasswordView(ConsoleAccessMixin, FormView):
             f"A new password is set for {self.get_target().get_username()}.",
         )
         return super().form_valid(form)
+
+
+# --- A forgotten password ------------------------------------------------------
+#
+# The old panel emailed a one-time code. This emails a link instead, which is
+# Django's own reset: the link carries a token that works once, for
+# PASSWORD_RESET_TIMEOUT, and stops working as soon as the password changes.
+# With no mail server set up (DJANGO_EMAIL_HOST) the page says to ask an
+# administrator instead of promising an email that would never come.
+
+class ConsolePasswordResetView(PasswordResetView):
+    template_name = "console/password_reset.html"
+    form_class = ConsolePasswordResetForm
+    email_template_name = "console/emails/password_reset.txt"
+    subject_template_name = "console/emails/password_reset_subject.txt"
+    success_url = reverse_lazy("console:password_reset_done")
+
+    @property
+    def extra_email_context(self):
+        return {"hours": max(1, settings.PASSWORD_RESET_TIMEOUT // 3600)}
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["can_email"] = settings.ENQUIRY_EMAIL_ENABLED
+        context["locked_out"] = getattr(self, "locked_out", False)
+        return context
+
+    def post(self, request, *args, **kwargs):
+        if not settings.ENQUIRY_EMAIL_ENABLED:
+            return self.get(request, *args, **kwargs)
+        # The same counter as signing in: a flood of addresses stops being
+        # answered, so the form cannot be used to send mail to anyone at will.
+        email = "reset:" + request.POST.get("email", "")
+        if _locked_out(request, email):
+            self.locked_out = True
+            return self.render_to_response(self.get_context_data(form=self.get_form()), status=429)
+        _count_failure(request, email)
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        audit.record(self.request, AuditEntry.PASSWORD, note="reset link asked for")
+        return super().form_valid(form)
+
+
+class ConsolePasswordResetDoneView(PasswordResetDoneView):
+    template_name = "console/password_reset_done.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["hours"] = max(1, settings.PASSWORD_RESET_TIMEOUT // 3600)
+        return context
+
+
+class ConsolePasswordResetConfirmView(PasswordResetConfirmView):
+    template_name = "console/password_reset_confirm.html"
+    form_class = ConsoleSetPasswordForm
+    success_url = reverse_lazy("console:password_reset_complete")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        audit.record(
+            self.request, AuditEntry.PASSWORD, obj=form.user, module="staff",
+            note="reset by email link",
+        )
+        return response
+
+
+class ConsolePasswordResetCompleteView(PasswordResetCompleteView):
+    template_name = "console/password_reset_complete.html"
+
+
+# --- Your profile ------------------------------------------------------------
+
+class ProfileView(ConsoleAccessMixin, View):
+    """
+    Your own account, as the old panel's profile page had it: name, email,
+    phone and photograph, with your username and role shown, and the way to
+    change your password.
+    """
+
+    template_name = "console/profile.html"
+
+    def breadcrumbs(self):
+        return [("Your profile", "")]
+
+    def forms(self, data=None, files=None):
+        user = self.request.user
+        profile = StaffProfile.of(user)
+        account = ProfileForm(data, instance=user, prefix="account")
+        extra = StaffProfileForm(data, files, instance=profile, prefix="profile")
+        widget = extra.fields["photo"].widget
+        if isinstance(widget, PrivateFileInput) and profile.photo:
+            widget.view_url = widget.preview_url = reverse("console:staff_photo", args=[user.pk])
+        return account, extra
+
+    def show(self, account, extra, status=200):
+        context = self.console_base_context(
+            account=account, extra=extra, role=roles.label_of(self.request.user),
+        )
+        return render(self.request, self.template_name, context, status=status)
+
+    def get(self, request, *args, **kwargs):
+        return self.show(*self.forms())
+
+    def post(self, request, *args, **kwargs):
+        account, extra = self.forms(request.POST, request.FILES)
+        if not (account.is_valid() and extra.is_valid()):
+            return self.show(account, extra, status=400)
+        account.save()
+        extra.save()
+        audit.record(
+            request, AuditEntry.UPDATE, obj=request.user, module="staff",
+            changes=audit.changes_from_form(account), note="own profile",
+        )
+        messages.success(request, "Your profile is saved.")
+        return redirect("console:profile")
+
+
+class StaffPhotoView(ConsoleAccessMixin, View):
+    """A staff account's photograph, small, for anyone signed in to the console."""
+
+    def get(self, request, *args, **kwargs):
+        from .files import small_copy
+
+        profile = StaffProfile.objects.filter(user_id=kwargs["pk"]).first()
+        if profile is None or not profile.photo:
+            raise Http404("No photograph.")
+        data = small_copy(profile.photo)
+        if data is None:
+            raise Http404("The photograph could not be read.")
+        response = HttpResponse(data, content_type="image/jpeg")
+        response["Cache-Control"] = "private, max-age=600"
+        return response

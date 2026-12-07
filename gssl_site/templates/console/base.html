@@ -148,7 +148,11 @@
 
     <details class="cns-account">
       <summary class="cns-account__chip">
-        <span class="cns-account__avatar" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
+        {% if console_avatar %}
+          <img class="cns-account__avatar cns-account__avatar--photo" src="{{ console_avatar }}" alt="" width="40" height="40">
+        {% else %}
+          <span class="cns-account__avatar" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
+        {% endif %}
         <span class="cns-account__who">
           <span class="cns-account__name">{{ user.get_username }}</span>
           <span class="cns-account__role">{{ console_role }}</span>
@@ -156,6 +160,7 @@
         <svg class="cns-icon cns-account__chev" aria-hidden="true"><use href="#cns-i-down"></use></svg>
       </summary>
       <div class="cns-account__menu">
+        <a class="cns-account__item" href="{% url 'console:profile' %}">Your profile</a>
         <a class="cns-account__item" href="{% url 'console:password_change' %}">Change password</a>
         <form method="post" action="{% url 'console:logout' %}">
           {% csrf_token %}
@@ -183,6 +188,12 @@
       </ul>
     {% endif %}
 
+    {% comment %}
+      Drafts saved on this device and not sent yet, and what happened to the
+      one just saved (drafts.js). Empty and hidden when there are none.
+    {% endcomment %}
+    <div data-cns-kept data-user="{{ user.pk }}" data-sent="{{ console_draft_sent }}" data-worker="{% url 'console:worker' %}" hidden></div>
+
     {% block content %}{% endblock %}
     </div>
   </main>
@@ -192,5 +203,6 @@
 {% block console_vendor %}{% endblock %}
 <script src="{% static 'console/js/console.js' %}" defer></script>
 <script src="{% static 'console/js/enhance.js' %}" defer></script>
+<script src="{% static 'console/js/drafts.js' %}" defer></script>
 </body>
 </html>

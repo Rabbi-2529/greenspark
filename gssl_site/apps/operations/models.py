@@ -85,6 +85,11 @@ validate_signed_form.max_bytes_setting = "ATTACHMENT_MAX_BYTES"
 validate_photo.accept = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
 validate_photo.kinds = "JPG, PNG or WebP"
 validate_photo.max_bytes_setting = "UPLOAD_IMAGE_MAX_BYTES"
+# A large photograph is made smaller on the phone before it is sent (the
+# longest side, in pixels), so it goes on a weak signal: console.js.
+# A photographed paper form keeps more, so its writing stays legible.
+validate_photo.shrink_to = 1600
+validate_signed_form.shrink_to = 2400
 
 # Three photographs to a record, as the old panel had: image 1, 2 and 3.
 PHOTOS_PER_RECORD = 3
@@ -164,6 +169,24 @@ class Union(LegacyModel):
     class Meta:
         ordering = ["upazila__name", "name"]
         unique_together = [("upazila", "name")]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Village(LegacyModel):
+    """
+    A village under its union. Like the union, a client keeps its village as
+    words; this is the list the client form offers, narrowed to the union
+    chosen, as the old panel's village list did.
+    """
+
+    name = models.CharField(max_length=120)
+    union = models.ForeignKey(Union, on_delete=models.PROTECT, related_name="villages")
+
+    class Meta:
+        ordering = ["union__name", "name"]
+        unique_together = [("union", "name")]
 
     def __str__(self) -> str:
         return self.name

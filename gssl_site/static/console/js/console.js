@@ -117,7 +117,8 @@
       form.addEventListener("submit", function () { saving = true; });
 
       window.addEventListener("beforeunload", function (event) {
-        if (!dirty || saving) return undefined;
+        // data-kept: saved as a draft on the device since the last change (drafts.js).
+        if (!dirty || saving || form.hasAttribute("data-kept")) return undefined;
         event.preventDefault();
         // Browsers show their own wording; the value only has to be set.
         event.returnValue = "";
@@ -263,7 +264,109 @@
      The file input already covers the box, so clicking and dropping work
      without this. It names the file picked and shows a photograph before it
      is sent -- the browser's own copy (a blob: address), nothing uploaded
-     yet -- and lights the box while a file is dragged over it. */
+     yet -- and lights the box while a file is dragged over it.
+
+     A large photograph is made smaller on the phone before it is sent, so
+     it goes on a weak signal: a 4 MB camera photo becomes about half a
+     megabyte. The box says data-cns-shrink="<longest side in pixels>". The
+     photo's own details (when and where it was taken) are kept. Anything
+     that goes wrong on the way leaves the original to be sent as it is. */
+
+  var SHRINK_ABOVE = 1024 * 1024;   /* smaller files go as they are */
+
+  function size(bytes) {
+    return bytes >= 1024 * 1024
+      ? (bytes / 1024 / 1024).toFixed(1) + " MB"
+      : Math.max(1, Math.round(bytes / 1024)) + " KB";
+  }
+
+  function shrinkPhoto(file, edge) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size <= SHRINK_ABOVE ||
+        !window.Promise || !window.URL || !HTMLCanvasElement.prototype.toBlob) {
+      return Promise.resolve(null);
+    }
+    var address = URL.createObjectURL(file);
+    var img = new Image();
+    return new Promise(function (resolve, reject) {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = address;          /* drawn upright, as the camera held it */
+    }).then(function () {
+      var scale = Math.min(1, edge / Math.max(img.naturalWidth, img.naturalHeight));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      return new Promise(function (resolve) { canvas.toBlob(resolve, "image/jpeg", 0.85); });
+    }).then(function (blob) {
+      if (!blob || blob.size >= file.size) return null;
+      return withDetails(file, blob).then(function (parts) {
+        var name = file.name.replace(/\.[^.]*$/, "") + ".jpg";
+        return new File(parts, name, { type: "image/jpeg", lastModified: file.lastModified });
+      });
+    }).catch(function () {
+      return null;
+    }).then(function (result) {
+      URL.revokeObjectURL(address);
+      return result;
+    });
+  }
+
+  /* The original's EXIF block (date, camera, GPS), put into the smaller
+     copy. The pixels are already upright, so its orientation is set to
+     "as stored". A file without one, or one that cannot be read, just goes
+     without. */
+  function withDetails(original, blob) {
+    if (original.type !== "image/jpeg" || !original.slice(0, 1).arrayBuffer) {
+      return Promise.resolve([blob]);
+    }
+    return Promise.all([
+      original.slice(0, 128 * 1024).arrayBuffer(), blob.slice(0, 64).arrayBuffer()
+    ]).then(function (heads) {
+      var exif = exifBlock(heads[0]);
+      if (!exif) return [blob];
+      var head = new DataView(heads[1]);
+      var at = 2;                 /* after the start-of-image marker */
+      if (head.getUint16(2) === 0xFFE0) at = 4 + head.getUint16(4);   /* and the JFIF block */
+      return [blob.slice(0, at), exif, blob.slice(at)];
+    }).catch(function () {
+      return [blob];
+    });
+  }
+
+  function exifBlock(buffer) {
+    var view = new DataView(buffer);
+    if (view.getUint16(0) !== 0xFFD8) return null;
+    var offset = 2;
+    while (offset + 10 < view.byteLength) {
+      var marker = view.getUint16(offset);
+      if ((marker & 0xFF00) !== 0xFF00 || marker === 0xFFDA) return null;
+      var length = view.getUint16(offset + 2);
+      if (marker === 0xFFE1 && view.getUint32(offset + 4) === 0x45786966) {   /* "Exif" */
+        if (offset + 2 + length > view.byteLength) return null;
+        var block = new Uint8Array(buffer.slice(offset, offset + 2 + length));
+        upright(new DataView(block.buffer));
+        return block;
+      }
+      offset += 2 + length;
+    }
+    return null;
+  }
+
+  function upright(view) {
+    var tiff = 10;                /* marker, length, "Exif\0\0" */
+    var little = view.getUint16(tiff) === 0x4949;
+    var ifd = tiff + view.getUint32(tiff + 4, little);
+    var count = view.getUint16(ifd, little);
+    for (var i = 0; i < count; i++) {
+      var entry = ifd + 2 + i * 12;
+      if (entry + 12 > view.byteLength) return;
+      if (view.getUint16(entry, little) === 0x0112) {      /* Orientation */
+        view.setUint16(entry + 8, 1, little);
+        return;
+      }
+    }
+  }
 
   function wireDrop(root) {
     (root || document).querySelectorAll("[data-cns-drop]").forEach(function (box) {
@@ -282,8 +385,24 @@
       });
       input.addEventListener("change", function () {
         var file = input.files && input.files[0];
+        show(file, "");
+        var edge = parseInt(input.getAttribute("data-cns-shrink"), 10);
+        if (!file || !edge) return;
+        shrinkPhoto(file, edge).then(function (smaller) {
+          if (!smaller || input.files[0] !== file) return;
+          try {
+            var list = new DataTransfer();
+            list.items.add(smaller);
+            input.files = list.files;
+          } catch (error) {
+            return;               /* an old browser: the original is sent */
+          }
+          show(smaller, " (made smaller to send: " + size(file.size) + " to " + size(smaller.size) + ")");
+        });
+      });
+      function show(file, note) {
         if (name) {
-          name.textContent = file ? file.name : "";
+          name.textContent = file ? file.name + note : "";
           name.hidden = !file;
         }
         if (preview) {
@@ -296,7 +415,7 @@
             preview.hidden = true;
           }
         }
-      });
+      }
     });
   }
 

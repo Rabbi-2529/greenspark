@@ -41,6 +41,10 @@
 {% block content %}
   <form class="cns-form cns-form--wide" method="post" action="" enctype="multipart/form-data" data-guard novalidate{% if stepped %} data-cns-steps{% endif %}{% if is_create %} data-creating{% endif %}>
     {% csrf_token %}
+    {% if is_create and module.drafts %}
+      {# The draft key, and what drafts.js calls a draft of this form. #}
+      <input type="hidden" name="cns_draft" value="{{ draft_key }}" data-title="{{ module.drafts }}" data-kind="{{ module.label|lower }}" data-kinds="{{ module.label_plural }}">
+    {% endif %}
 
     {% comment %}
       The bar follows you down the page. These forms run to thirty fields and
@@ -206,6 +210,9 @@
       <button class="cns-btn cns-btn--primary" type="submit" data-cns-submit>
         {% if is_create %}Create{% else %}Save changes{% endif %}
       </button>
+      {% if is_create and module.drafts %}
+        <button class="cns-btn" type="button" data-cns-keep hidden>Save as draft</button>
+      {% endif %}
       <a class="cns-btn cns-btn--quiet" href="{{ cancel_url }}">Cancel</a>
 
       {% if not is_create and module.slug == 'staff' %}

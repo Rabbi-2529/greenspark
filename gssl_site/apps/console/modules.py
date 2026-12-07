@@ -15,7 +15,7 @@ from django.contrib.auth import get_user_model
 from . import roles
 from .forms import (
     DistrictForm, ProgrammeForm, ProjectForm, RegionForm, RoleForm, StaffCreateForm,
-    StaffForm, UnionForm, UpazilaForm, UpazilaPickForm,
+    StaffForm, UnionForm, UpazilaForm, UpazilaPickForm, VillageForm,
 )
 from .models import AuditEntry, Role
 from .registry import Column, Filter, Inline, Module, registry
@@ -37,7 +37,7 @@ from apps.content.models import (
 from apps.operations.models import (
     ICS_TYPES, PHOTOS_PER_RECORD, RECORD_STATUSES, SEXES, Client, ClientImage,
     Division, Product, ProductImage, Region, Sale, SaleImage, Survey, SurveyImage,
-    Union, Upazila,
+    Union, Upazila, Village,
 )
 from apps.operations.models import District as OpsDistrict
 from apps.website.models import (
@@ -1460,6 +1460,7 @@ registry.register(Module(
     view_rank=roles.PUBLISHER,
     edit_rank=roles.PUBLISHER,
     delete_rank=roles.ADMINISTRATOR,
+    drafts="name",
 ))
 
 
@@ -1514,6 +1515,7 @@ registry.register(Module(
     view_rank=roles.PUBLISHER,
     edit_rank=roles.PUBLISHER,
     delete_rank=roles.ADMINISTRATOR,
+    drafts="name",
 ))
 
 
@@ -1598,6 +1600,7 @@ registry.register(Module(
     view_rank=roles.PUBLISHER,
     edit_rank=roles.PUBLISHER,
     delete_rank=roles.ADMINISTRATOR,
+    drafts="client",
 ))
 
 
@@ -1703,6 +1706,30 @@ registry.register(Module(
 
 
 registry.register(Module(
+    slug="villages",
+    group="Region",
+    model=Village,
+    label="Village",
+    label_plural="Villages",
+    icon="layers",
+    blurb="Villages, under their union. The client form offers them by union.",
+    nav_parent="regions",
+
+    form_class=VillageForm,
+    columns=(
+        Column("name", "Village", link=True),
+        Column("union", "Union", kind="muted"),
+    ),
+    search_fields=("name", "union__name"),
+    ordering=("union__name", "name"),
+    select_related=("union",),
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
     slug="regions",
     group="Region",
     model=Region,
@@ -1731,6 +1758,10 @@ registry.register(Module(
 
 # --- Settings ---------------------------------------------------------------
 
+def role_choices():
+    return Role.objects.order_by("name").values_list("group_id", "name")
+
+
 registry.register(Module(
     slug="staff",
     model=User,
@@ -1751,7 +1782,12 @@ registry.register(Module(
         Column("last_login", "Last signed in", kind="datetime"),
     ),
     search_fields=("username", "email", "first_name", "last_name"),
-    filters=(Filter("is_active", "Active", kind="bool"),),
+    filters=(
+        # The old panel had a list for each kind of account; this is that
+        # list, and the menu links to it once per role.
+        Filter("role", "Role", choices=role_choices, lookup="groups"),
+        Filter("is_active", "Active", kind="bool"),
+    ),
     ordering=("username",),
 
     # Accounts are an administrator's business, and nobody else's.

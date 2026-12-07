@@ -13,11 +13,12 @@ pagination query strings, cells — so the templates hold markup and no logic.
 from __future__ import annotations
 
 import json
+import re
 
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ImproperlyConfigured
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models import Q
 from django.forms import inlineformset_factory, modelform_factory
 from django.http import Http404, HttpResponseBadRequest, JsonResponse
@@ -31,8 +32,8 @@ from apps.website import preview
 
 from .. import audit, revisions
 from ..forms import ConsoleModelForm
-from ..mixins import ConsoleAccessMixin
-from ..models import AuditEntry
+from ..mixins import DRAFT_SENT, ConsoleAccessMixin
+from ..models import AuditEntry, SentDraft
 from ..registry import Column, registry
 
 
@@ -373,7 +374,28 @@ class ModuleEditView(ModuleMixin, View):
         form = self.form_class()(instance=instance)
         return self.render(form, self.formsets(instance), instance)
 
+    @property
+    def draft_key(self) -> str:
+        """
+        The key the phone gave a new record's form (drafts.js), so a form
+        sent twice on a weak signal is saved once. Empty where there is none.
+        """
+        if not (self.is_create and self.module.drafts):
+            return ""
+        key = self.request.POST.get(DRAFT_FIELD, "")
+        return key if DRAFT_KEY.fullmatch(key) else ""
+
+    def already_sent(self):
+        """The answer to a form that has arrived before: nothing saved again."""
+        self.request.session[DRAFT_SENT] = self.draft_key
+        messages.info(self.request, "This form had already been sent, so it was not saved a second time.")
+        return redirect(self.module.home.url())
+
     def post(self, request, *args, **kwargs):
+        key = self.draft_key
+        if key and SentDraft.objects.filter(key=key).exists():
+            return self.already_sent()
+
         instance = None if self.is_create else self.get_object_or_404()
         form = self.form_class()(request.POST, request.FILES, instance=instance)
 
@@ -385,10 +407,20 @@ class ModuleEditView(ModuleMixin, View):
         blocks = self.formsets(form.instance, request.POST, request.FILES)
         if not all([form_ok] + [block["formset"].is_valid() for block in blocks]):
             return self.render(form, blocks, instance, status=400)
-        with transaction.atomic():
-            obj = form.save()
-            for block in blocks:
-                block["formset"].save()
+        try:
+            with transaction.atomic():
+                obj = form.save()
+                for block in blocks:
+                    block["formset"].save()
+                if key:
+                    SentDraft.objects.create(
+                        key=key, user=request.user, module=self.module.slug, object_id=str(obj.pk),
+                    )
+        except IntegrityError:
+            # The same form, sent twice at once: the other one saved it.
+            if key and SentDraft.objects.filter(key=key).exists():
+                return self.already_sent()
+            raise
 
         audit.record(
             request,
@@ -407,6 +439,9 @@ class ModuleEditView(ModuleMixin, View):
             request,
             f"{self.module.label} “{obj}” was {'created' if self.is_create else 'saved'}.",
         )
+        if key:
+            # The next page tells the phone, which then drops its draft.
+            request.session[DRAFT_SENT] = key
         return redirect(self.module.home.url())
 
     def link_files(self, form, blocks, instance):
@@ -482,6 +517,7 @@ class ModuleEditView(ModuleMixin, View):
             wants_editor=wants("has_richtext", form, blocks),
             wants_map=wants_map,
             public=public_link(instance, self.module),
+            draft_key=self.draft_key,
         )
         return render(self.request, self.template_name, context, status=status)
 
@@ -512,6 +548,12 @@ def public_link(obj, module) -> dict | None:
     if live:
         return {"label": "View page", "url": obj.get_absolute_url(), "draft": False}
     return {"label": "Preview", "url": preview.url_for(obj), "draft": True}
+
+
+# The hidden field a new record's form carries its draft key in, and what a
+# key may look like: the phone makes it from random bytes.
+DRAFT_FIELD = "cns_draft"
+DRAFT_KEY = re.compile(r"[A-Za-z0-9-]{16,64}")
 
 
 # A form goes one section at a time when it is long enough for that to help:

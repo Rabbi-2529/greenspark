@@ -230,6 +230,7 @@
   background: var(--gs-color-primary); color: var(--gs-color-on-primary);
   font-weight: var(--gs-fw-semibold); font-size: var(--gs-fs-small);
 }
+.cns-account__avatar--photo { object-fit: cover; }
 .cns-account__who { display: flex; flex-direction: column; line-height: 1.25; }
 .cns-account__name {
   font-size: var(--gs-fs-small); font-weight: var(--gs-fw-semibold);
@@ -1033,6 +1034,18 @@ select.cns-select:not([multiple]) {
 .cns-note--warn { border-left-color: var(--gs-warning-700); background: var(--gs-warning-100); }
 .cns-note--danger { border-left-color: var(--gs-danger-700); background: var(--gs-danger-100); }
 
+/* Drafts saved on the device and not sent yet (drafts.js). */
+.cns-kept__body { flex: 1; min-width: 0; }
+.cns-kept__list { margin: var(--gs-space-3) 0 0; padding: 0; list-style: none; }
+.cns-kept__item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--gs-space-2) var(--gs-space-3);
+  padding: var(--gs-space-2) 0;
+  border-top: 1px solid var(--gs-color-border);
+}
+.cns-kept__name { font-weight: var(--gs-fw-semibold); }
+.cns-kept__when { flex: 1; color: var(--gs-color-text-muted); }
+.cns-kept__actions { display: flex; gap: var(--gs-space-2); }
+
 /* ---- Facts (read-only detail) ------------------------------------------- */
 
 .cns-facts {
@@ -1130,7 +1143,8 @@ select.cns-select:not([multiple]) {
 
 .cns-form.is-stepped [data-cns-step][hidden],
 .cns-form [data-cns-back][hidden],
-.cns-form [data-cns-next][hidden] { display: none; }
+.cns-form [data-cns-next][hidden],
+.cns-form [data-cns-keep][hidden] { display: none; }
 /* Creating, the record is made on the last step: Create waits there. */
 .cns-form.is-stepped[data-creating]:not(.is-last-step) [data-cns-submit] { display: none; }
 
@@ -1194,6 +1208,8 @@ select.cns-select:not([multiple]) {
 .cns-tree__upazila .cns-tree__row--region,
 .cns-tree__row--union { padding-left: calc(var(--gs-space-5) + var(--gs-space-16) + var(--gs-space-2)); }
 .cns-tree__row--union .cns-tree__name { font-weight: var(--gs-fw-regular); }
+.cns-tree__row--village { padding-left: calc(var(--gs-space-5) + var(--gs-space-20) + var(--gs-space-4)); }
+.cns-tree__row--village .cns-tree__name { font-weight: var(--gs-fw-regular); }
 .cns-tree__division > .cns-tree__list > .cns-tree__region > .cns-tree__row { padding-left: calc(var(--gs-space-5) + var(--gs-space-6)); }
 
 .cns-tree__kind {
@@ -1302,6 +1318,11 @@ select.cns-select:not([multiple]) {
   animation: cns-auth-rise var(--cns-auth-in) var(--gs-ease-out) calc(var(--cns-auth-step) * 5) both;
 }
 .cns-auth__foot .cns-link { color: var(--gs-leaf-700); }
+.cns-auth__text { margin: 0 0 var(--gs-space-5); color: var(--gs-color-text-muted); }
+.cns-auth__aside { margin: var(--gs-space-5) 0 0; font-size: var(--gs-fs-small); text-align: center; }
+.cns-auth__forgot { margin: calc(-1 * var(--gs-space-2)) 0 0; font-size: var(--gs-fs-small); text-align: right; }
+.cns-auth__aside .cns-link,
+.cns-auth__forgot .cns-link { color: var(--gs-leaf-700); }
 
 @keyframes cns-auth-rise {
   from { opacity: 0; transform: translateY(var(--gs-space-4)); }

@@ -1,0 +1,50 @@
+{% extends "console/base.html" %}
+
+{% block title %}Your profile{% endblock %}
+
+{% block content %}
+  <header class="cns-head">
+    <div>
+      <p class="cns-eyebrow">Your account</p>
+      <h1 class="cns-h1">Your profile</h1>
+    </div>
+  </header>
+
+  {% if account.errors or extra.errors %}
+    <p class="cns-note cns-note--danger">Please check the fields below.</p>
+  {% endif %}
+
+  <dl class="cns-facts">
+    <div class="cns-facts__row">
+      <dt class="cns-facts__key">Username</dt>
+      <dd class="cns-facts__value">{{ user.get_username }}</dd>
+    </div>
+    <div class="cns-facts__row">
+      <dt class="cns-facts__key">Role</dt>
+      <dd class="cns-facts__value">{{ role }}</dd>
+    </div>
+  </dl>
+
+  <form class="cns-form cns-form--wide" method="post" action="" enctype="multipart/form-data" data-guard novalidate>
+    {% csrf_token %}
+    <fieldset class="cns-fieldset">
+      <legend class="cns-legend">Personal information</legend>
+      <div class="cns-grid">
+        {% for field in account %}
+          {% include "console/partials/_field.html" with field=field %}
+        {% endfor %}
+        {% include "console/partials/_field.html" with field=extra.phone %}
+      </div>
+    </fieldset>
+    <fieldset class="cns-fieldset">
+      <legend class="cns-legend">Your photo</legend>
+      <div class="cns-grid">
+        {% include "console/partials/_field.html" with field=extra.photo %}
+      </div>
+    </fieldset>
+    <div class="cns-actions">
+      <button class="cns-btn cns-btn--primary" type="submit">Save</button>
+      <a class="cns-btn" href="{% url 'console:password_change' %}">Change your password</a>
+    </div>
+  </form>
+{% endblock %}

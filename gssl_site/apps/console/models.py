@@ -14,6 +14,9 @@ does not erase its history.
 from django.conf import settings
 from django.db import models
 
+from apps.operations.models import validate_photo
+from apps.website.storage import private_storage
+
 
 class AuditEntry(models.Model):
     CREATE = "create"
@@ -184,3 +187,45 @@ class Role(models.Model):
             return "Full access"
         screens = len([slug for slug, actions in (self.permissions or {}).items() if actions])
         return f"{screens} screen{'' if screens == 1 else 's'}"
+
+
+class StaffProfile(models.Model):
+    """
+    What a staff account keeps beyond Django's own: a phone number and a
+    photograph, as the old panel's profile had. The photograph is private --
+    it is a person's face -- and shown only to signed-in staff.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="console_profile",
+    )
+    phone = models.CharField(max_length=30, blank=True)
+    photo = models.FileField(
+        "photo", upload_to="staff/%Y/%m", blank=True,
+        storage=private_storage, validators=[validate_photo],
+    )
+
+    def __str__(self) -> str:
+        return f"Profile of {self.user}"
+
+    @classmethod
+    def of(cls, user) -> "StaffProfile":
+        return cls.objects.get_or_create(user=user)[0]
+
+
+class SentDraft(models.Model):
+    """
+    A new record's form that has arrived, by the key the phone gave it. On a
+    weak signal a form can reach the server while the answer never gets back
+    to the phone; sent again, its key is found here and it is not saved a
+    second time -- a sale twice would take its stove from stock twice.
+    """
+
+    key = models.CharField(max_length=64, unique=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    module = models.CharField(max_length=60)
+    object_id = models.CharField(max_length=64)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.module} {self.object_id}"

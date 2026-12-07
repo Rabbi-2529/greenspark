@@ -17,7 +17,7 @@ does not come across is said out loud at the end.
 What changes shape on the way:
 
 * **Unions** belonged to a region there. Here they belong to the region's
-  upazila.
+  upazila. **Villages** stay under their union.
 * **A client's** upazila, union, village, head office and field staff were
   links there. Here they are the names.
 * **A sale** had no product, only "single" or "double", and the old dashboard
@@ -37,7 +37,7 @@ What changes shape on the way:
 
   Each signed form becomes the record's "signed form" and image 1, 2 and 3
   its photographs, in the console's private storage; a stove's photographs
-  go on the product. The website's own pictures in the zips are not
+  go on the product, and a staff member's picture on their profile. The website's own pictures in the zips are not
   touched. This part runs after the records are saved, one record at a
   time, so it can be stopped and run again: a record that already has its
   form or photographs keeps them.
@@ -59,10 +59,10 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 
-from apps.console.models import Role
+from apps.console.models import Role, StaffProfile
 from apps.operations.models import (
     Client, ClientImage, District, Division, Product, ProductImage, Region, Sale,
-    SaleImage, Survey, SurveyImage, Union, Upazila,
+    SaleImage, Survey, SurveyImage, Union, Upazila, Village,
 )
 
 from .import_operations import Command as FromTheApi
@@ -71,9 +71,11 @@ from .import_operations import Command as FromTheApi
 # path, the same address import_operations keeps from the API.
 OLD_MEDIA = "https://ics.greensparksolutions.com/media/"
 
-# The old staff roles, and the console role each one becomes. A field
-# supervisor has no role of its own here; an administrator gives them one.
-ROLE_OF = {"admin": "Office admin", "field_user": "Field officer"}
+# The old staff roles, and the console role each one becomes.
+ROLE_OF = {
+    "admin": "Office admin", "manager": "Manager",
+    "field_supervisor": "Supervisor", "field_user": "Field officer",
+}
 
 # Stove parts, as the old stock deliveries counted them. The burner is the
 # stove: the old dashboard's stock of each stove was its burners on hand.
@@ -322,17 +324,16 @@ class Command(BaseCommand):
                 "longitude": self.place(row["longitude"]),
             }, match)
 
-        self.union_name = {}
+        self.union_name, union = {}, {}
         for row in self.rows("api_union"):
             values = {"name": self.text(row["name"]), "upazila": self.region[row["region_id"]].upazila}
-            self.keep(Union, row["id"], values, values)
+            union[row["id"]] = self.keep(Union, row["id"], values, values)
             self.union_name[row["id"]] = values["name"]
-        self.village_name = {row["id"]: self.text(row["name"]) for row in self.rows("api_village")}
-        if self.village_name:
-            self.left_out.append(
-                f"Villages ({len(self.village_name)}): there is no village list here; "
-                "each client keeps its village's name."
-            )
+        self.village_name = {}
+        for row in self.rows("api_village"):
+            values = {"name": self.text(row["name"]), "union": union[row["union_id"]]}
+            self.keep(Village, row["id"], values, values)
+            self.village_name[row["id"]] = values["name"]
 
     def products(self) -> None:
         self.old_sales = self.rows("api_saleinstallation")
@@ -480,12 +481,14 @@ class Command(BaseCommand):
             role = roles.get(ROLE_OF.get(row["role"], ""))
             if role is not None:
                 user.groups.add(role.group)
+            phone = self.text(row.get("phone"))
+            if phone:
+                StaffProfile.objects.create(user=user, phone=phone)
             counts["new, switched off"] += 1
         if counts:
             self.tally["staff accounts"] = counts
             self.left_out.append(
-                "Staff phone numbers, regions and profile pictures: staff accounts "
-                "here have no column for them."
+                "Staff regions: a staff account here is not tied to a region."
             )
 
     # --- the files ---
@@ -522,6 +525,12 @@ class Command(BaseCommand):
                 name = self.text(row.get("image"))
                 if name in media:
                     counts["product photographs"] += 1
+                elif name:
+                    missing.append(name)
+            for row in self.rows("accounts_user"):
+                name = self.text(row.get("profile_picture"))
+                if name in media:
+                    counts["staff photographs"] += 1
                 elif name:
                     missing.append(name)
             self.files_report(counts, missing, dry_run)
@@ -571,6 +580,21 @@ class Command(BaseCommand):
                 if copied >= next_report:
                     self.stdout.write(f"  … {copied} files so far")
                     next_report += 500
+
+        User = get_user_model()
+        for row in self.rows("accounts_user"):
+            picture = self.text(row.get("profile_picture"))
+            user = User.objects.filter(username__iexact=self.text(row["username"])).first()
+            if not picture or user is None:
+                continue
+            profile = StaffProfile.of(user)
+            if profile.photo:
+                continue
+            data = take(picture)
+            if data is None:
+                continue
+            counts["staff photographs"] += 1
+            profile.photo.save(Path(picture).name, ContentFile(data))
 
         products = dict(Product.objects.filter(legacy_id__isnull=False).values_list("legacy_id", "pk"))
         pictured = set(ProductImage.objects.values_list("product_id", flat=True))

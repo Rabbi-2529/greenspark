@@ -78,6 +78,21 @@ def site_pages():
     return list(rows)
 
 
+# The session key a saved draft's key waits in for the next page, which hands
+# it to the phone (drafts.js) so the phone can drop its copy.
+DRAFT_SENT = "console_draft_sent"
+
+
+def avatar_url(user) -> str:
+    """Where the signed-in account's photograph is shown from, or "" for none."""
+    from .models import StaffProfile
+
+    if not getattr(user, "is_authenticated", False):
+        return ""
+    photo = StaffProfile.objects.filter(user_id=user.pk).values_list("photo", flat=True).first()
+    return reverse("console:staff_photo", args=[user.pk]) if photo else ""
+
+
 class ConsoleAccessMixin:
     required_rank = roles.VIEWER
 
@@ -148,6 +163,7 @@ class ConsoleAccessMixin:
             getattr(self, "module", None),
             creating=bool(getattr(self, "is_create", False)),
             path=self.request.path,
+            role=self.request.GET.get("role", ""),
         )
         context = {
             "console_nav": nav,
@@ -162,12 +178,14 @@ class ConsoleAccessMixin:
             "console_pages": site_pages(),
             "current_page": self.current_page(),
             "console_role": roles.label_of(self.request.user),
+            "console_avatar": avatar_url(self.request.user),
             # Trash is an entry in the Settings menu now, built by the
             # registry; only the trash screen itself still asks the rank, to
             # decide whether to offer "Empty".
             "console_rank": roles.rank_of(self.request.user),
             "console_theme": chosen_theme(self.request),
             "breadcrumbs": self.breadcrumbs(),
+            "console_draft_sent": self.request.session.pop(DRAFT_SENT, ""),
         }
         context.update(kwargs)
         return context

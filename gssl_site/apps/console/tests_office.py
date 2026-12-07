@@ -21,7 +21,7 @@ from django.urls import reverse
 from apps.operations.models import Client as Household
 from apps.operations.models import (
     ClientImage, District, Division, Product, Region, Sale, SaleImage, Survey, SurveyImage,
-    Union, Upazila,
+    Union, Upazila, Village,
 )
 
 from . import roles
@@ -220,14 +220,87 @@ class SteppedFormTests(TestCase):
         self.assertIn("Or add a new division", body)
 
 
+class VillageTests(TestCase):
+    """Villages are a list under their union, picked on the client form."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = make_user("village-admin", rank=roles.ADMINISTRATOR)
+        division = Division.objects.create(name="Dhaka")
+        district = District.objects.create(name="Manikganj", division=division)
+        upazila = Upazila.objects.create(name="Ghior", district=district, division=division)
+        cls.nali = Union.objects.create(name="Nali", upazila=upazila)
+        Village.objects.create(name="Ramdiya Nali", union=cls.nali)
+        Village.objects.create(name="Kustia", union=Union.objects.create(name="Paila", upazila=upazila))
+
+    def setUp(self):
+        self.client.force_login(self.admin)
+
+    def test_the_regions_page_lists_villages_under_their_union(self):
+        body = self.client.get(reverse("console:regions")).content.decode()
+        self.assertIn('<span class="cns-tally__n">2</span> villages', body)
+        self.assertIn("Ramdiya Nali", body)
+        self.assertIn(registry.get("villages").create_url(), body)
+
+    def test_searching_finds_a_village(self):
+        body = self.client.get(reverse("console:regions"), {"q": "ramdiya"}).content.decode()
+        self.assertIn("Ramdiya Nali", body)
+        self.assertNotIn("Kustia", body)
+
+    def test_the_client_form_offers_villages_by_union(self):
+        body = self.client.get(registry.get("clients").create_url()).content.decode()
+        self.assertIn('data-cns-parent="union"', body)
+        self.assertIn('<optgroup label="Nali (Ghior)">', body)
+        self.assertIn('<option value="Ramdiya Nali" data-parent="Nali">Ramdiya Nali</option>', body)
+
+    def test_a_village_recorded_before_stays_chosen(self):
+        household = Household.objects.create(name="Imported", village="Charigram")
+        body = self.client.get(registry.get("clients").edit_url(household.pk)).content.decode()
+        self.assertIn('<option value="Charigram" selected>Charigram</option>', body)
+
+    def test_a_village_is_added_under_its_union(self):
+        response = self.client.post(
+            registry.get("villages").create_url(), {"name": "Baniajuri", "union": self.nali.pk},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Village.objects.get(name="Baniajuri").union, self.nali)
+
+
 class RoleTests(TestCase):
     """The three roles Green Spark asked for, and the means to make more."""
 
-    def test_the_three_roles_are_ready(self):
+    def test_the_roles_are_ready(self):
         self.assertEqual(
             set(Role.objects.values_list("name", flat=True)),
-            {"Office admin", "Field officer", "Validator"},
+            {"Office admin", "Manager", "Supervisor", "Field officer", "Validator"},
         )
+
+    def test_a_manager_runs_everything_but_accounts_and_roles(self):
+        self.client.force_login(holder_of("Manager", "a-manager"))
+        for slug in ("clients", "sales", "products", "villages", "posts", "events"):
+            self.assertEqual(self.client.get(registry.get(slug).url()).status_code, 200, slug)
+        self.assertEqual(self.client.get(registry.get("staff").url()).status_code, 403)
+        self.assertEqual(self.client.get(registry.get("roles").url()).status_code, 403)
+
+    def test_a_supervisor_looks_after_the_field_work(self):
+        supervisor = holder_of("Supervisor", "a-supervisor")
+        self.client.force_login(supervisor)
+        for slug in ("clients", "surveys", "sales", "villages"):
+            self.assertTrue(registry.get(slug).may_delete(supervisor), slug)
+        self.assertEqual(self.client.get(registry.get("products").url()).status_code, 403)
+        self.assertEqual(self.client.get(registry.get("posts").url()).status_code, 403)
+
+    def test_each_role_has_its_own_staff_list(self):
+        self.client.force_login(make_user("lists-admin", rank=roles.ADMINISTRATOR))
+        holder_of("Supervisor", "listed-supervisor")
+        holder_of("Manager", "listed-manager")
+        supervisor = Role.objects.get(name="Supervisor")
+        body = self.client.get(registry.get("staff").url()).content.decode()
+        self.assertIn("Manager list", body)
+        self.assertIn(f"?role={supervisor.group_id}", body)
+        body = self.client.get(registry.get("staff").url(), {"role": supervisor.group_id}).content.decode()
+        self.assertIn("listed-supervisor", body)
+        self.assertNotIn("listed-manager", body)
 
     def test_office_admin_can_do_what_the_super_admin_can(self):
         user = holder_of("Office admin", "office-admin")
@@ -447,6 +520,13 @@ class UploadTests(TestCase):
         self.assertIn("data-cns-drop", body)
         self.assertIn("Click to upload", body)
 
+    def test_large_photographs_are_made_smaller_on_the_phone(self):
+        body = self.client.get(registry.get("clients").create_url()).content.decode()
+        self.assertRegex(body, r'name="clientimage-0-image"[^>]*data-cns-shrink="1600"'
+                               r'|data-cns-shrink="1600"[^>]*name="clientimage-0-image"')
+        self.assertRegex(body, r'name="pdf_file"[^>]*data-cns-shrink="2400"'
+                               r'|data-cns-shrink="2400"[^>]*name="pdf_file"')
+
 
 class PhotoTests(TestCase):
     """The small copy of a photograph a record's page, form and map pins show."""
@@ -629,3 +709,192 @@ class StockTests(TestCase):
         sale.save()
         sale.delete()
         self.assertEqual(self.stock(), 10)
+
+
+
+class DraftTests(TestCase):
+    """
+    A new client, survey or sale saved as a draft on the device and sent
+    later: the form carries a key, and a key is saved only once.
+    """
+
+    KEY = "0f1e2d3c-4b5a-4968-8776-655443322110"
+
+    def setUp(self):
+        self.client.force_login(make_user("draft-admin", rank=roles.ADMINISTRATOR))
+        self.stove = Product.objects.create(title="Green ICS double", quantity=10)
+
+    def add_client(self, key=KEY, **extra):
+        return self.client.post(registry.get("clients").create_url(), {
+            "name": "Drafted household", "status": "created", "cns_draft": key,
+            **no_rows("clientimage"), **extra,
+        })
+
+    def sell(self, key=KEY, quantity=3):
+        return self.client.post(registry.get("sales").create_url(), {
+            "client": "", "product": self.stove.pk, "region": "", "quantity": quantity,
+            "price": "", "sold_on": "", "status": "created", "notes": "", "cns_draft": key,
+            **no_rows("saleimage"),
+        })
+
+    def test_the_new_forms_carry_a_key_and_a_save_as_draft_button(self):
+        for slug in ("clients", "surveys", "sales"):
+            body = self.client.get(registry.get(slug).create_url()).content.decode()
+            self.assertIn('name="cns_draft"', body, slug)
+            self.assertIn("data-cns-keep", body, slug)
+
+    def test_other_forms_and_changes_have_no_drafts(self):
+        self.assertNotIn('name="cns_draft"', self.client.get(registry.get("products").create_url()).content.decode())
+        self.add_client()
+        household = Household.objects.get()
+        body = self.client.get(registry.get("clients").edit_url(household.pk)).content.decode()
+        self.assertNotIn('name="cns_draft"', body)
+
+    def test_a_draft_sent_twice_is_saved_once(self):
+        self.assertEqual(self.add_client().status_code, 302)
+        again = self.add_client()
+        self.assertEqual(again.status_code, 302)
+        self.assertEqual(Household.objects.filter(name="Drafted household").count(), 1)
+        page = self.client.get(again["Location"]).content.decode()
+        self.assertIn("already been sent", page)
+
+    def test_a_sale_sent_twice_takes_its_stock_once(self):
+        self.sell()
+        self.sell()
+        self.assertEqual(Sale.objects.count(), 1)
+        self.assertEqual(Product.objects.get(pk=self.stove.pk).quantity, 7)
+
+    def test_the_next_page_names_the_draft_that_arrived_once(self):
+        response = self.add_client()
+        self.assertIn(f'data-sent="{self.KEY}"', self.client.get(response["Location"]).content.decode())
+        self.assertIn('data-sent=""', self.client.get(response["Location"]).content.decode())
+
+    def test_a_form_with_a_problem_keeps_its_key_and_is_not_counted_as_sent(self):
+        response = self.sell(quantity=11)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(f'name="cns_draft" value="{self.KEY}"', response.content.decode())
+        self.assertEqual(self.sell().status_code, 302)
+        self.assertEqual(Sale.objects.count(), 1)
+
+    def test_a_key_that_is_not_one_is_ignored(self):
+        self.add_client(key="<b>")
+        self.add_client(key="<b>")
+        self.assertEqual(Household.objects.filter(name="Drafted household").count(), 2)
+
+    def test_the_offline_worker_is_served_from_the_office(self):
+        self.client.logout()
+        response = self.client.get(reverse("console:worker"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/javascript")
+        self.assertEqual(response["Cache-Control"], "no-cache")
+        body = response.content.decode()
+        for slug in ("clients", "surveys", "sales"):
+            self.assertIn(f'"{registry.get(slug).create_url()}"', body)
+        self.assertNotIn(registry.get("products").create_url(), body)
+        self.assertIn(f'var SIGN_OUT = "{reverse("console:logout")}"', body)
+
+@override_settings(ENQUIRY_EMAIL_ENABLED=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class ForgotPasswordTests(TestCase):
+    """A forgotten password: an emailed link, then a new password, as the old panel had."""
+
+    def setUp(self):
+        self.user = make_user("forgetful", rank=roles.EDITOR)
+        self.user.email = "forgetful@example.test"
+        self.user.save()
+
+    def ask(self, email):
+        return self.client.post(reverse("console:password_reset"), {"email": email})
+
+    def test_sign_in_offers_it(self):
+        body = self.client.get(reverse("console:login")).content.decode()
+        self.assertIn(reverse("console:password_reset"), body)
+
+    def test_a_link_comes_by_email_and_sets_a_new_password(self):
+        from django.core import mail
+
+        response = self.ask("Forgetful@example.test")
+        self.assertRedirects(response, reverse("console:password_reset_done"))
+        [message] = mail.outbox
+        self.assertEqual(message.to, ["forgetful@example.test"])
+        link = next(line for line in message.body.splitlines() if "/password/reset/" in line)
+        path = link.split("testserver", 1)[1]
+        form = self.client.get(path, follow=True)
+        self.assertContains(form, "Choose a new password")
+        response = self.client.post(form.redirect_chain[-1][0], {
+            "new_password1": "Pw-brand-new-5521", "new_password2": "Pw-brand-new-5521",
+        })
+        self.assertRedirects(response, reverse("console:password_reset_complete"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Pw-brand-new-5521"))
+        # And the link works once.
+        self.assertContains(self.client.get(path, follow=True), "has been used or is too old")
+
+    def test_an_address_with_no_console_account_gets_nothing_and_learns_nothing(self):
+        from django.core import mail
+
+        User.objects.create_user("visitor", email="visitor@example.test", password="Pw-visit-1234")
+        for email in ("visitor@example.test", "nobody@example.test"):
+            self.assertRedirects(self.ask(email), reverse("console:password_reset_done"))
+        self.assertEqual(mail.outbox, [])
+
+    def test_too_many_requests_stop_being_answered(self):
+        with override_settings(CONSOLE_LOGIN_MAX_ATTEMPTS=2):
+            self.ask("forgetful@example.test")
+            self.ask("forgetful@example.test")
+            self.assertEqual(self.ask("forgetful@example.test").status_code, 429)
+
+    def test_with_no_mail_server_it_says_to_ask_an_administrator(self):
+        with override_settings(ENQUIRY_EMAIL_ENABLED=False):
+            body = self.client.get(reverse("console:password_reset")).content.decode()
+        self.assertIn("Ask an administrator", body)
+        self.assertNotIn('name="email"', body)
+
+
+class ProfileTests(TestCase):
+    """Your own profile: name, email, phone and photograph."""
+
+    def setUp(self):
+        self.private = tempfile.mkdtemp(prefix="gssl-private-")
+        self.addCleanup(shutil.rmtree, self.private, True)
+        self.settings = override_settings(PRIVATE_ROOT=self.private)
+        self.settings.enable()
+        self.addCleanup(self.settings.disable)
+        self.user = holder_of("Field officer", "profile-officer")
+        self.client.force_login(self.user)
+
+    def save(self, **extra):
+        return self.client.post(reverse("console:profile"), {
+            "account-first_name": "Rafiq", "account-last_name": "Islam",
+            "account-email": "rafiq@example.test", "profile-phone": "01711000000", **extra,
+        })
+
+    def test_anyone_signed_in_has_one(self):
+        body = self.client.get(reverse("console:profile")).content.decode()
+        self.assertIn("profile-officer", body)
+        self.assertIn("Field officer", body)
+        self.assertIn(reverse("console:password_change"), body)
+
+    def test_it_saves_name_email_phone_and_photo(self):
+        from .models import StaffProfile
+
+        photo = SimpleUploadedFile("me.jpg", jpeg(), content_type="image/jpeg")
+        self.assertRedirects(self.save(**{"profile-photo": photo}), reverse("console:profile"))
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.first_name, self.user.email), ("Rafiq", "rafiq@example.test"))
+        profile = StaffProfile.objects.get(user=self.user)
+        self.assertEqual(profile.phone, "01711000000")
+        # The menu shows the photograph, and colleagues can see it.
+        body = self.client.get(reverse("console:dashboard")).content.decode()
+        url = reverse("console:staff_photo", args=[self.user.pk])
+        self.assertIn(url, body)
+        self.assertEqual(self.client.get(url)["Content-Type"], "image/jpeg")
+
+    def test_an_address_another_account_uses_is_refused(self):
+        User.objects.create_user("other", email="rafiq@example.test")
+        self.assertEqual(self.save().status_code, 400)
+
+    def test_the_role_cannot_be_changed_here(self):
+        self.save(**{"account-is_superuser": "on", "account-username": "boss"})
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.is_superuser)
+        self.assertEqual(self.user.username, "profile-officer")

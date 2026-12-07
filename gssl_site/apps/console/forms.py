@@ -13,7 +13,9 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils.html import escape
 from django.contrib.auth import get_user_model, password_validation
-from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, SetPasswordForm
+from django.contrib.auth.forms import (
+    AuthenticationForm, PasswordChangeForm, PasswordResetForm, SetPasswordForm,
+)
 
 from . import roles
 
@@ -97,8 +99,9 @@ class PrivateFileInput(forms.ClearableFileInput):
 def upload_rules(form: forms.BaseForm, name: str):
     """
     What a private file field takes, from its validators: the ``accept`` list
-    for the file picker and the line the upload box shows. None for a field
-    with no such rule.
+    for the file picker, the line the upload box shows, and the size a large
+    photograph is made smaller to before it is sent (0 for none). None for a
+    field with no such rule.
     """
     from django.conf import settings
 
@@ -111,7 +114,7 @@ def upload_rules(form: forms.BaseForm, name: str):
         accept = getattr(validator, "accept", "")
         if accept:
             limit = getattr(settings, validator.max_bytes_setting, 0) / 1024 / 1024
-            return accept, f"{validator.kinds}, up to {limit:.0f} MB"
+            return accept, f"{validator.kinds}, up to {limit:.0f} MB", getattr(validator, "shrink_to", 0)
     return None
 
 
@@ -145,7 +148,9 @@ def theme(form: forms.BaseForm, names=None) -> None:
             field.widget.is_required = field.required
             rules = upload_rules(form, name)
             if rules:
-                field.widget.attrs["accept"], field.widget.hint = rules
+                field.widget.attrs["accept"], field.widget.hint, shrink_to = rules
+                if shrink_to:
+                    field.widget.attrs["data-cns-shrink"] = shrink_to
         widget = field.widget
         css = DEFAULT_WIDGET_CLASS
         for widget_type, class_name in WIDGET_CLASSES.items():
@@ -312,6 +317,51 @@ class ConsoleAuthenticationForm(ConsoleFormMixin, AuthenticationForm):
 
 class ConsoleSetPasswordForm(ConsoleFormMixin, SetPasswordForm):
     """Used by an administrator to set someone else's password."""
+
+
+class ProfileForm(ConsoleModelForm):
+    """Your own name and email, on your profile."""
+
+    class Meta:
+        model = get_user_model()
+        fields = ("first_name", "last_name", "email")
+
+    def clean_email(self):
+        email = self.cleaned_data.get("email", "").strip()
+        if email and get_user_model().objects.filter(email__iexact=email).exclude(
+            pk=self.instance.pk
+        ).exists():
+            raise forms.ValidationError("Another account already uses this address.")
+        return email
+
+
+class StaffProfileForm(ConsoleModelForm):
+    """Your phone number and photograph, on your profile."""
+
+    class Meta:
+        from .models import StaffProfile
+
+        model = StaffProfile
+        fields = ("phone", "photo")
+
+
+class ConsolePasswordResetForm(ConsoleFormMixin, PasswordResetForm):
+    """
+    "Forgot your password?": the address a reset link goes to.
+
+    Only an account that may sign in to the console is sent one, and the page
+    after says the same whether or not the address has an account, so the
+    form never reveals who works here.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["email"].label = "Your email address"
+        self.fields["email"].help_text = "The address on your console account."
+        self.fields["email"].widget.attrs.update({"autocomplete": "email", "autofocus": "autofocus"})
+
+    def get_users(self, email):
+        return (user for user in super().get_users(email) if roles.may_sign_in(user))
 
 
 class ConsolePasswordChangeForm(ConsoleFormMixin, PasswordChangeForm):
@@ -634,6 +684,22 @@ class UnionForm(ConsoleModelForm):
         field.label_from_instance = lambda upazila: f"{upazila.name} ({upazila.district.name})"
 
 
+class VillageForm(ConsoleModelForm):
+    """A village under its union. The union list says which upazila each is in."""
+
+    class Meta:
+        from apps.operations.models import Village
+
+        model = Village
+        fields = ("name", "union")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields["union"]
+        field.queryset = field.queryset.select_related("upazila").order_by("upazila__name", "name")
+        field.label_from_instance = lambda union: f"{union.name} ({union.upazila.name})"
+
+
 OUTSIDE_THE_LIST = "Recorded before, not in the list"
 
 
@@ -652,6 +718,8 @@ class UpazilaPickForm(ConsoleModelForm):
         super().__init__(*args, **kwargs)
         if "union" in self.fields:
             self.pick_union()
+        if "village" in self.fields:
+            self.pick_village()
         if "upazila" not in self.fields:
             return
         from apps.operations.models import Upazila
@@ -700,6 +768,33 @@ class UpazilaPickForm(ConsoleModelForm):
                       "chosen, only its unions are offered.",
         )
         theme(self, names={"union"})
+
+    def pick_village(self):
+        from apps.operations.models import Village
+
+        model_field = self.fields["village"]
+        current = self.initial.get("village") or ""
+        grouped: dict[str, list] = {}
+        parents: dict[str, str] = {}
+        known = set()
+        for name, union, upazila in Village.objects.order_by(
+            "union__upazila__name", "union__name", "name",
+        ).values_list("name", "union__name", "union__upazila__name"):
+            label = f"{union} ({upazila})"
+            grouped.setdefault(label, []).append((name, name))
+            parents[label] = union
+            known.add(name)
+        choices = [("", BLANK_LABEL)] + list(grouped.items())
+        if current and current not in known:
+            choices.append((OUTSIDE_THE_LIST, [(current, current)]))
+        attrs = {"data-cns-parent": "union"} if "union" in self.fields else {}
+        self.fields["village"] = forms.ChoiceField(
+            label=model_field.label, required=False, choices=choices,
+            widget=GroupParentSelect(attrs=attrs, group_parents=parents),
+            help_text="Villages are added on the Regions page. Once a union is "
+                      "chosen, only its villages are offered.",
+        )
+        theme(self, names={"village"})
 
 
 # --- Roles ------------------------------------------------------------------

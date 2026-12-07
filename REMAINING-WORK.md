@@ -23,7 +23,7 @@ be built until Green Spark sends what each one needs.
 5. **Unions.** Each upazila has a list of unions, added from the Regions page
    ("New union"). In the client and survey forms, once an upazila is chosen,
    only its unions are offered. Unions already typed on old records are kept
-   as they are. Villages are still typed by hand.
+   as they are.
 6. **Stock follows sales.** Recording a sale takes its quantity off the
    product's stock. Rejecting or deleting the sale puts it back, and editing
    the quantity or product adjusts it. A sale for more than is in stock is
@@ -33,13 +33,20 @@ be built until Green Spark sends what each one needs.
    section at a time, with Back and Next. Short forms (region, staff,
    product) stay on one screen.
 8. **Roles.** An administrator can create roles under The Team › Roles and tick
-   what each one may view, create, edit or delete. Three roles come ready:
+   what each one may view, create, edit or delete. Five roles come ready:
    - **Office admin**: full access, the same as the super admin.
+   - **Manager**: every screen except staff accounts and roles, as the old
+     panel's managers had.
+   - **Supervisor**: clients, surveys, sales and the region lists, as the
+     old panel's field supervisors had.
    - **Field officer**: can view and create surveys and clients, but cannot
      change existing clients.
    - **Validator**: read-only access to clients, surveys, sales, products,
      regions and unions. Validators see their own panel, with CSV exports and
      the signed forms and photographs. Every download is logged.
+
+   The Team menu lists the staff of each role on its own (Manager list,
+   Supervisor list and so on), and the staff list can be filtered by role.
 9. **Website text in the console, word for word.** Website control › Page
    text lists every page in the website's order. Opening one shows each
    heading, paragraph, button and picture description on it, in the bands of
@@ -73,9 +80,11 @@ be built until Green Spark sends what each one needs.
     - Stock starts at what the old dashboard showed: 30 single and 200
       double burner stoves.
     - Staff accounts arrive switched off and without passwords, which the
-      backup does not hold. Old admins get the Office admin role and field
-      users get Field officer. An administrator sets a password and switches
-      on the accounts still in use.
+      backup does not hold. Old admins get the Office admin role, managers
+      get Manager, field supervisors get Supervisor and field users get
+      Field officer. Their phone numbers and photographs come across too.
+      An administrator sets a password and switches on the accounts still
+      in use.
     - "Semi indoor" was added to the cooking places, and times cooked per
       day shows the old panel's ranges (1-2, 2-3, 3-4).
     - The survey questions are settled: the old database stores the same
@@ -119,9 +128,45 @@ be built until Green Spark sends what each one needs.
     typing their address but linked from nowhere, are now offline like
     News. Putting a page live again (Website control › Pages) removes the
     mark.
+18. **Villages.** Each union has a list of villages, added from the Regions
+    page ("New village"). In the client form, once a union is chosen, only
+    its villages are offered. The 7 old villages come across
+    under their unions.
+19. **Forgotten password.** The sign-in page has "Forgot your password?".
+    Staff type their email address and get a link, valid for an hour, to
+    set a new one. Requests are limited, and the page never says whether an
+    address has an account. Until the server can send email (see "Left to
+    do"), the page tells staff to ask an administrator instead.
+20. **Your profile.** The account menu has "Your profile", where staff
+    change their name, email address, phone number and photograph. The
+    photograph shows in the menu.
+21. **Smaller photographs from the phone.** A photograph over 1 MB is made
+    smaller on the phone before it is sent (1600 pixels on the long side;
+    2400 for a signed form taken as a picture), so it goes faster on a weak
+    signal. It stays the right way up and keeps its date and location
+    details. A 10 MB phone photograph becomes about 0.7 MB.
+22. **Drafts on the phone.** New clients, surveys and sales have a
+    **Save as draft** button. With no signal, Create saves a draft too
+    instead of failing. The form lists its drafts with Open and Delete, and
+    every other screen says how many are waiting. Open fills the form in
+    again; check it and press Create.
+    - These forms open with no signal once they have been opened with one.
+      Stored copies of the forms are removed when anyone signs in or out.
+    - A form sent twice on a weak signal is saved once. This matters most
+      for sales, which take stock.
+    - Drafts stay on the phone until they are sent or deleted, and only the
+      account that saved them sees them.
+23. **The whole repository is Django.** The old static design build
+    (`green-spark-website/`, still on the older branches) was converted
+    page by page and removed. Every one of its 24 pages has a Django
+    template, and its photo tool's job is done by the console on upload.
+    `main` holds no other code.
 
 ## Left to do
 
+- **Email for forgotten passwords.** Set `DJANGO_EMAIL_HOST` (and the
+  user, password and port) on the server. Until then, an administrator
+  sets new passwords under The Team › Staff.
 - **Copy the old files on the server.** This is one command, run once on
   the server after the records are imported. It needs about 16 GB of free
   disk:
@@ -139,8 +184,6 @@ be built until Green Spark sends what each one needs.
 - **Not brought across.** Some of the old data has no place in the console:
   - 80 survey batches, which no survey points at; most are test entries.
   - 5 stock deliveries (their total is in each stove's stock).
-  - 7 villages, now each client's village name.
-  - Staff phone numbers.
 
 ## Differences with the old admin panel
 
@@ -149,24 +192,12 @@ compared with the console. Sign-in, the client, survey and sales lists and
 forms, the three map views, regions, products and the website screens are
 all covered. These still differ:
 
-- **Forgotten password.** The old panel had "forgot password" and reset
-  screens. In the console an administrator sets a new password under
-  The Team › Staff.
-- **Own profile.** The old panel had a profile page. The console only lets
-  staff change their own password.
-- **Villages.** The old panel had a village list. In the console a village
-  is typed on each record (the 7 old villages are on their clients).
 - **Stock history.** The old panel kept each stock delivery and an
   inventory summary. The console keeps one stock number per product (the 5
   old deliveries are in that number).
 - **Monitoring visits.** The old panel had a monitoring list, form and map
   for follow-up visits after a sale. The console does not have them yet.
   The old system held no monitoring visits, so nothing was lost.
-- **Manager and supervisor lists.** The old panel listed admins, managers,
-  supervisors and users separately. The console has one staff list with
-  roles. The 3 old field supervisors arrive with no role, and there is no
-  ready-made "Manager" or "Supervisor" role; an administrator can create
-  them under The Team › Roles.
 - **"Pdf" and "Images" columns.** The old lists had a "Click Here" link to
   the form and the images on each row. The console shows them on the
   record's page; the survey list has a yes/no "Form" column.
@@ -186,7 +217,7 @@ all covered. These still differ:
 
 ## Checks run before this commit
 
-- `manage.py test`: 792 tests, all passing.
+- `manage.py test`: 818 tests, all passing.
 - `manage.py snapshot_pages --check`: 20 of 20 pages match (Why Green Spark
   and the FAQ are now offline, so they have no snapshot).
 - `tools/check_static_refs.py`: every referenced static file exists.
