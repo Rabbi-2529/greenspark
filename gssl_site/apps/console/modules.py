@@ -36,7 +36,8 @@ from apps.content.models import (
 )
 from apps.operations.models import (
     ICS_TYPES, PHOTOS_PER_RECORD, RECORD_STATUSES, Client, ClientImage,
-    Division, Product, ProductImage, Region, Sale, SaleImage, Survey, SurveyImage,
+    Division, Product, ProductImage, RawMaterial, RawMaterialDelivery,
+    RawMaterialDeliveryItem, Region, Sale, SaleImage, Survey, SurveyImage,
     Union, Upazila, Village,
 )
 from apps.operations.models import District as OpsDistrict
@@ -585,12 +586,13 @@ registry.register(Module(
     label_plural="Our team page",
     group="About us",
     icon="page",
-    blurb="The headings on Our team, and the button that points at the Careers band.",
+    blurb="The headings and the hero picture on Our team, and the button that points "
+          "at the Careers band.",
     singleton=True,
     can_create=False,
     can_delete=False,
     fieldsets=(
-        ("The hero", ("hero_tag", "hero_title", "hero_lead")),
+        ("The hero", ("hero_tag", "hero_title", "hero_lead", "hero_image")),
         ("Leadership", ("leaders_tag", "leaders_title", "leaders_lead")),
         ("How we are organised", ("groups_tag", "groups_title", "groups_lead")),
         ("Join the team", ("join_tag", "join_title", "join_lead", "join_label")),
@@ -609,9 +611,9 @@ registry.register(Module(
     label_plural="Team leaders",
     group="About us",
     icon="people",
-    blurb="The people on the leadership band. The circle shows initials worked "
-          "out from the name unless you set them.",
-    fields=("name", "role", "organisation", "bio", "initials", "sort_order"),
+    blurb="The people on the leadership band. The circle shows their photo, or "
+          "initials worked out from the name when there is none.",
+    fields=("name", "role", "organisation", "bio", "photo", "initials", "sort_order"),
     columns=(
         Column("name", "Name", link=True),
         Column("role", "Role"),
@@ -1443,6 +1445,7 @@ registry.register(Module(
         "exportable": True,
         "empty_hint": EMPTY_HINT,
         "file_fields": ("pdf_file",),
+        "form_button": "pdf_file",
         "map": {"lat": "home_location_latitude", "lng": "home_location_longitude",
                 "label": "Client map view"},
         "export_columns": [
@@ -1510,6 +1513,7 @@ registry.register(Module(
         "exportable": True,
         "empty_hint": EMPTY_HINT,
         "file_fields": ("pdf_file",),
+        "form_button": "pdf_file",
         "map": {"lat": "latitude", "lng": "longitude", "label": "Survey map view"},
     },
     view_rank=roles.PUBLISHER,
@@ -1548,6 +1552,71 @@ registry.register(Module(
     search_fields=("title", "description"),
     ordering=("title",),
     extra={"exportable": True, "empty_hint": EMPTY_HINT},
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
+    slug="raw-materials",
+    group="Product",
+    model=RawMaterial,
+    label="Raw material",
+    label_plural="Raw materials",
+    icon="box",
+    blurb="The parts the stoves are built from, and how many are on hand. A "
+          "delivery adds to them; a sale takes one of each part its stove uses.",
+
+    fields=("name", "quantity", "products", "description"),
+    columns=(
+        Column("name", "Raw material", link=True),
+        Column("quantity", "In stock", kind="number", align="center"),
+        Column("used_in", "Goes into", kind="muted", sortable=False),
+        Column("description", "Description", kind="muted", truncate=50),
+    ),
+    search_fields=("name", "description"),
+    ordering=("sort_order", "name"),
+    order_field="sort_order",
+    extra={"exportable": True},
+    view_rank=roles.EDITOR,
+    edit_rank=roles.EDITOR,
+    delete_rank=roles.ADMINISTRATOR,
+))
+
+
+registry.register(Module(
+    slug="raw-material-deliveries",
+    group="Product",
+    model=RawMaterialDelivery,
+    label="Delivery",
+    label_plural="Raw material deliveries",
+    icon="box",
+    blurb="Parts received into a store. Saving one adds its parts to the raw "
+          "materials' stock; changing or deleting it moves the difference.",
+
+    inlines=(
+        Inline(
+            model=RawMaterialDeliveryItem,
+            label="Part",
+            label_plural="Parts delivered",
+            fields=("material", "quantity"),
+            extra=3,
+        ),
+    ),
+    fields=("received_on", "product", "region", "remarks"),
+    columns=(
+        Column("received_on", "Received", kind="date", link=True),
+        Column("product", "For", kind="muted"),
+        Column("region", "Store", kind="muted"),
+        Column("contents", "Parts", kind="muted", sortable=False, truncate=80),
+        Column("remarks", "Remarks", kind="muted", truncate=30),
+    ),
+    search_fields=("remarks", "product__title", "region__name"),
+    filters=(Filter("region", "Store", lookup="region__pk", choices=region_choices),),
+    ordering=("-received_on", "-pk"),
+    select_related=("product", "region"),
+    extra={"exportable": True},
     view_rank=roles.EDITOR,
     edit_rank=roles.EDITOR,
     delete_rank=roles.ADMINISTRATOR,

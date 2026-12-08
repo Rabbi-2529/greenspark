@@ -29,6 +29,8 @@ from .models import (
     Division,
     Product,
     ProductImage,
+    RawMaterial,
+    RawMaterialDelivery,
     Region,
     Sale,
     SaleImage,
@@ -47,7 +49,11 @@ TABLES = {
     "api_village": ("name", "union_id"),
     "api_product": ("title", "quantity"),
     "api_productimage": ("image", "product_id"),
-    "api_inventorytransaction": ("single_burner", "double_burner"),
+    "api_inventorytransaction": (
+        "date", "double_burner", "double_lid", "double_strainer", "single_burner",
+        "single_lid", "single_strainer", "chimeny", "ring", "cap", "remarks", "product_id",
+        "warehouse_id",
+    ),
     "accounts_user": (
         "username", "first_name", "last_name", "email", "role", "created_at", "phone",
         "profile_picture",
@@ -89,8 +95,11 @@ ROWS = {
     ],
     "api_productimage": [{"id": 14, "image": "product_images/single.jpg", "product_id": 10}],
     "api_inventorytransaction": [
-        {"id": 4, "single_burner": 30, "double_burner": 169},
-        {"id": 8, "single_burner": 30, "double_burner": None},
+        {"id": 4, "date": "2025-02-01", "single_burner": 30, "double_burner": 169,
+         "double_lid": 169, "chimeny": 178, "ring": 169, "cap": 169, "remarks": "All Ok",
+         "product_id": 11, "warehouse_id": 9},
+        {"id": 8, "date": "2025-07-10", "single_burner": 30, "double_burner": None,
+         "single_lid": 30, "chimeny": 30, "product_id": 10, "warehouse_id": 12},
     ],
     "accounts_user": [
         {"id": 48, "username": "old-admin", "first_name": "Office", "last_name": "Admin",
@@ -134,6 +143,8 @@ ROWS = {
          "pdf_file": "001-Form.pdf", "image1": "survey_image/0001-1pic.jpg",
          "created_at": "2024-11-03 04:43:13.631397", "updated_at": "2024-11-03 04:43:13.631403"},
         {"id": 2615, "form_no": 2, "name": "Undated", "survey_date": "Surver Data of Sample"},
+        {"id": 1832, "form_no": 3, "name": "Year counted up", "survey_date": "19.09.2035",
+         "created_at": "2024-11-07 07:29:48.898621"},
     ],
     "survey_survey": [{"id": 3, "title_of_project": "vpa"}],
 }
@@ -211,6 +222,40 @@ class ImportOldDatabaseTests(TestCase):
         self.assertEqual(Product.objects.get(legacy_id=10).quantity, 59)
         self.assertEqual(Product.objects.get(legacy_id=11).quantity, 168)
 
+    def test_the_stock_deliveries_become_raw_materials(self):
+        self.run_import()
+        stock = dict(RawMaterial.objects.values_list("name", "quantity"))
+        # Received less one for each stove sold that uses the part: one
+        # single and one double were sold.
+        self.assertEqual(stock["Double burner"], 168)
+        self.assertEqual(stock["Double lid"], 168)
+        self.assertEqual(stock["Single burner"], 59)
+        self.assertEqual(stock["Chimney"], 206)
+        self.assertEqual(stock["Cap"], 167)
+        chimney = RawMaterial.objects.get(name="Chimney")
+        self.assertEqual(chimney.used_in, "Double Burner Stove, Single Burner Stove")
+        delivery = RawMaterialDelivery.objects.get(legacy_id=4)
+        self.assertEqual((delivery.product.title, delivery.region.name, delivery.remarks),
+                         ("Double Burner Stove", "Manikganj Sadar", "All Ok"))
+        self.assertIn("Double burner 169", delivery.contents)
+
+    def test_stock_comes_across_onto_products_already_here(self):
+        # The API importer ran first and left both stoves at nought.
+        Product.objects.create(legacy_id=10, title="Single Burner Stove")
+        Product.objects.create(legacy_id=11, title="Double Burner Stove")
+        self.run_import()
+        self.assertEqual(Product.objects.get(legacy_id=10).quantity, 59)
+        self.assertEqual(Product.objects.get(legacy_id=11).quantity, 168)
+
+    def test_a_survey_dated_after_it_was_recorded_gets_that_year(self):
+        self.run_import()
+        survey = Survey.objects.get(legacy_id=1832)
+        self.assertEqual(str(survey.survey_date), "2024-09-19")
+        self.assertEqual(survey.extra, {"survey_date": "19.09.2035"})
+        # A second run does not move it again.
+        self.run_import()
+        self.assertEqual(str(Survey.objects.get(legacy_id=1832).survey_date), "2024-09-19")
+
     def test_a_second_run_updates_rather_than_doubles(self):
         self.run_import()
         Product.objects.filter(legacy_id=10).update(quantity=12)
@@ -218,7 +263,9 @@ class ImportOldDatabaseTests(TestCase):
         self.assertIn("1 updated", out)
         self.assertEqual(Client.objects.count(), 1)
         self.assertEqual(Sale.objects.count(), 2)
-        self.assertEqual(Survey.objects.count(), 2)
+        self.assertEqual(Survey.objects.count(), 3)
+        self.assertEqual(RawMaterial.objects.count(), 9)
+        self.assertEqual(RawMaterialDelivery.objects.count(), 2)
         # Stock counted since the first run is not put back.
         self.assertEqual(Product.objects.get(legacy_id=10).quantity, 12)
 
@@ -253,8 +300,8 @@ class ImportOldDatabaseTests(TestCase):
         out = self.run_import()
         self.assertNotIn("Villages (1)", out)
         self.assertIn("Villages           1 new", out)
-        for words in ("Stock deliveries (2)", "Survey batches (1)",
-                      "1 sale(s) had no client"):
+        for words in ("Raw material deliveries 2 new", "Survey batches (1)",
+                      "1 sale(s) had no client", "1 survey(s) were dated after"):
             self.assertIn(words, out)
 
     def test_the_backup_is_not_changed(self):
@@ -343,6 +390,28 @@ class ImportOldFilesTests(TestCase):
         self.assertEqual(ClientImage.objects.count(), 1)
         self.assertEqual(SaleImage.objects.count(), 2)
         self.assertEqual(ProductImage.objects.count(), 1)
+
+    def test_media_given_a_part_at_a_time(self):
+        # The sale's second photograph is in another zip, given later.
+        second = "media/installation/1_2.jpg"
+        (self.media / "media-1.zip").unlink()
+        with zipfile.ZipFile(self.media / "media-1.zip", "w") as archive:
+            for name, data in self.FILES.items():
+                if name != second:
+                    archive.writestr(name, data)
+        self.run_import()
+        self.assertEqual(SaleImage.objects.count(), 1)
+        later = self.media.with_name("later")
+        later.mkdir()
+        with zipfile.ZipFile(later / "media-2.zip", "w") as archive:
+            archive.writestr(second, self.FILES[second])
+        call_command(
+            "import_old_database", str(self.path), "--media", str(later), stdout=StringIO(),
+        )
+        self.assertEqual(
+            list(SaleImage.objects.order_by("sort_order").values_list("sort_order", flat=True)),
+            [1, 2],
+        )
 
     def test_a_dry_run_counts_and_copies_nothing(self):
         out = self.run_import("--dry-run")

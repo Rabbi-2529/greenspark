@@ -14,6 +14,7 @@ deviation is recorded in CMS-PLAN.md and the band is ``TeamGroup`` alone.
 
 from django.db import models
 
+from .. import photos
 from ..richtext import validate as validate_inline
 
 from .base import Singleton
@@ -30,6 +31,13 @@ class TeamPage(Singleton):
         default="A team in Australia and Bangladesh, working with communities, local "
                 "government and partners on clean energy and carbon projects.",
         validators=[validate_inline],
+    )
+    hero_image = models.ImageField(
+        "hero picture", upload_to="team/", blank=True,
+        validators=[photos.validate_upload],
+        help_text="Behind the heading, darkened so the words stay readable. Landscape, "
+                  "jpg, png or webp, up to 10 MB. Leave empty for the illustration "
+                  "that ships with the site.",
     )
 
     leaders_tag = models.CharField(
@@ -80,6 +88,19 @@ class TeamPage(Singleton):
     def __str__(self) -> str:
         return self.hero_title
 
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        scale_down(self.hero_image)
+
+
+def scale_down(image) -> None:
+    """A large upload made web-sized once it is saved; see photos.shrink."""
+    if image:
+        try:
+            photos.shrink(image.path)
+        except (NotImplementedError, ValueError):
+            pass
+
 
 class TeamLeader(models.Model):
     """One person on the leadership band."""
@@ -92,10 +113,17 @@ class TeamLeader(models.Model):
                   "Pty Ltd · Rockdale, NSW”.",
     )
     bio = models.TextField(blank=True, help_text="Two sentences at most.", validators=[validate_inline])
+    photo = models.ImageField(
+        upload_to="team/", blank=True,
+        validators=[photos.validate_upload],
+        help_text="Shown in the circle on Our team: a head-and-shoulders picture, "
+                  "square works best. jpg, png or webp. Left empty, the circle "
+                  "shows the initials.",
+    )
     initials = models.CharField(
         max_length=4, blank=True,
-        help_text="Shown in the circle. Left empty it is worked out from the name, "
-                  "which is right for most names and wrong for some.",
+        help_text="Shown in the circle when there is no photo. Left empty it is worked "
+                  "out from the name, which is right for most names and wrong for some.",
     )
     sort_order = models.PositiveIntegerField(default=0)
 
@@ -106,6 +134,10 @@ class TeamLeader(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        scale_down(self.photo)
 
     @property
     def monogram(self) -> str:

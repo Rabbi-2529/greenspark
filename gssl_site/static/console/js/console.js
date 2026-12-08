@@ -548,13 +548,28 @@
       if (back) back.hidden = current === 0;
       if (next) next.hidden = current === last;
       form.classList.toggle("is-last-step", current === last);
-      if (move && nav) {
-        nav.scrollIntoView({ block: "start", behavior: "smooth" });
-        var first = fieldsOf(steps[current]).filter(function (field) {
-          return field.type !== "hidden" && !field.disabled;
-        })[0];
-        if (first) first.focus({ preventScroll: true });
+      if (move) reveal(steps[current]);
+    }
+
+    /* Bring the step's start into view, under the steps bar, and only when
+       it is out of sight: a step opened from the top of the page stays
+       where it is. Focus goes to the section itself, not its first box --
+       a date box opens its calendar on focus, which is not what opening a
+       step asked for. */
+    function reveal(step) {
+      if (!step.hasAttribute("tabindex")) step.setAttribute("tabindex", "-1");
+      var room = 16;
+      if (nav && window.getComputedStyle(nav).position === "sticky") {
+        room += (parseFloat(window.getComputedStyle(nav).top) || 0) + nav.offsetHeight;
+      } else if (nav) {
+        step = nav;
+        room += 76;
       }
+      var top = step.getBoundingClientRect().top;
+      if (top < room || top > window.innerHeight * 0.6) {
+        window.scrollTo({ top: Math.max(0, window.pageYOffset + top - room), behavior: "smooth" });
+      }
+      steps[current].focus({ preventScroll: true });
     }
 
     function goTo(index) {
@@ -591,6 +606,23 @@
       if (steps[i].querySelector(".has-error, .cns-errors")) { start = i; break; }
     }
     show(start, false);
+  }
+
+  /* ---- A record's signed form -------------------------------------------
+
+     PDF Form opens the form in a new tab. On a phone a new tab is a dead
+     end, and the browser's viewer is often missing: there it downloads
+     instead, to open from the phone's files. */
+
+  function wireFormLinks() {
+    if (!window.matchMedia || !window.matchMedia("(pointer: coarse)").matches) return;
+    document.querySelectorAll("[data-cns-form-link]").forEach(function (link) {
+      var url = new URL(link.href, window.location.href);
+      url.searchParams.set("download", "1");
+      link.href = url.toString();
+      link.removeAttribute("target");
+      link.setAttribute("download", "");
+    });
   }
 
   /* ---- Light or dark ------------------------------------------------------
@@ -641,6 +673,7 @@
     });
     wireNarrowing();
     wireSteps();
+    wireFormLinks();
     wireThemeSwitch();
   }
 

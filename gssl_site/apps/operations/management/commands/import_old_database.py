@@ -23,8 +23,15 @@ What changes shape on the way:
 * **A sale** had no product, only "single" or "double", and the old dashboard
   counted it against the stove of that name. Here it gets that product.
 * **Stock** was worked out there: what the stock deliveries brought in, less
-  the stoves sold. A product's "in stock" starts at the figure the old
-  dashboard showed, and is not touched again by a later run.
+  the stoves sold. The deliveries come across as raw material deliveries,
+  their nine parts (burner, lid and strainer for each stove; chimney, ring
+  and cap for both) as raw materials. The first time they do, each stove's
+  and each part's "in stock" is set to the figure the old dashboard showed,
+  less anything sold here since; a later run leaves the figures alone.
+* **A survey dated after it was recorded** was typed with the year counting
+  up, row after row (19.09.2027, 2028 … 2035 for households surveyed on one
+  day). It gets the same day and month in the year it was recorded, and the
+  date as it was written is kept with it.
 * **Staff accounts** come without passwords, which the backup does not hold,
   and switched off. An administrator sets a password and switches on the
   ones still in use.
@@ -39,8 +46,9 @@ What changes shape on the way:
   its photographs, in the console's private storage; a stove's photographs
   go on the product, and a staff member's picture on their profile. The website's own pictures in the zips are not
   touched. This part runs after the records are saved, one record at a
-  time, so it can be stopped and run again: a record that already has its
-  form or photographs keeps them.
+  time, so it can be stopped and run again, or given the media a few zips at
+  a time: a record that already has its form, or a photograph in that place,
+  keeps it.
 """
 
 from __future__ import annotations
@@ -61,8 +69,9 @@ from django.utils.dateparse import parse_date, parse_datetime
 
 from apps.console.models import Role, StaffProfile
 from apps.operations.models import (
-    Client, ClientImage, District, Division, Product, ProductImage, Region, Sale,
-    SaleImage, Survey, SurveyImage, Union, Upazila, Village,
+    Client, ClientImage, District, Division, Product, ProductImage, RawMaterial,
+    RawMaterialDelivery, RawMaterialDeliveryItem, Region, Sale, SaleImage, Survey,
+    SurveyImage, Union, Upazila, Village,
 )
 
 from .import_operations import Command as FromTheApi
@@ -77,8 +86,21 @@ ROLE_OF = {
     "field_supervisor": "Supervisor", "field_user": "Field officer",
 }
 
-# Stove parts, as the old stock deliveries counted them. The burner is the
-# stove: the old dashboard's stock of each stove was its burners on hand.
+# Stove parts, as the old stock deliveries counted them (with the old
+# spelling of the chimney), the name each has here, and the stoves that use
+# one of each. The burner is the stove: the old dashboard's stock of each
+# stove was its burners on hand.
+PARTS = (
+    ("double_burner", "Double burner", ("double",)),
+    ("double_lid", "Double lid", ("double",)),
+    ("double_strainer", "Double strainer", ("double",)),
+    ("single_burner", "Single burner", ("single",)),
+    ("single_lid", "Single lid", ("single",)),
+    ("single_strainer", "Single strainer", ("single",)),
+    ("chimeny", "Chimney", ("single", "double")),
+    ("ring", "Ring", ("single", "double")),
+    ("cap", "Cap", ("single", "double")),
+)
 BURNER_OF = {"single": "single_burner", "double": "double_burner"}
 
 CLIENT_TEXT = (
@@ -202,6 +224,7 @@ class Command(BaseCommand):
 
         self.tally: dict[str, Counter] = {}
         self.left_out: list[str] = []
+        self.stock_note = ""
         self.with_files = 0
         self.copying = media is not None
         with transaction.atomic():
@@ -341,30 +364,73 @@ class Command(BaseCommand):
         deliveries = self.rows("api_inventorytransaction")
         received = Counter()
         for row in deliveries:
-            for part in BURNER_OF.values():
-                received[part] += row[part] or 0
+            for code, _name, _kinds in PARTS:
+                received[code] += row[code] or 0
+        # The stock figures come across with the deliveries, the first time.
+        first_time = not RawMaterialDelivery.objects.filter(legacy_id__isnull=False).exists()
 
         self.product_of: dict[str, Product] = {}
+        product_by_id: dict[int, Product] = {}
         for row in self.rows("api_product"):
             title = self.text(row["title"])
             kind = next((kind for kind in BURNER_OF if kind in title.lower()), None)
-            existing = Product.objects.filter(legacy_id=row["id"]).exists()
-            values = {"title": title}
-            if kind and not existing:
-                values["quantity"] = received[BURNER_OF[kind]] - sold[kind]
-            product = self.keep(Product, row["id"], values, {"title": title})
+            product = self.keep(Product, row["id"], {"title": title}, {"title": title})
+            product_by_id[row["id"]] = product
             if kind:
                 self.product_of[kind] = product
-        if deliveries:
-            self.left_out.append(
-                f"Stock deliveries ({len(deliveries)}): there is no delivery list here. "
-                "What they add up to, less the stoves sold, is each stove's “in stock”."
+
+        material: dict[str, RawMaterial] = {}
+        counts = Counter()
+        for order, (code, name, kinds) in enumerate(PARTS, start=1):
+            part = (
+                RawMaterial.objects.filter(code=code).first()
+                or RawMaterial.objects.filter(name__iexact=name).first()
             )
-        photos = len(self.rows("api_productimage"))
-        if photos and not self.copying:
-            self.left_out.append(
-                f"Product photographs ({photos}): the files are in the backup's media zips."
+            counts["new" if part is None else "updated"] += 1
+            if part is None:
+                part = RawMaterial(name=name, sort_order=order)
+            part.code = code
+            part.save()
+            part.products.add(*(self.product_of[kind] for kind in kinds if kind in self.product_of))
+            material[code] = part
+        self.tally["raw materials"] = counts
+
+        for row in deliveries:
+            delivery = self.keep(RawMaterialDelivery, row["id"], {
+                "received_on": self.date(row["date"]),
+                "product": product_by_id.get(row["product_id"]),
+                "region": self.region.get(row["warehouse_id"]),
+                "remarks": self.text(row["remarks"]),
+            })
+            for code, _name, _kinds in PARTS:
+                if row[code]:
+                    RawMaterialDeliveryItem.objects.update_or_create(
+                        delivery=delivery, material=material[code],
+                        defaults={"quantity": row[code]},
+                    )
+
+        if not (first_time and deliveries):
+            return
+        # What sales recorded here have already taken, which the old figures
+        # do not know about.
+        held = Counter()
+        for product_id, quantity in Sale.objects.filter(legacy_id=None, product__isnull=False).exclude(
+            status="rejected",
+        ).values_list("product_id", "quantity"):
+            held[product_id] += quantity or 0
+        for kind, product in self.product_of.items():
+            Product.objects.filter(pk=product.pk).update(
+                quantity=received[BURNER_OF[kind]] - sold[kind] - held[product.pk],
             )
+        for code, _name, kinds in PARTS:
+            used = sum(sold[kind] + held[self.product_of[kind].pk]
+                       for kind in kinds if kind in self.product_of)
+            RawMaterial.objects.filter(pk=material[code].pk).update(quantity=received[code] - used)
+        figures = ", ".join(
+            f"{product.title} {Product.objects.get(pk=product.pk).quantity}"
+            for product in self.product_of.values()
+        )
+        self.stock_note = f"In stock, as the old dashboard showed it: {figures}; and the raw materials."
 
     def people(self) -> None:
         """Who each old account was, by name, for the clients that name them."""
@@ -431,13 +497,30 @@ class Command(BaseCommand):
             })
             self.keep(Sale, row["id"], values)
 
+    @staticmethod
+    def year_it_was_recorded(when, recorded):
+        """The same day and month, in the latest year not after ``recorded``."""
+        for year in (recorded.year, recorded.year - 1):
+            try:
+                moved = when.replace(year=year)
+            except ValueError:           # 29 February
+                moved = when.replace(year=year, day=28)
+            if moved <= recorded:
+                return moved
+        return moved
+
     def surveys(self) -> None:
+        self.redated = 0
         for row in self.rows("survey_surveydata"):
             pdf, pictures = self.files(row)
             values = {name: self.text(row[name]) for name in SURVEY_TEXT}
             values.update({name: self.number(row[name]) for name in SURVEY_NUMBERS})
             written = self.text(row["survey_date"])
             when = FromTheApi.as_date(written)
+            recorded = self.moment(row["created_at"])
+            if when and recorded and when > recorded.date():
+                when = self.year_it_was_recorded(when, recorded.date())
+                self.redated += 1
             values.update({
                 "survey_date": when,
                 "latitude": self.place(row["latitude"]),
@@ -445,11 +528,14 @@ class Command(BaseCommand):
                 "legacy_pdf": pdf,
                 "legacy_images": pictures,
             })
-            if written and when is None:
-                # Not a date anyone can read: kept as it was written.
-                values["extra"] = {"survey_date": written}
             survey = self.keep(Survey, row["id"], values)
             self.dated(Survey, survey, row)
+            if written and (when is None or when != FromTheApi.as_date(written)):
+                # Not the date as written, or not a date at all: what was
+                # written is kept beside whatever else the survey carries.
+                extra = dict(survey.extra or {})
+                extra["survey_date"] = written
+                Survey.objects.filter(pk=survey.pk).update(extra=extra)
 
         batches = self.old.execute("SELECT COUNT(*) FROM survey_survey").fetchone()[0]
         if batches:
@@ -545,7 +631,9 @@ class Command(BaseCommand):
         next_report = 500
         for table, model, photo_model, link in self.WITH_FILES:
             here = dict(model.objects.filter(legacy_id__isnull=False).values_list("legacy_id", "pk"))
-            has_photos = set(photo_model.objects.values_list(f"{link}_id", flat=True))
+            # Photograph 1, 2 and 3 each on their own: the media can come in
+            # parts, and one record's pictures can be in two of them.
+            has_photo = set(photo_model.objects.values_list(f"{link}_id", "sort_order"))
             for row in self.rows(table):
                 pk = here.get(row["id"])
                 if pk is None:
@@ -563,11 +651,9 @@ class Command(BaseCommand):
                         # Not obj.save(): that would stamp it changed today
                         # and, for a sale, wake the stock signals.
                         model.objects.filter(pk=pk).update(pdf_file=stored)
-                if pk in has_photos:
-                    continue
                 for number, column in enumerate(("image1", "image2", "image3"), start=1):
                     picture = self.text(row.get(column))
-                    if not picture:
+                    if not picture or (pk, number) in has_photo:
                         continue
                     data = take(picture)
                     if data is None:
@@ -620,7 +706,8 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"{verb} from the old server's media: {parts}."))
         if missing:
             self.stdout.write(self.style.WARNING(
-                f"{len(missing)} file(s) the old database names are not in the media given, "
+                f"{len(missing)} file(s) the old database names are not in the media given "
+                "(expected when it is given a part at a time), "
                 f"for example: {', '.join(missing[:5])}."
             ))
 
@@ -632,6 +719,16 @@ class Command(BaseCommand):
             self.stdout.write(f"{name.capitalize():18} {parts}")
 
         unsold = sum(1 for row in self.old_sales if not row["client_id"])
+        if self.stock_note:
+            self.stdout.write("")
+            self.stdout.write(self.stock_note)
+        if self.redated:
+            self.stdout.write("")
+            self.stdout.write(self.style.WARNING(
+                f"{self.redated} survey(s) were dated after they were recorded, with the "
+                "year typed counting up. Each now has the year it was recorded in; the "
+                "date as written is kept under “Anything else the questionnaire asked”."
+            ))
 
         self.stdout.write("")
         self.stdout.write(self.style.WARNING("Not brought across as rows of their own:"))

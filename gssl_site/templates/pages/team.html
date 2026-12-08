@@ -7,7 +7,7 @@
 
 {% block content %}
 {% if sections.page_hero %}<section class="page-hero grain">
-  <div class="page-hero__media" aria-hidden="true"><picture><source media="(max-width: 767.98px)" type="image/webp" srcset="{% static 'img/illustrations/rural-solar-m.webp' %}"><source media="(max-width: 767.98px)" srcset="{% static 'img/illustrations/rural-solar-m.jpg' %}"><source type="image/webp" srcset="{% static 'img/illustrations/rural-solar-1280.webp' %} 1280w, {% static 'img/illustrations/rural-solar-1920.webp' %} 1920w" sizes="100vw"><img src="{% static 'img/illustrations/rural-solar-1280.jpg' %}" srcset="{% static 'img/illustrations/rural-solar-1280.jpg' %} 1280w, {% static 'img/illustrations/rural-solar-1920.jpg' %} 1920w" sizes="100vw" width="1920" height="1080" alt="" fetchpriority="high" decoding="async"></picture></div>
+  <div class="page-hero__media" aria-hidden="true">{% if team.hero_image %}<img src="{{ team.hero_image.url }}" width="1920" height="1080" alt="" fetchpriority="high" decoding="async">{% else %}<picture><source media="(max-width: 767.98px)" type="image/webp" srcset="{% static 'img/illustrations/rural-solar-m.webp' %}"><source media="(max-width: 767.98px)" srcset="{% static 'img/illustrations/rural-solar-m.jpg' %}"><source type="image/webp" srcset="{% static 'img/illustrations/rural-solar-1280.webp' %} 1280w, {% static 'img/illustrations/rural-solar-1920.webp' %} 1920w" sizes="100vw"><img src="{% static 'img/illustrations/rural-solar-1280.jpg' %}" srcset="{% static 'img/illustrations/rural-solar-1280.jpg' %} 1280w, {% static 'img/illustrations/rural-solar-1920.jpg' %} 1920w" sizes="100vw" width="1920" height="1080" alt="" fetchpriority="high" decoding="async"></picture>{% endif %}</div>
   <div class="page-hero__inner container-gs">
     <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="{% url 'website:home' %}">Home</a></li><li><a href="{% url 'website:about' %}">About Us</a></li><li aria-current="page">Our team</li></ol></nav>
     <p class="eyebrow">{{ team.hero_tag }}</p>
@@ -20,7 +20,7 @@
     <div class="section-heading section-heading--split" data-reveal><div><p class="eyebrow">{{ team.leaders_tag }}</p><h2 id="leaders-title">{{ team.leaders_title }}</h2></div><div class="section-heading__aside"><p class="lead">{{ team.leaders_lead }}</p></div></div>
     <div class="row g-4">
 <!-- loop:start team-leaders -->
-{% for leader in team_leaders %}<div class="col-lg-6" data-reveal><article class="team-card team-card--lead"><span class="team-card__avatar" aria-hidden="true">{{ leader.monogram }}</span><h3 class="team-card__name">{{ leader.name }}</h3><p class="team-card__role">{{ leader.role }}</p>{% if leader.organisation %}<p class="team-card__org">{{ leader.organisation }}</p>{% endif %}{% if leader.bio %}<p class="team-card__bio">{{ leader.bio }}</p>{% endif %}</article></div>
+{% for leader in team_leaders %}<div class="col-lg-6" data-reveal><article class="team-card team-card--lead"><span class="team-card__avatar" aria-hidden="true">{% if leader.photo %}<img src="{{ leader.photo.url }}" width="176" height="176" alt="" loading="lazy" decoding="async">{% else %}{{ leader.monogram }}{% endif %}</span><h3 class="team-card__name">{{ leader.name }}</h3><p class="team-card__role">{{ leader.role }}</p>{% if leader.organisation %}<p class="team-card__org">{{ leader.organisation }}</p>{% endif %}{% if leader.bio %}<p class="team-card__bio">{{ leader.bio }}</p>{% endif %}</article></div>
 {% endfor %}<!-- loop:end team-leaders -->
     </div>
   </div>

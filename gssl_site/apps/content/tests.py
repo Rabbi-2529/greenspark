@@ -25,7 +25,7 @@ from .models import (
     ApproachItem, CarouselSlide, ContactDetails, Counter, District, HomePage,
     NoticeBar, Page,
     Section,
-    SectionVisibility, SiteSettings, SocialLinks,
+    SectionVisibility, SiteSettings, SocialLinks, TeamLeader, TeamPage,
 )
 from .models.pages import LIVE, OFFLINE, UNLISTED
 from .seed import PAGES_SEED
@@ -866,3 +866,41 @@ class CarouselTests(TestCase):
         response = self.client.get(reverse("website:home"))
         self.assertEqual(response.status_code, 200)
         self.assertIn("Not decided yet", response.content.decode())
+
+
+class TeamPicturesTests(TestCase):
+    """A leader's photo in the circle, and a picture of their own behind the Our team hero."""
+
+    def setUp(self):
+        media = tempfile.mkdtemp(prefix="gssl-media-")
+        self.addCleanup(shutil.rmtree, media, True)
+        settings_override = override_settings(MEDIA_ROOT=media)
+        settings_override.enable()
+        self.addCleanup(settings_override.disable)
+
+    def body(self):
+        return self.client.get(reverse("website:team")).content.decode()
+
+    def test_the_initials_and_the_illustration_until_pictures_are_uploaded(self):
+        TeamLeader.objects.all().delete()
+        TeamLeader.objects.create(name="Pankaj Rajbangshi", role="Director and CEO")
+        body = self.body()
+        self.assertIn('<span class="team-card__avatar" aria-hidden="true">PR</span>', body)
+        self.assertIn("rural-solar-1280.jpg", body)
+
+    def test_an_uploaded_photo_replaces_the_initials(self):
+        TeamLeader.objects.all().delete()
+        leader = TeamLeader(name="Pankaj Rajbangshi", role="Director and CEO")
+        leader.photo.save("pankaj.jpg", ContentFile(b"x"), save=False)
+        leader.save()
+        body = self.body()
+        self.assertIn(f'<img src="{leader.photo.url}"', body)
+        self.assertNotIn('aria-hidden="true">PR</span>', body)
+
+    def test_an_uploaded_hero_picture_replaces_the_illustration(self):
+        team = TeamPage.load()
+        team.hero_image.save("office.jpg", ContentFile(b"x"), save=False)
+        team.save()
+        body = self.body()
+        self.assertIn(f'<img src="{team.hero_image.url}"', body)
+        self.assertNotIn("rural-solar-1280.jpg", body)

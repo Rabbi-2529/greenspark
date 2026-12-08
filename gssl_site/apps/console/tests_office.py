@@ -20,8 +20,9 @@ from django.urls import reverse
 
 from apps.operations.models import Client as Household
 from apps.operations.models import (
-    ClientImage, District, Division, Product, Region, Sale, SaleImage, Survey, SurveyImage,
-    Union, Upazila, Village,
+    ClientImage, District, Division, Product, RawMaterial, RawMaterialDelivery,
+    RawMaterialDeliveryItem, Region, Sale, SaleImage, Survey, SurveyImage, Union, Upazila,
+    Village,
 )
 
 from . import roles
@@ -709,6 +710,111 @@ class StockTests(TestCase):
         sale.save()
         sale.delete()
         self.assertEqual(self.stock(), 10)
+
+
+class RawMaterialTests(TestCase):
+    """The parts follow the stoves sold and the deliveries received."""
+
+    def setUp(self):
+        self.client.force_login(make_user("parts-admin", rank=roles.ADMINISTRATOR))
+        self.double = Product.objects.create(title="Double burner stove", quantity=10)
+        self.single = Product.objects.create(title="Single burner stove", quantity=10)
+        self.burner = RawMaterial.objects.create(name="Double burner", quantity=20)
+        self.burner.products.add(self.double)
+        self.chimney = RawMaterial.objects.create(name="Chimney", quantity=50)
+        self.chimney.products.add(self.double, self.single)
+
+    def stock(self, part):
+        return RawMaterial.objects.get(pk=part.pk).quantity
+
+    def test_a_sale_takes_one_of_each_part_its_stove_uses(self):
+        sale = Sale.objects.create(product=self.single, quantity=2)
+        self.assertEqual((self.stock(self.burner), self.stock(self.chimney)), (20, 48))
+        sale.product = self.double
+        sale.save()
+        self.assertEqual((self.stock(self.burner), self.stock(self.chimney)), (18, 48))
+        sale.delete()
+        self.assertEqual((self.stock(self.burner), self.stock(self.chimney)), (20, 50))
+
+    def test_a_delivery_adds_its_parts_and_moves_them_when_changed(self):
+        delivery = RawMaterialDelivery.objects.create(received_on="2025-07-15")
+        item = RawMaterialDeliveryItem.objects.create(
+            delivery=delivery, material=self.burner, quantity=200,
+        )
+        self.assertEqual(self.stock(self.burner), 220)
+        item.quantity = 170
+        item.save()
+        self.assertEqual(self.stock(self.burner), 190)
+        delivery.delete()
+        self.assertEqual(self.stock(self.burner), 20)
+
+    def test_an_imported_delivery_leaves_the_stock_alone(self):
+        delivery = RawMaterialDelivery.objects.create(received_on="2025-02-01", legacy_id=4)
+        RawMaterialDeliveryItem.objects.create(delivery=delivery, material=self.burner, quantity=169)
+        delivery.delete()
+        self.assertEqual(self.stock(self.burner), 20)
+
+    def test_a_delivery_is_recorded_from_the_console(self):
+        response = self.client.post(registry.get("raw-material-deliveries").create_url(), {
+            "received_on": "2025-07-15", "product": self.double.pk, "region": "",
+            "remarks": "All ok",
+            "rawmaterialdeliveryitem-TOTAL_FORMS": "1",
+            "rawmaterialdeliveryitem-INITIAL_FORMS": "0",
+            "rawmaterialdeliveryitem-MIN_NUM_FORMS": "0",
+            "rawmaterialdeliveryitem-MAX_NUM_FORMS": "1000",
+            "rawmaterialdeliveryitem-0-material": self.chimney.pk,
+            "rawmaterialdeliveryitem-0-quantity": "25",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.stock(self.chimney), 75)
+        body = self.client.get(registry.get("raw-materials").url()).content.decode()
+        self.assertIn("Chimney", body)
+        self.assertIn("Double burner stove, Single burner stove", body)
+
+    def test_raw_materials_are_on_the_product_menu(self):
+        body = self.client.get(registry.get("products").url()).content.decode()
+        self.assertIn("Raw materials list", body)
+        self.assertIn("Raw material deliveries list", body)
+
+
+class FormButtonTests(TestCase):
+    """PDF Form, beside Edit and Delete on the client and survey lists."""
+
+    def setUp(self):
+        self.private = tempfile.mkdtemp(prefix="gssl-private-")
+        self.addCleanup(shutil.rmtree, self.private, True)
+        self.settings = override_settings(PRIVATE_ROOT=self.private)
+        self.settings.enable()
+        self.addCleanup(self.settings.disable)
+        self.client.force_login(make_user("form-admin", rank=roles.ADMINISTRATOR))
+        self.survey = Survey.objects.create(name="Rahima Begum")
+        self.survey.pdf_file.save("form.pdf", ContentFile(b"%PDF-1.4 signed"))
+        self.url = reverse("console:file", args=["surveys", self.survey.pk, "pdf_file"])
+
+    def test_the_list_links_each_form_and_greys_out_a_missing_one(self):
+        Survey.objects.create(name="No form yet")
+        body = self.client.get(registry.get("surveys").url()).content.decode()
+        self.assertIn(f'href="{self.url}"', body)
+        self.assertEqual(body.count("PDF Form"), 2)
+        self.assertIn("No signed form on this record yet", body)
+        clients = self.client.get(registry.get("clients").url()).content.decode()
+        self.assertNotIn("data-cns-form-link", clients)   # no client has a form yet
+
+    def test_the_form_opens_in_the_browser(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(response["Content-Disposition"].startswith("inline"))
+        self.assertIn("default-src 'none'", response["Content-Security-Policy"])
+        self.assertEqual(b"".join(response.streaming_content), b"%PDF-1.4 signed")
+
+    def test_asked_to_download_it_downloads(self):
+        response = self.client.get(self.url + "?download=1")
+        self.assertTrue(response["Content-Disposition"].startswith("attachment"))
+
+    def test_a_form_that_is_not_a_pdf_or_picture_downloads(self):
+        self.survey.pdf_file.save("form.txt", ContentFile(b"plain"))
+        response = self.client.get(self.url)
+        self.assertTrue(response["Content-Disposition"].startswith("attachment"))
 
 
 

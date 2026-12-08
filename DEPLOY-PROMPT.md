@@ -38,7 +38,8 @@ company's live domain.
    - the old system's backup.
 
    They hold secrets or personal data: names, phone numbers, national IDs,
-   home locations and signed forms. Move them over `scp` only.
+   home locations and signed forms. Move them over `scp`, or let
+   `deploy/import_backup.sh` fetch them on the server (step 6).
 2. **Never pass a password on the command line.** Use the prompts.
 3. **Nobody may change the super admin's password except the super admin.**
    The console enforces this. Do not work around it in the shell for anyone
@@ -124,40 +125,61 @@ given a role.
 
 ### 6. The programme's records, from the old system's backup
 
-`migrate` does not bring the clients, surveys, sales, products, regions or
-staff, because they are personal data. Load them from the backup of the old
-system:
+`migrate` does not bring the clients, surveys, sales, products, raw
+materials, stock, regions or staff, nor their photographs and signed forms,
+because they are personal data. They come from the backup of the old system,
+which is kept in a private GitHub repository. One script fetches it on the
+server and imports it. It needs step 4 done (the release and its folders),
+not the running site, so it can run now or any time later:
 
-1. **On the server, make a private folder for the backup:**
+1. **Make a token that can only read the backup.** On GitHub: Settings →
+   Developer settings → Fine-grained tokens → Generate new token.
+   - Repository access: *Only select repositories*, and pick only the backup
+     repository.
+   - Permissions: *Contents: Read-only*. Nothing else.
+   - Expiry: 1 day.
 
-       install -d -o gssl -g gssl -m 700 /srv/gssl/import
+2. **Check the disk.** The photographs and forms come to about 15.5 GB, and
+   the script needs 22 GB free while it works. It checks this itself and
+   stops before downloading anything if there is not enough room.
 
-2. **Copy two items to the server, from the machine that has the backup:**
-   - `5-django-backend/db.sqlite3`;
-   - the folder of zips `4-backend-media-files`.
+       df -h /srv/gssl
 
-   Use only `scp`:
+3. **Run the script, as root,** with the backup repository's `OWNER/NAME`:
 
-       scp -r "5-django-backend/db.sqlite3" "4-backend-media-files" root@170.64.218.194:/srv/gssl/import/
+       /srv/gssl/app/gssl_site/deploy/import_backup.sh OWNER/NAME
 
-3. **On the server, do a dry run first, then the real import:**
+   It asks for the token at a hidden prompt; do not pass it any other way.
+   Then it:
+   - downloads the old database, does a dry run, then the import;
+   - downloads the photographs and signed forms one kind at a time, checks
+     each zip against the backup's `SHA256SUMS.txt`, puts the files on their
+     records, and deletes the zips before the next kind;
+   - deletes everything it downloaded when it finishes, or if it stops.
 
-       chown -R gssl:gssl /srv/gssl/import
-       cd /srv/gssl/app/gssl_site
-       E="sudo -u gssl DJANGO_ENV_FILE=/etc/gssl/gssl.env DJANGO_SETTINGS_MODULE=config.settings.prod /srv/gssl/venv/bin/python manage.py"
-       $E import_old_database /srv/gssl/import/db.sqlite3 --dry-run
-       $E import_old_database /srv/gssl/import/db.sqlite3 --media /srv/gssl/import/4-backend-media-files
-
-   It can safely be run twice: rows are matched on their old ids. It reports
+   It can safely be run twice: rows are matched on their old ids, and a
+   record that already has its form or photograph keeps it. It reports
    anything it could not bring across.
 
-4. **Staff accounts come in switched off and without passwords.** In the
-   console, an administrator sets passwords and switches on the ones still in
-   use.
+4. **Delete the token on GitHub** once it has finished.
 
-5. **Delete the backup copy once the import checks out:**
+5. **Staff accounts come in switched off and without passwords,** each in the
+   role that matches its old one. In the console, an administrator sets
+   passwords and switches on the ones still in use.
 
-       rm -rf /srv/gssl/import
+**If the backup is on a disk rather than on GitHub,** copy the two items over
+`scp` and run the import by hand:
+
+    install -d -o gssl -g gssl -m 700 /srv/gssl/import
+    # from the machine with the backup:
+    scp -r "5-django-backend/db.sqlite3" "4-backend-media-files" root@170.64.218.194:/srv/gssl/import/
+    # on the server:
+    chown -R gssl:gssl /srv/gssl/import
+    cd /srv/gssl/app/gssl_site
+    E="sudo -u gssl DJANGO_ENV_FILE=/etc/gssl/gssl.env DJANGO_SETTINGS_MODULE=config.settings.prod /srv/gssl/venv/bin/python manage.py"
+    $E import_old_database /srv/gssl/import/db.sqlite3 --dry-run
+    $E import_old_database /srv/gssl/import/db.sqlite3 --media /srv/gssl/import/4-backend-media-files
+    rm -rf /srv/gssl/import
 
 ### 7. Start the app, nginx and the certificate
 

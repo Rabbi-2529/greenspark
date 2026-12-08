@@ -493,6 +493,20 @@ and sales are above an editor's rank; nothing there deletes below an
 administrator; a signed survey form is stored like a grievance attachment,
 off the public web. The old panel's four field roles are not built.
 
+**Use the backup, not the API, for the full set.** The API above has no
+sales, no stock, no staff and no files, which is why a server loaded only from
+it shows 0 sales and products at 0. The old system's own backup has all of it,
+and `deploy/import_backup.sh OWNER/NAME` (DEPLOY-PROMPT step 6) fetches it on
+the server and runs `import_old_database`. That brings the 200 sales, the
+stock deliveries as raw materials (Product › Raw material deliveries), the
+products' and parts' stock, the 13 staff accounts (switched off, without
+passwords, each in the role matching its old one: admin as Office admin,
+field_user as Field officer, field_supervisor as Supervisor), and the
+photographs and signed forms. It is safe to run on top of the API import:
+rows are matched on their old ids. A survey dated after the year it was
+recorded (the 2028 to 2035 dates) is moved to the year it was recorded, and
+the date as written is kept in its `extra`.
+
 ### Phase 9 and Phase 10
 
 Both done. The detail is in `CMS-PLAN.md`; what you need before touching the

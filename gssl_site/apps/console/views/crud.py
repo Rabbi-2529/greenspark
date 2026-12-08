@@ -214,7 +214,15 @@ class ModuleListView(ModuleQueryMixin, ListView):
             "delete_url": module.delete_url(obj.pk),
             "publish_url": reverse("console:publish", args=[module.slug, obj.pk]),
             "publish_label": module.publish_label(obj),
+            "form_url": self.form_url(obj),
         }
+
+    def form_url(self, obj) -> str:
+        """Where the row's signed form opens, if this list has the button and the row a form."""
+        field = self.module.extra.get("form_button")
+        if not field or not getattr(obj, field, None):
+            return ""
+        return reverse("console:file", args=[self.module.slug, obj.pk, field])
 
     def filter_controls(self) -> list[dict]:
         controls = []
@@ -248,6 +256,7 @@ class ModuleListView(ModuleQueryMixin, ListView):
         context["is_filtered"] = bool(self.search or self.active_filters)
         context["data_url"] = reverse("console:data", args=[module.slug])
         context["may_reorder"] = bool(module.order_field) and context["may_edit"]
+        context["form_button"] = bool(module.extra.get("form_button"))
         return context
 
     def breadcrumbs(self):
@@ -509,6 +518,8 @@ class ModuleEditView(ModuleMixin, View):
             return False
         lat.widget.attrs["data-cns-map"] = "lat"
         lng.widget.attrs["data-cns-map"] = "lng"
+        # The dot is the colour this kind of record has on the dashboard's map.
+        lat.widget.attrs["data-cns-map-kind"] = self.module.slug
         return True
 
     def render(self, form, blocks, instance, status=200):

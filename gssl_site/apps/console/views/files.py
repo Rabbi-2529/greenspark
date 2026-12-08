@@ -120,6 +120,12 @@ class ModuleExportView(ModuleQueryMixin, View):
         return str(value)
 
 
+# What a record's signed form may be opened as, in the browser's own viewer.
+# Anything else -- and anything asked for with ?download=1 -- downloads.
+OPENS_IN_BROWSER = {".pdf": "application/pdf", ".jpg": "image/jpeg",
+                    ".jpeg": "image/jpeg", ".png": "image/png"}
+
+
 class ModuleFileView(ModuleQueryMixin, View):
     """
     A file somebody attached, handed to a signed-in member of staff.
@@ -129,6 +135,11 @@ class ModuleFileView(ModuleQueryMixin, View):
     served as a download rather than inline: the file came from outside, and
     a PDF or an image opened in the tab it was requested from is one more
     thing the browser has to be right about.
+
+    The one exception is the signed form behind a list's PDF Form button,
+    which staff asked to open in the browser. Only as a PDF or a picture,
+    named so by the server rather than guessed by the browser (nosniff), and
+    in a tab of its own.
     """
 
     action = "view"
@@ -148,13 +159,25 @@ class ModuleFileView(ModuleQueryMixin, View):
         except FileNotFoundError as exc:
             raise Http404("The file is not on the server any more.") from exc
 
-        audit.record(
-            request, "download", obj=obj, module=module.slug,
-            note=PurePosixPath(handle.name).name,
-        )
-        return FileResponse(
-            stream, as_attachment=True, filename=PurePosixPath(handle.name).name,
-        )
+        name = PurePosixPath(handle.name).name
+        audit.record(request, "download", obj=obj, module=module.slug, note=name)
+        opens_as = OPENS_IN_BROWSER.get(PurePosixPath(name).suffix.lower())
+        if (
+            field == module.extra.get("form_button")
+            and opens_as
+            and request.GET.get("download") != "1"
+        ):
+            response = FileResponse(stream, filename=name, content_type=opens_as)
+            response["X-Content-Type-Options"] = "nosniff"
+            # Its own policy, set before the site's is added: the browser's
+            # PDF viewer embeds the file in the tab (object-src), and nothing
+            # in it may run a script or load anything from elsewhere.
+            response["Content-Security-Policy"] = (
+                "default-src 'none'; object-src 'self'; img-src 'self'; "
+                "style-src 'unsafe-inline'; frame-ancestors 'none'"
+            )
+            return response
+        return FileResponse(stream, as_attachment=True, filename=name)
 
 
 class ModuleRowFileView(ModuleQueryMixin, View):

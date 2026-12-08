@@ -911,6 +911,9 @@ select.cns-select:not([multiple]) {
 .cns-rowactions { display: inline-flex; align-items: center; gap: var(--gs-space-2); }
 .cns-btn--edit { border-color: var(--gs-leaf-500); color: var(--gs-leaf-700); }
 .cns-btn--edit:hover { background: var(--gs-leaf-100); }
+/* PDF Form: a plain button; greyed out on a record with no form yet. */
+.cns-btn--form.is-disabled { opacity: .45; cursor: not-allowed; }
+.cns-btn--form.is-disabled:hover { background: transparent; }
 .cns-td--actions .cns-btn { padding: var(--gs-space-2) var(--gs-space-3); font-size: var(--gs-fs-small); }
 
 /* The columns, each its own way. */
@@ -1147,6 +1150,11 @@ select.cns-select:not([multiple]) {
 .cns-form [data-cns-keep][hidden] { display: none; }
 /* Creating, the record is made on the last step: Create waits there. */
 .cns-form.is-stepped[data-creating]:not(.is-last-step) [data-cns-submit] { display: none; }
+/* Swapping one step for another changes the page's height; the browser
+   must not "keep your place" by scrolling on its own. The step is focused
+   so a screen reader starts there, not to be outlined. */
+.cns-form.is-stepped { overflow-anchor: none; }
+.cns-form.is-stepped [data-cns-step]:focus { outline: none; }
 
 @media (max-width: 900px) {
   .cns-steps { position: static; }

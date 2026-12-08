@@ -141,6 +141,20 @@
                     <svg class="cns-icon cns-icon--sm" aria-hidden="true"><use href="#cns-i-edit"></use></svg>
                     {% if may_edit %}Edit{% else %}Open{% endif %}
                   </a>
+                  {% if form_button %}
+                    {% if row.form_url %}
+                      {# Opens in a new tab; on a phone, console.js makes it a download. #}
+                      <a class="cns-btn cns-btn--sm cns-btn--form" href="{{ row.form_url }}" target="_blank" rel="noopener" data-cns-form-link>
+                        <svg class="cns-icon cns-icon--sm" aria-hidden="true"><use href="#cns-i-page"></use></svg>
+                        PDF Form<span class="cns-sr"> of {{ row.object }}</span>
+                      </a>
+                    {% else %}
+                      <span class="cns-btn cns-btn--sm cns-btn--form is-disabled" aria-disabled="true" title="No signed form on this record yet">
+                        <svg class="cns-icon cns-icon--sm" aria-hidden="true"><use href="#cns-i-page"></use></svg>
+                        PDF Form<span class="cns-sr">: none yet</span>
+                      </span>
+                    {% endif %}
+                  {% endif %}
                   {% if may_publish %}
                     <form class="cns-inlineform" method="post" action="{{ row.publish_url }}">
                       {% csrf_token %}

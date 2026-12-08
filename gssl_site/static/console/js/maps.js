@@ -4,8 +4,9 @@
    Two kinds:
 
    * A map under the latitude and longitude on the client, survey and sale
-     forms (inputs marked data-cns-map="lat" and "lng"): a pin where the
-     numbers typed point, moving as they change.
+     forms (inputs marked data-cns-map="lat" and "lng"): a dot where the
+     numbers typed point, moving as they change, in the colour that kind of
+     record has on the dashboard's map.
    * A map of many records (data-cns-livemap="<id of a JSON block>"): the
      clients, surveys or sales as coloured pins, each opening a short
      summary with its photograph and a link to the full record. Each entry
@@ -42,6 +43,15 @@
     surveys: token("--gs-prog-water", "#2C9AC7"),
     sales: token("--gs-prog-cookstove", "#E46A2E")
   };
+
+  /* The dashboard's dot. A circle drawn by Leaflet, not its pin picture:
+     that is a file Leaflet finds from its stylesheet by name, and the name
+     changes when the stylesheet is collected for the live site. */
+  function dot(at, colour) {
+    return L.circleMarker(at, {
+      radius: 7, color: "#FFFFFF", weight: 1.5, fillColor: colour, fillOpacity: 0.9
+    });
+  }
 
   function baseMap(element, options, onResize) {
     element.textContent = "";                /* the no-JavaScript line */
@@ -99,15 +109,16 @@
     holder.appendChild(note);
     field.insertAdjacentElement("afterend", holder);
 
+    var colour = COLOURS[lat.getAttribute("data-cns-map-kind")] || COLOURS.clients;
     var map;
     var marker = null;
     function show() {
       var at = place(lat, lng);
       if (at) {
         if (marker) marker.setLatLng(at);
-        else marker = L.marker(at, { keyboard: false }).addTo(map);
+        else marker = dot(at, colour).addTo(map);
         map.setView(at, Math.max(map.getZoom() || 0, PIN_ZOOM));
-        note.textContent = "The pin is at " + at[0].toFixed(6) + ", " + at[1].toFixed(6) + ".";
+        note.textContent = "On the map at " + at[0].toFixed(6) + ", " + at[1].toFixed(6) + ".";
       } else {
         if (marker) { map.removeLayer(marker); marker = null; }
         map.setView(HOME, HOME_ZOOM);
@@ -186,9 +197,7 @@
       var colour = COLOURS[layer.kind] || COLOURS.clients;
       var group = L.featureGroup();
       layer.points.forEach(function (point) {
-        L.circleMarker([point[0], point[1]], {
-          radius: 7, color: "#FFFFFF", weight: 1.5, fillColor: colour, fillOpacity: 0.9
-        })
+        dot([point[0], point[1]], colour)
           .bindPopup(function () { return summary(point); }, { minWidth: 220, maxWidth: 260 })
           .addTo(group);
         bounds.extend([point[0], point[1]]);

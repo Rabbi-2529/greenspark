@@ -103,6 +103,7 @@ class FormMapTests(TestCase):
             body = self.client.get(registry.get(slug).create_url()).content.decode()
             self.assertIn('data-cns-map="lat"', body, slug)
             self.assertIn('data-cns-map="lng"', body, slug)
+            self.assertIn(f'data-cns-map-kind="{slug}"', body, slug)
             self.assertIn("console/js/maps.js", body, slug)
 
     def test_a_form_without_them_loads_no_map(self):

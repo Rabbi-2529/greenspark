@@ -413,6 +413,93 @@ class ProductImage(models.Model):
         return self.alt or self.image.name.rsplit("/", 1)[-1]
 
 
+class RawMaterial(models.Model):
+    """
+    A part a stove is built from: a burner, a lid, a strainer, a chimney.
+
+    The old panel counted nine of them on each stock delivery and worked out
+    what was on hand as what had come in, less one of each for every stove
+    sold that uses it. Here the figure is kept, and moves the same way: a
+    delivery adds to it, and a sale takes one off each part its stove goes
+    into.
+    """
+
+    name = models.CharField(max_length=120, unique=True)
+    quantity = models.IntegerField(
+        "in stock", default=0,
+        help_text="How many are on hand. A delivery adds to it; a sale takes one off "
+                  "for each stove it goes into. Imported deliveries and sales do not "
+                  "change it.",
+    )
+    products = models.ManyToManyField(
+        Product, blank=True, related_name="raw_materials", verbose_name="goes into",
+        help_text="The stoves that use one of these each.",
+    )
+    description = models.TextField(blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+    # The old panel's name for the part, which is how an import finds it again.
+    code = models.CharField(max_length=40, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @property
+    def used_in(self) -> str:
+        return ", ".join(product.title for product in self.products.all())
+
+
+class RawMaterialDelivery(LegacyModel):
+    """Parts received into a store, as the old panel's stock deliveries were."""
+
+    received_on = models.DateField("received on")
+    product = models.ForeignKey(
+        Product, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="raw_material_deliveries", verbose_name="for",
+        help_text="The stove these parts are for, if they are for one.",
+    )
+    region = models.ForeignKey(
+        Region, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="raw_material_deliveries", verbose_name="store",
+        help_text="Where they were received.",
+    )
+    remarks = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-received_on", "-pk"]
+        verbose_name = "raw material delivery"
+        verbose_name_plural = "raw material deliveries"
+
+    def __str__(self) -> str:
+        return f"Delivery of {self.received_on:%d %b %Y}" if self.received_on else "Delivery"
+
+    @property
+    def contents(self) -> str:
+        return " · ".join(
+            f"{item.material} {item.quantity}" for item in self.items.all() if item.quantity
+        )
+
+
+class RawMaterialDeliveryItem(models.Model):
+    """How many of one part a delivery brought."""
+
+    delivery = models.ForeignKey(RawMaterialDelivery, on_delete=models.CASCADE, related_name="items")
+    material = models.ForeignKey(RawMaterial, on_delete=models.PROTECT, related_name="deliveries")
+    quantity = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["material__sort_order", "material__name", "pk"]
+        verbose_name = "part delivered"
+        verbose_name_plural = "parts delivered"
+
+    def __str__(self) -> str:
+        return f"{self.quantity} × {self.material}"
+
+
 class Sale(LegacyModel):
     """One stove going to one household."""
 
