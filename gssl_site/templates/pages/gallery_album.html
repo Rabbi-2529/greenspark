@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block head_meta %}{% include "partials/page_meta.html" with title=album.title|add:" | Gallery | Green Spark Solutions Australia" description=album.meta_description og_image="img/illustrations/dawn-paddy-1280.jpg" %}{% endblock %}
+{% block head_meta %}{% include "partials/page_meta.html" with title=album.title|add:" | Gallery | Green Spark Solutions" description=album.meta_description og_image="img/illustrations/dawn-paddy-1280.jpg" %}{% endblock %}
 {% block body_end %}{% include "partials/lightbox.html" %}{% endblock %}
 
 {% block content %}

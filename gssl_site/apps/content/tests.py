@@ -121,7 +121,7 @@ class SeedTests(TestCase):
 
     def test_titles_came_across_intact(self):
         home = Page.objects.get(name="home")
-        self.assertIn("Green Spark Solutions Australia", home.title)
+        self.assertIn("Green Spark Solutions", home.title)
         self.assertIn("Gold Standard", home.meta_description)
 
     def test_a_page_offline_in_the_route_map_is_offline_in_the_database(self):
@@ -707,10 +707,10 @@ class HomePageHeroTests(TestCase):
 
     def test_the_hidden_heading_is_editable_and_still_hidden(self):
         hero = HomePage.load()
-        hero.heading = "Green Spark Solutions Australia"
+        hero.heading = "Green Spark Solutions"
         hero.save()
         self.assertIn(
-            '<h1 class="visually-hidden">Green Spark Solutions Australia</h1>', self.body()
+            '<h1 class="visually-hidden">Green Spark Solutions</h1>', self.body()
         )
 
     def upload_hero(self, **files):

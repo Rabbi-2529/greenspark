@@ -198,8 +198,8 @@ class HomePage(Singleton):
 
     heading = models.CharField(
         "page heading", max_length=250,
-        default="Green Spark Solutions Australia: carbon projects and clean energy "
-                "for communities in Bangladesh, Nepal and Cambodia",
+        default="Green Spark Solutions: carbon projects and clean energy "
+                "for communities in Bangladesh",
         help_text="The page's real <h1>. It is read by search engines and screen "
                   "readers but not shown, so it can be fuller than the headline.",
     )

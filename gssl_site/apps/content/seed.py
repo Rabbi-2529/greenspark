@@ -16,8 +16,8 @@ PAGES_SEED = [
         'name': 'home',
         'template': 'home.html',
         'status': 'live',
-        'title': 'Green Spark Solutions Australia | Carbon projects & clean energy in Bangladesh',
-        'meta_description': 'Green Spark Solutions Australia develops carbon projects and clean-energy programmes with communities in Bangladesh, Nepal and Cambodia, including cookstove projects registered with Gold Standard.',
+        'title': 'Green Spark Solutions | Carbon projects & clean energy in Bangladesh',
+        'meta_description': 'Green Spark Solutions develops carbon projects and clean-energy programmes with communities in Bangladesh, including cookstove projects registered with Gold Standard.',
         'og_image': 'img/illustrations/dawn-paddy-1280.jpg',
         'sections': [
             ('hero', 'Climate impact, measured and verified.', ''),
@@ -35,7 +35,7 @@ PAGES_SEED = [
         'name': 'programme_improved_cookstove',
         'template': 'programme_improved_cookstove.html',
         'status': 'live',
-        'title': 'Improved Cookstove Programme (Green ICS) | Green Spark Solutions Australia',
+        'title': 'Improved Cookstove Programme (Green ICS) | Green Spark Solutions',
         'meta_description': 'The Green ICS improved cookstove for Bangladeshi households who cook with firewood and biomass. Gold Standard registered phases, how it works, benefits and FAQ.',
         'og_image': 'img/illustrations/cookstove-smoke-1280.jpg',
         'sections': [
@@ -54,7 +54,7 @@ PAGES_SEED = [
         'name': 'programme_rooftop_solar',
         'template': 'programme_rooftop_solar.html',
         'status': 'live',
-        'title': 'Rooftop Solar MRV | Programmes in development | Green Spark Solutions Australia',
+        'title': 'Rooftop Solar MRV | Programmes in development | Green Spark Solutions',
         'meta_description': 'How Green Spark brings rooftop solar systems together into one carbon programme, with every system measured, reported and verified.',
         'og_image': 'img/illustrations/rooftop-panels-1280.jpg',
         'sections': [
@@ -69,7 +69,7 @@ PAGES_SEED = [
         'name': 'programme_safe_drinking_water',
         'template': 'programme_safe_drinking_water.html',
         'status': 'live',
-        'title': 'Safe Drinking Water | Programmes in development | Green Spark Solutions Australia',
+        'title': 'Safe Drinking Water | Programmes in development | Green Spark Solutions',
         'meta_description': "Small residential water filters with high filtering capacity, backed by nature's own filtration, for safe drinking water at home in rural Bangladesh.",
         'og_image': 'img/illustrations/child-water-hills-1280.jpg',
         'sections': [
@@ -83,7 +83,7 @@ PAGES_SEED = [
         'name': 'programme_solar_irrigation',
         'template': 'programme_solar_irrigation.html',
         'status': 'live',
-        'title': 'Solar Irrigation | Programmes in development | Green Spark Solutions Australia',
+        'title': 'Solar Irrigation | Programmes in development | Green Spark Solutions',
         'meta_description': 'Replacing diesel irrigation pumps with solar pumping, so farmers can water their fields without diesel. A Green Spark Solutions programme in development.',
         'og_image': 'img/illustrations/solar-field-1280.jpg',
         'sections': [
@@ -96,7 +96,7 @@ PAGES_SEED = [
         'name': 'programme_rural_productive_use_solar',
         'template': 'programme_rural_productive_use_solar.html',
         'status': 'live',
-        'title': 'Rural Productive-Use Solar | Programmes in development | Green Spark Solutions Australia',
+        'title': 'Rural Productive-Use Solar | Programmes in development | Green Spark Solutions',
         'meta_description': 'Solar power for cold storage, crop processing, water pumping and rural businesses. A Green Spark Solutions programme in development.',
         'og_image': 'img/illustrations/rural-solar-1280.jpg',
         'sections': [
@@ -109,7 +109,7 @@ PAGES_SEED = [
         'name': 'programme_low_emission_rice',
         'template': 'programme_low_emission_rice.html',
         'status': 'live',
-        'title': 'Low-Emission Rice | Programmes in development | Green Spark Solutions Australia',
+        'title': 'Low-Emission Rice | Programmes in development | Green Spark Solutions',
         'meta_description': 'Helping rice farmers move from continuous flooding to alternate wetting and drying (AWD). A Green Spark Solutions programme in development.',
         'og_image': 'img/illustrations/rice-awd-1280.jpg',
         'sections': [
@@ -122,7 +122,7 @@ PAGES_SEED = [
         'name': 'projects',
         'template': 'projects.html',
         'status': 'live',
-        'title': 'Projects | Green Spark Solutions Australia',
+        'title': 'Projects | Green Spark Solutions',
         'meta_description': 'Our cookstove projects registered with Gold Standard, ongoing project activities, and the clean-energy and water programmes in our pipeline.',
         'og_image': 'img/illustrations/dawn-paddy-1280.jpg',
         'sections': [
@@ -135,7 +135,7 @@ PAGES_SEED = [
         'name': 'gallery',
         'template': 'gallery.html',
         'status': 'live',
-        'title': 'Gallery | Green Spark Solutions Australia',
+        'title': 'Gallery | Green Spark Solutions',
         'meta_description': 'Photo albums from Green ICS installations, community demonstrations, consultations and monitoring visits in Bangladesh.',
         'og_image': 'img/illustrations/dawn-paddy-1280.jpg',
         'sections': [
@@ -147,7 +147,7 @@ PAGES_SEED = [
         'name': 'gallery_album',
         'template': 'gallery_album.html',
         'status': 'live',
-        'title': 'Green ICS in the field | Gallery | Green Spark Solutions Australia',
+        'title': 'Green ICS in the field | Gallery | Green Spark Solutions',
         'meta_description': 'Photos from our improved cookstove programme in Bangladesh: household visits, kitchens and the Green ICS stove.',
         'og_image': 'img/illustrations/dawn-paddy-1280.jpg',
         'sections': [
@@ -159,8 +159,8 @@ PAGES_SEED = [
         'name': 'why_gssl',
         'template': 'why_gssl.html',
         'status': 'unlisted',
-        'title': 'Why GSSL | Green Spark Solutions Australia',
-        'meta_description': 'Why partners, carbon buyers and communities work with Green Spark Solutions Australia: built with communities, held to recognised standards, monitoring you can check.',
+        'title': 'Why GSSL | Green Spark Solutions',
+        'meta_description': 'Why partners, carbon buyers and communities work with Green Spark Solutions: built with communities, held to recognised standards, monitoring you can check.',
         'og_image': 'img/illustrations/solar-field-1280.jpg',
         'sections': [
             ('page_hero', 'Carbon projects that start with communities', ''),
@@ -173,8 +173,8 @@ PAGES_SEED = [
         'name': 'news',
         'template': 'news.html',
         'status': 'offline',
-        'title': 'News & Insights | Green Spark Solutions Australia',
-        'meta_description': 'News, insights and field stories from Green Spark Solutions Australia: programme updates, notes from the field and plain-language insights on carbon projects.',
+        'title': 'News & Insights | Green Spark Solutions',
+        'meta_description': 'News, insights and field stories from Green Spark Solutions: programme updates, notes from the field and plain-language insights on carbon projects.',
         'og_image': 'img/illustrations/leaves-1280.jpg',
         'sections': [
             ('page_hero', 'News, insights and field stories', ''),
@@ -186,7 +186,7 @@ PAGES_SEED = [
         'name': 'news_article',
         'template': 'news_article.html',
         'status': 'offline',
-        'title': 'How MRV works for rooftop solar | News & Insights | Green Spark Solutions Australia',
+        'title': 'How MRV works for rooftop solar | News & Insights | Green Spark Solutions',
         'meta_description': 'Measure, report, verify: how generation from many rooftops can become one carbon programme that buyers can check.',
         'og_image': 'img/illustrations/rooftop-city-1280.jpg',
         'sections': [
@@ -199,7 +199,7 @@ PAGES_SEED = [
         'name': 'events',
         'template': 'events.html',
         'status': 'live',
-        'title': 'Events and consultations | Green Spark Solutions Australia',
+        'title': 'Events and consultations | Green Spark Solutions',
         'meta_description': 'Upcoming local stakeholder consultations, open feedback rounds and past events for the Green Spark Improved Cookstove Programme in Bangladesh.',
         'og_image': 'img/illustrations/dawn-paddy-1280.jpg',
         'sections': [
@@ -212,7 +212,7 @@ PAGES_SEED = [
         'name': 'event_detail',
         'template': 'event_detail.html',
         'status': 'offline',
-        'title': 'Local Stakeholder Consultation — Improved Cookstove Programme, Manikganj | Events | Green Spark Solutions Australia',
+        'title': 'Local Stakeholder Consultation — Improved Cookstove Programme, Manikganj | Events | Green Spark Solutions',
         'meta_description': 'Local stakeholder consultation for the Green Spark Improved Cookstove Programme in Manikganj: date, venue, agenda and how to give feedback.',
         'og_image': 'img/illustrations/dawn-paddy-1280.jpg',
         'sections': [
@@ -225,7 +225,7 @@ PAGES_SEED = [
         'name': 'event_feedback_round',
         'template': 'event_feedback_round.html',
         'status': 'offline',
-        'title': 'Stakeholder feedback round — open now | Green Spark Solutions Australia',
+        'title': 'Stakeholder feedback round — open now | Green Spark Solutions',
         'meta_description': 'Share your views on the Green Spark Improved Cookstove Programme. The stakeholder feedback round is open until 9 January 2027.',
         'og_image': 'img/illustrations/dawn-paddy-1280.jpg',
         'sections': [
@@ -237,7 +237,7 @@ PAGES_SEED = [
         'name': 'feedback',
         'template': 'feedback.html',
         'status': 'offline',
-        'title': 'Give feedback | Green Spark Solutions Australia',
+        'title': 'Give feedback | Green Spark Solutions',
         'meta_description': 'Share feedback, questions or concerns about Green Spark projects and consultations, in Bangla or English. Every comment is recorded and answered.',
         'og_image': 'img/illustrations/dawn-paddy-1280.jpg',
         'sections': [
@@ -249,8 +249,8 @@ PAGES_SEED = [
         'name': 'about',
         'template': 'about.html',
         'status': 'live',
-        'title': 'About Us | Green Spark Solutions Australia',
-        'meta_description': 'Who we are: carbon project developers in Bangladesh, Nepal and Cambodia. Our vision, our approach, and the partners we work with.',
+        'title': 'About Us | Green Spark Solutions',
+        'meta_description': 'Who we are: carbon project developers in Bangladesh. Our vision, our approach, and the partners we work with.',
         'og_image': 'img/illustrations/dawn-paddy-1280.jpg',
         'sections': [
             ('page_hero', 'Clean energy and healthier homes, built with communities', ''),
@@ -265,8 +265,8 @@ PAGES_SEED = [
         'name': 'team',
         'template': 'team.html',
         'status': 'live',
-        'title': 'Our team | Green Spark Solutions Australia',
-        'meta_description': 'Meet the leadership and teams of Green Spark Solutions Australia, working with communities in Bangladesh, Nepal and Cambodia.',
+        'title': 'Our team | Green Spark Solutions',
+        'meta_description': 'Meet the leadership and teams of Green Spark Solutions, working with communities in Bangladesh.',
         'og_image': 'img/illustrations/dawn-paddy-1280.jpg',
         'sections': [
             ('page_hero', 'The people behind Green Spark', ''),
@@ -279,7 +279,7 @@ PAGES_SEED = [
         'name': 'faq',
         'template': 'faq.html',
         'status': 'unlisted',
-        'title': 'Frequently asked questions | Green Spark Solutions Australia',
+        'title': 'Frequently asked questions | Green Spark Solutions',
         'meta_description': 'Answers about Green Spark Solutions, the Green ICS cookstove, Gold Standard registration, carbon credits, feedback and privacy.',
         'og_image': 'img/illustrations/leaves-1280.jpg',
         'sections': [
@@ -291,8 +291,8 @@ PAGES_SEED = [
         'name': 'enquire',
         'template': 'enquire.html',
         'status': 'live',
-        'title': 'Enquire | Green Spark Solutions Australia',
-        'meta_description': 'Enquire with Green Spark Solutions Australia. WhatsApp +61 402 832 972 is the quickest way to reach us, or call, email or use the enquiry form.',
+        'title': 'Enquire | Green Spark Solutions',
+        'meta_description': 'Enquire with Green Spark Solutions. WhatsApp +61 402 832 972 is the quickest way to reach us, or call, email or use the enquiry form.',
         'og_image': 'img/illustrations/dawn-paddy-1280.jpg',
         'sections': [
             ('page_hero', 'Let’s talk', ''),
@@ -303,7 +303,7 @@ PAGES_SEED = [
         'name': 'privacy',
         'template': 'privacy.html',
         'status': 'live',
-        'title': 'Privacy policy | Green Spark Solutions Australia',
+        'title': 'Privacy policy | Green Spark Solutions',
         'meta_description': 'How Green Spark Solutions Australia Pty Ltd collects, uses, stores and protects personal information.',
         'og_image': 'img/illustrations/dawn-paddy-1280.jpg',
         'sections': [

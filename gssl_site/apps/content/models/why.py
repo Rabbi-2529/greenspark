@@ -28,9 +28,9 @@ class WhyGsslPage(Singleton):
         default="Carbon projects that start with communities",
     )
     hero_lead = models.TextField(
-        default="Green Spark Solutions Australia develops carbon projects and "
-                "clean-energy programmes with communities in Bangladesh, Nepal and "
-                "Cambodia. Here is what partners, buyers and communities can expect "
+        default="Green Spark Solutions develops carbon projects and "
+                "clean-energy programmes with communities in Bangladesh. Here is what "
+                "partners, buyers and communities can expect "
                 "from us.",
         validators=[validate_inline],
     )
