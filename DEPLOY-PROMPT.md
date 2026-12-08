@@ -5,6 +5,10 @@ shell on the server, or follow it yourself, step by step. It is written to
 stand on its own. `gssl_site/deploy/RUNBOOK.md` is the detailed version of
 every step. When this file only summarises something, follow the runbook.
 
+**Is the site already live?** Then this is not the file you need: use
+`SERVER-UPDATE-PROMPT.md`, which updates the code and brings in the whole old
+database.
+
 ---
 
 ## What you are deploying
