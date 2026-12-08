@@ -30,7 +30,7 @@ from django.views.generic import ListView
 
 from apps.website import preview
 
-from .. import audit, revisions
+from .. import audit, revisions, roles
 from ..forms import ConsoleModelForm
 from ..mixins import DRAFT_SENT, ConsoleAccessMixin
 from ..models import AuditEntry, SentDraft
@@ -63,6 +63,18 @@ class ModuleMixin(ConsoleAccessMixin):
             return self.module.queryset().get(pk=self.kwargs["pk"])
         except self.module.model.DoesNotExist as exc:
             raise Http404("No such row") from exc
+
+    def locked(self, obj) -> bool:
+        """
+        Whether this record is one only a super admin may change, and the
+        person asking is not one: a super admin's own account, which nobody
+        else may edit, delete or put back to an older version.
+        """
+        check = self.module.extra.get("locked")
+        return bool(check and check(obj) and not self.request.user.is_superuser)
+
+    def refuse_locked(self, request):
+        return self.refuse(request, needed=roles.SUPERUSER_LABEL)
 
     def module_context(self, **kwargs) -> dict:
         """The shell's context plus what every module screen shows."""
@@ -371,6 +383,8 @@ class ModuleEditView(ModuleMixin, View):
 
     def get(self, request, *args, **kwargs):
         instance = None if self.is_create else self.get_object_or_404()
+        if instance is not None and self.locked(instance):
+            return redirect(self.module.view_url(instance.pk))
         form = self.form_class()(instance=instance)
         return self.render(form, self.formsets(instance), instance)
 
@@ -397,6 +411,8 @@ class ModuleEditView(ModuleMixin, View):
             return self.already_sent()
 
         instance = None if self.is_create else self.get_object_or_404()
+        if instance is not None and self.locked(instance):
+            return self.refuse_locked(request)
         form = self.form_class()(request.POST, request.FILES, instance=instance)
 
         # The record and its rows (a client's photographs) are checked
@@ -644,10 +660,11 @@ class ModuleDetailView(ModuleMixin, View):
         self.object = obj
         # The primary key is bookkeeping, not content: staff reading an
         # enquiry have no use for a row id.
+        hidden = set(self.module.extra.get("hidden_fields", ()))
         fields = [
             {"label": field.verbose_name, "cell": self.module.cell(obj, Column(name=field.name))}
             for field in self.module.model._meta.fields
-            if not field.primary_key
+            if not field.primary_key and field.name not in hidden
         ]
         context = self.module_context(
             object=obj,
@@ -769,6 +786,8 @@ class ModuleDeleteView(ModuleMixin, View):
 
     def get(self, request, *args, **kwargs):
         obj = self.get_object_or_404()
+        if self.locked(obj):
+            return self.refuse_locked(request)
         context = self.module_context(
             object=obj,
             related=self.related_counts(obj),
@@ -782,6 +801,8 @@ class ModuleDeleteView(ModuleMixin, View):
 
     def post(self, request, *args, **kwargs):
         obj = self.get_object_or_404()
+        if self.locked(obj):
+            return self.refuse_locked(request)
         label = str(obj)
         audit.record(
             request, AuditEntry.DELETE, obj=obj, module=self.module.slug,

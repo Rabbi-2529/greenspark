@@ -25,7 +25,9 @@ from __future__ import annotations
 
 import json
 
+from django.contrib.auth import get_user_model
 from django.core import serializers
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 
 from .models import Revision
@@ -38,9 +40,41 @@ KEEP = 20
 DELETED = "deleted"
 
 
+# A staff account's password hash is never kept: a copy is one more place it
+# could be read from, and putting an old copy back would put back an old
+# password.
+SECRET_FIELDS = ("password",)
+
+
 def snapshot(obj) -> str:
-    """One record, as Django's own JSON."""
-    return serializers.serialize("json", [obj])
+    """One record, as Django's own JSON, less any secret it holds."""
+    data = serializers.serialize("json", [obj])
+    if not isinstance(obj, get_user_model()):
+        return data
+    rows = json.loads(data)
+    for row in rows:
+        for name in SECRET_FIELDS:
+            row["fields"].pop(name, None)
+    return json.dumps(rows, cls=DjangoJSONEncoder)
+
+
+def keep_access(account) -> None:
+    """
+    Before a staff account is written back from a copy: whatever the copy
+    says, it keeps the password and the super admin standing it has now. A
+    copy from before this rule may still hold a password hash; it is not
+    used. An account put back from the trash has no password until one is set.
+    """
+    if not isinstance(account, get_user_model()):
+        return
+    now = type(account)._default_manager.filter(pk=account.pk).values(
+        "password", "is_superuser",
+    ).first()
+    if now is None:
+        account.set_unusable_password()
+        return
+    account.password = now["password"]
+    account.is_superuser = now["is_superuser"]
 
 
 def record(obj, user=None, note: str = "") -> Revision | None:
@@ -132,6 +166,7 @@ def restore(revision: Revision, obj, user=None) -> bool:
     record(obj, user=user, note="before a restore")
     try:
         for wrapper in serializers.deserialize("json", revision.data):
+            keep_access(wrapper.object)
             wrapper.save()
     except Exception:  # noqa: BLE001 - a bad revision must not 500 the screen
         return False
@@ -169,6 +204,7 @@ def undelete(revision: Revision, user=None) -> bool:
     """Put a deleted record back, with the id it had."""
     try:
         for wrapper in serializers.deserialize("json", revision.data):
+            keep_access(wrapper.object)
             wrapper.save()
     except Exception:  # noqa: BLE001 - a bad copy must not 500 the screen
         return False

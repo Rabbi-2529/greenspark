@@ -25,7 +25,7 @@ from django.views.generic import TemplateView
 from apps.content.models import Page as PageRecord
 from apps.content.models import (
     AboutPage, AboutStat, Album, ApproachItem, Audience, CareerArea,
-    CarouselSlide, ContactDetails, Counter, District, Event, FaqGroup,
+    CarouselSlide, Counter, District, Event, FaqGroup,
     FaqItem, FaqPage,
     HomePage, JobOpening, PolicySection, Post, PostCategory, PrivacyPage,
     Project, SiteSettings, SocialLinks, TeamGroup, TeamLeader, TeamPage, VisionAttribute,

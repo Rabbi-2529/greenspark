@@ -1,5 +1,5 @@
 """
-Shared Django settings for the Green Spark Solutions Australia website.
+Shared Django settings for the Green Spark Solutions website.
 
 Environment-specific values live in dev.py / prod.py. Nothing secret is
 stored here; secrets come from the environment (see .env.example).
@@ -217,7 +217,7 @@ STORAGES = {
 # templates never hard-code a domain. Production refuses to start without it.
 
 SITE_URL = env("DJANGO_SITE_URL", "http://localhost:8000").rstrip("/")
-SITE_NAME = "Green Spark Solutions Australia"
+SITE_NAME = "Green Spark Solutions"
 
 # True when a reverse proxy (nginx, Apache, a load balancer) sits in front of
 # Django and terminates TLS. Decides whether X-Forwarded-* headers are trusted.

@@ -20,6 +20,7 @@ Two honest limits, said on the screen as well as here:
 from __future__ import annotations
 
 from django.contrib import messages
+from django.core import serializers
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -29,6 +30,35 @@ from .. import audit, revisions, roles
 from ..mixins import ConsoleAccessMixin
 from ..models import Revision
 from ..registry import registry
+
+
+def module_for(model):
+    for module in registry.all():
+        if module.model is model:
+            return module
+    return None
+
+
+def may_put_back(user, model, revision) -> bool:
+    """
+    Whether this person may see a deleted record and put it back: whoever may
+    delete in its section. A record that belongs to no section, and a super
+    admin's account, are for a super admin only.
+    """
+    if user.is_superuser:
+        return True
+    module = module_for(model)
+    if module is None or not module.may_delete(user):
+        return False
+    locked = module.extra.get("locked")
+    if locked:
+        try:
+            copy = next(serializers.deserialize("json", revision.data)).object
+        except Exception:  # noqa: BLE001 - an unreadable copy is not put back
+            return False
+        if locked(copy):
+            return False
+    return True
 
 
 class TrashView(ConsoleAccessMixin, View):
@@ -41,20 +71,15 @@ class TrashView(ConsoleAccessMixin, View):
         rows = []
         for item in revisions.deleted():
             revision, model = item["revision"], item["model"]
+            if not may_put_back(request.user, model, revision):
+                continue
             rows.append({
                 "revision": revision,
                 "what": model._meta.verbose_name.capitalize(),
-                "module": self.module_for(model),
+                "module": module_for(model),
             })
         context = self.console_base_context(rows=rows)
         return render(request, self.template_name, context)
-
-    @staticmethod
-    def module_for(model):
-        for module in registry.all():
-            if module.model is model:
-                return module
-        return None
 
     def breadcrumbs(self):
         return [("Trash", "")]
@@ -71,6 +96,14 @@ class TrashRestoreView(ConsoleAccessMixin, View):
         ).first()
         if revision is None:
             raise Http404("Nothing in the trash with that number.")
+        from django.apps import apps as django_apps
+
+        try:
+            model = django_apps.get_model(revision.model_label)
+        except LookupError as exc:
+            raise Http404("Nothing in the trash with that number.") from exc
+        if not may_put_back(request.user, model, revision):
+            return self.refuse(request)
 
         if revisions.undelete(revision, user=request.user):
             audit.record(

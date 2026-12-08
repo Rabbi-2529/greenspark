@@ -17,10 +17,8 @@ Two things here are not ordinary form-handling and are worth the length:
   note are a separate form over separate fields.
 """
 
-import io
 import shutil
 import tempfile
-from datetime import date
 
 from django.conf import settings
 from django.contrib.auth import get_user_model

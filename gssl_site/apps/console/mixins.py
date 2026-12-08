@@ -137,11 +137,11 @@ class ConsoleAccessMixin:
             request.session[SEEN_KEY] = now
         return None
 
-    def refuse(self, request):
+    def refuse(self, request, needed: str = ""):
         context = {
             "console_nav": registry.nav(request.user, path=request.path),
             "console_role": roles.label_of(request.user),
-            "needed": roles.RANK_LABELS.get(self.required_rank, "a higher role"),
+            "needed": needed or roles.RANK_LABELS.get(self.required_rank, "a higher role"),
             "console_theme": chosen_theme(request),
         }
         return render(request, "console/refused.html", context, status=403)

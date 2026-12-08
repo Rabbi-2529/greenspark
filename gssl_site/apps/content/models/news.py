@@ -33,7 +33,6 @@ import math
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
-from django.utils import timezone
 
 from .. import photos
 from ..publishing import Schedulable, SchedulableQuerySet

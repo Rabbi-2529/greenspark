@@ -35,6 +35,7 @@ fi
 "$VENV/bin/pip" install --quiet -r requirements.txt
 "$VENV/bin/python" manage.py check --deploy --fail-level WARNING
 "$VENV/bin/python" manage.py migrate --noinput
+"$VENV/bin/python" manage.py createcachetable
 "$VENV/bin/python" manage.py collectstatic --noinput --verbosity 0
 
 # Uploaded photographs. Unlike static, nothing recreates these -- the release

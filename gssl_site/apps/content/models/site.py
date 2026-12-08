@@ -14,7 +14,7 @@ from .base import Singleton
 
 
 class SiteSettings(Singleton):
-    site_name = models.CharField(max_length=120, default="Green Spark Solutions Australia")
+    site_name = models.CharField(max_length=120, default="Green Spark Solutions")
     legal_name = models.CharField(
         max_length=160, default="Green Spark Solutions Australia Pty Ltd",
         help_text="The registered company name, used where a legal name is needed.",
