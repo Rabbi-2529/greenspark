@@ -1852,3 +1852,36 @@ class ShellNamesTests(TestCase):
         self.assertNotIn("prefers-color-scheme", css)
         js = (Path(settings.BASE_DIR) / "static/console/js/console.js").read_text(encoding="utf-8")
         self.assertIn('chosen === "dark" ? "dark" : "light"', js)
+
+
+class GuidePdfTests(TestCase):
+    """
+    The guide Green Spark asked for, linked from the console. It is built by
+    tools/build_guide.py and committed, because it is served as a static file.
+    """
+
+    PDF = settings.BASE_DIR / "static" / "console" / "docs" / "green-spark-guide.pdf"
+
+    def test_the_pdf_is_committed_and_is_a_pdf(self):
+        self.assertTrue(self.PDF.exists(), "run tools/build_guide.py")
+        body = self.PDF.read_bytes()
+        self.assertTrue(body.startswith(b"%PDF-"))
+        self.assertTrue(body.rstrip().endswith(b"%%EOF"))
+        self.assertGreater(len(body), 2000)
+
+    def test_it_is_linked_from_the_console(self):
+        self.client.force_login(make_user("guide-reader", rank=roles.VIEWER))
+        body = self.client.get(reverse("console:dashboard")).content.decode()
+        self.assertIn("green-spark-guide", body)
+        self.assertIn("User guide (PDF)", body)
+
+    def test_the_generator_still_builds_it(self):
+        """A guide nobody can rebuild goes stale and then wrong."""
+        import subprocess
+        import sys
+
+        result = subprocess.run(
+            [sys.executable, "tools/build_guide.py"],
+            cwd=settings.BASE_DIR, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)

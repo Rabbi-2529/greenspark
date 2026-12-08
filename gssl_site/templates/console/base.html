@@ -123,6 +123,19 @@
     {% endfor %}
     </div>
 
+    {% comment %}
+      The guide, built by tools/build_guide.py and committed as a static
+      file. A new tab rather than a download, because a browser shows a PDF
+      perfectly well and a file in the downloads folder goes stale the day
+      the console changes.
+    {% endcomment %}
+    <p class="cns-nav__eyebrow">Help</p>
+    <a class="cns-nav__item" target="_blank" rel="noopener"
+       href="{% static 'console/docs/green-spark-guide.pdf' %}">
+      <svg class="cns-icon" aria-hidden="true"><use href="#cns-i-page"></use></svg>
+      User guide (PDF)<span class="cns-sr"> (opens in a new tab)</span>
+    </a>
+
   </nav>
 
   <main class="cns-main" id="cns-main">
