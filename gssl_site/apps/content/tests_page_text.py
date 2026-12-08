@@ -33,10 +33,10 @@ def asked_for() -> dict[str, set[str]]:
     out: dict[str, set[str]] = {}
     for path in (TEMPLATES / "pages").glob("*.html"):
         scope = SCOPE_OF_TEMPLATE.get(path.stem, path.stem)
-        for key in re.findall(r"\{\{ words\.(\w+) \}\}", path.read_text()):
+        for key in re.findall(r"\{\{ words\.(\w+) \}\}", path.read_text(encoding="utf-8")):
             out.setdefault(scope, set()).add(key)
     for path in list((TEMPLATES / "partials").glob("*.html")) + list((TEMPLATES / "pages").glob("*.html")):
-        for key in re.findall(r"\{\{ site_words\.(\w+) \}\}", path.read_text()):
+        for key in re.findall(r"\{\{ site_words\.(\w+) \}\}", path.read_text(encoding="utf-8")):
             out.setdefault("site", set()).add(key)
     return out
 

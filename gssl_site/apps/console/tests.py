@@ -1848,7 +1848,7 @@ class ShellNamesTests(TestCase):
         self.assertIn("cns-nav__eyebrow--web", body)
 
     def test_the_panel_is_light_unless_dark_is_chosen(self):
-        css = (Path(settings.BASE_DIR) / "static/console/css/console.css").read_text()
+        css = (Path(settings.BASE_DIR) / "static/console/css/console.css").read_text(encoding="utf-8")
         self.assertNotIn("prefers-color-scheme", css)
-        js = (Path(settings.BASE_DIR) / "static/console/js/console.js").read_text()
+        js = (Path(settings.BASE_DIR) / "static/console/js/console.js").read_text(encoding="utf-8")
         self.assertIn('chosen === "dark" ? "dark" : "light"', js)
