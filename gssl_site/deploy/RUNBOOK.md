@@ -34,10 +34,9 @@ Three consequences:
 ### What still breaks at cutover
 
 - **The Gold Standard consultation notices.** The live site serves public
-  consultation records under `greensparksolutions.com/events/…`. This site has
-  no such pages, so those URLs will 404. They are public compliance records —
-  decide before switching: keep the App Platform app on a subdomain and
-  repoint the links, or have the notices rebuilt here at the same paths.
+  consultation records under `greensparksolutions.com/events/…`. They are
+  rebuilt here as event pages, and the three old notice addresses redirect to
+  the Events page (`apps/website/urls.py`), so none of them 404.
 - **Any other URL the old site had.** Capture the list first:
 
       curl -s https://greensparksolutions.com/sitemap.xml | grep -o "<loc>[^<]*" | head -60
@@ -75,11 +74,11 @@ from `collectstatic`, `app` from git, and `data` holds the database. See
 
 ## 3. The code
 
-Public repository, so no credentials needed. `main` holds only the frozen
-static design build; the site is on the branch below.
+Public repository, so no credentials needed. The site is on `main`, in
+its `gssl_site/` folder.
 
     sudo -u gssl git clone https://github.com/Rabbi-2529/greenspark.git /srv/gssl/app
-    sudo -u gssl git -C /srv/gssl/app checkout claude/loving-hopper-gc5fhq
+    sudo -u gssl git -C /srv/gssl/app checkout main
 
 ## 4. Virtualenv
 
