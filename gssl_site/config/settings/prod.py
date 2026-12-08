@@ -10,7 +10,7 @@ Everything else is optional; see .env.example for the full list.
 """
 
 from .base import *  # noqa: F401,F403
-from .base import BASE_DIR, env, env_bool, env_int, env_list
+from .base import env, env_bool, env_int, env_list
 
 DEBUG = False
 
@@ -82,11 +82,14 @@ if not ENQUIRY_EMAIL_ENABLED:  # noqa: F405
 WHITENOISE_MAX_AGE = 60 * 60
 
 # --- Caching ----------------------------------------------------------------
-# Per-process memory cache: holds the contact-form throttle counters.
+# Holds the sign-in and contact-form counters. In the database, so every
+# gunicorn worker counts the same attempts: a cache per worker let each one
+# allow the full number of tries, and a restart forgot them all.
+# deploy/release.sh creates the table (createcachetable).
 CACHES = {
     "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "gssl",
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "gssl_cache",
     }
 }
 

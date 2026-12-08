@@ -14,6 +14,7 @@ where personal data leaves it.
 from __future__ import annotations
 
 import csv
+from decimal import Decimal
 from pathlib import PurePosixPath
 
 from django.contrib import messages
@@ -27,6 +28,17 @@ from django.views import View
 from .. import audit, revisions
 from ..forms import ConsoleModelForm
 from .crud import ModuleQueryMixin, is_photo, row_file
+
+
+# What a spreadsheet reads as the start of a formula. Most of what is exported
+# was typed by somebody else -- a visitor to the contact form, a field officer
+# -- and a name of =HYPERLINK(...) must open as words, not run.
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def as_text(text: str) -> str:
+    """A cell value a spreadsheet shows rather than runs."""
+    return "'" + text if text.startswith(FORMULA_START) else text
 
 
 class ModuleExportView(ModuleQueryMixin, View):
@@ -82,8 +94,15 @@ class ModuleExportView(ModuleQueryMixin, View):
             return name.replace("_", " ").capitalize()
         return str(field.verbose_name).capitalize()
 
+    @classmethod
+    def value(cls, obj, name: str) -> str:
+        value = getattr(obj, name, "")
+        if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
+            return str(value)
+        return as_text(cls.text(obj, name))
+
     @staticmethod
-    def value(obj, name: str) -> str:
+    def text(obj, name: str) -> str:
         getter = getattr(obj, f"get_{name}_display", None)
         if callable(getter):
             return str(getter())
@@ -287,6 +306,8 @@ class ModuleRestoreView(ModuleQueryMixin, View):
 
         module = self.module
         obj = self.get_object_or_404()
+        if self.locked(obj):
+            return self.refuse_locked(request)
         revision = Revision.objects.filter(
             pk=kwargs.get("revision"),
             model_label=module.model._meta.label_lower,

@@ -13,8 +13,8 @@ import os
 # Listen on localhost only: nginx (or the host's proxy) faces the internet.
 bind = os.environ.get("GUNICORN_BIND", "127.0.0.1:8000")
 
-# The site is light; a few workers are plenty. Each worker keeps its own
-# contact-form throttle counters.
+# The site is light; a few workers are plenty. The sign-in and contact-form
+# counters are in the database cache, so the workers share them.
 workers = int(os.environ.get("GUNICORN_WORKERS", min(multiprocessing.cpu_count() * 2 + 1, 5)))
 timeout = int(os.environ.get("GUNICORN_TIMEOUT", 30))
 graceful_timeout = 30

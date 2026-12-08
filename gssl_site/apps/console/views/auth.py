@@ -162,6 +162,15 @@ class StaffPasswordView(ConsoleAccessMixin, FormView):
         self.target = None
         return super().dispatch(request, *args, **kwargs)
 
+    def check_access(self, request):
+        refused = super().check_access(request)
+        if refused is None and self.get_target().is_superuser:
+            # Nobody sets a super admin's password for them, another super
+            # admin included: they change it themselves, from their profile
+            # or by the emailed link.
+            return self.refuse(request, needed="the super admin themselves")
+        return refused
+
     def get_target(self):
         if self.target is None:
             try:

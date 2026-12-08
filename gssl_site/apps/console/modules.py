@@ -35,7 +35,7 @@ from apps.content.models import (
     Video, VisionAttribute, WhyGsslPage, WhyItem
 )
 from apps.operations.models import (
-    ICS_TYPES, PHOTOS_PER_RECORD, RECORD_STATUSES, SEXES, Client, ClientImage,
+    ICS_TYPES, PHOTOS_PER_RECORD, RECORD_STATUSES, Client, ClientImage,
     Division, Product, ProductImage, Region, Sale, SaleImage, Survey, SurveyImage,
     Union, Upazila, Village,
 )
@@ -1794,6 +1794,13 @@ registry.register(Module(
     view_rank=roles.ADMINISTRATOR,
     edit_rank=roles.ADMINISTRATOR,
     delete_rank=roles.ADMINISTRATOR,
+    extra={
+        # A super admin's account is changed by a super admin only: an
+        # address changed by somebody else is a password reset sent to them.
+        "locked": lambda account: account.is_superuser,
+        # The password hash is never shown, not even read-only.
+        "hidden_fields": ("password",),
+    },
 ))
 
 

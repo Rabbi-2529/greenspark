@@ -215,7 +215,7 @@
       {% endif %}
       <a class="cns-btn cns-btn--quiet" href="{{ cancel_url }}">Cancel</a>
 
-      {% if not is_create and module.slug == 'staff' %}
+      {% if not is_create and module.slug == 'staff' and not object.is_superuser %}
         <a class="cns-btn cns-btn--quiet" href="{% url 'console:staff_password' object.pk %}">Set a password</a>
       {% endif %}
       {% if not is_create and may_delete %}
