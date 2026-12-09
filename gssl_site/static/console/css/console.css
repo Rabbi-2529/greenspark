@@ -1979,3 +1979,7 @@ select.cns-select:not([multiple]) {
   border: 1px solid var(--gs-color-border);
   background: var(--gs-linen-100);
 }
+.cns-legacy__says {
+  margin: 0; font-size: var(--gs-fs-small); font-weight: var(--gs-fw-medium);
+  color: var(--gs-color-text-muted);
+}

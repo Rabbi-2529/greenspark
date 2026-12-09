@@ -397,10 +397,20 @@ class ModuleEditView(ModuleMixin, View):
                 **({"max_num": inline.max_num, "validate_max": True}
                    if inline.max_num else {}),
             )
-            out.append({
+            block = {
                 "inline": inline,
                 "formset": factory(data, files, instance=instance, prefix=inline.prefix),
-            })
+            }
+            # What the old system holds for this record belongs with the
+            # photographs, not in a box of its own at the top of the form:
+            # somebody on the Photographs step is looking for photographs.
+            # An inline that holds them is the one whose rows have an image.
+            if instance is not None and instance.pk and any(
+                f.name == "image" for f in inline.model._meta.fields
+            ):
+                block["legacy_images"] = getattr(instance, "legacy_images", None) or []
+                block["legacy_form"] = self.form_url(instance)
+            out.append(block)
         return out
 
     def get(self, request, *args, **kwargs):

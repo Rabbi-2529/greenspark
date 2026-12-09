@@ -1417,7 +1417,10 @@ registry.register(Module(
         ("Who registered them", ("introducer_date", "representative_name",
                                  "representative_id", "area_manager",
                                  "field_supervisor", "field_user",
-                                 "head_office_location", "pdf_file")),
+                                 "head_office_location")),
+        # A step of its own: the signed form is what people come looking
+        # for, and it was buried at the foot of "Who registered them".
+        ("Signed form", ("pdf_file",)),
         ("Handling", ("status", "notes")),
     ),
     columns=(
@@ -1485,8 +1488,8 @@ registry.register(Module(
     fieldsets=(
         ("The household", ("name", "household_address", "union", "upazila",
                            "client", "region")),
-        ("The visit", ("survey_date", "surveyor_name", "latitude", "longitude",
-                       "pdf_file")),
+        ("The visit", ("survey_date", "surveyor_name", "latitude", "longitude")),
+        ("Signed form", ("pdf_file",)),
         ("Who lives there", ("total_family_members", "total_female_members",
                              "total_male_members", "family_members_age_group",
                              "main_source_of_income", "meals_cooked_per_day")),

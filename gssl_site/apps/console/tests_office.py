@@ -211,8 +211,10 @@ class SteppedFormTests(TestCase):
     def test_the_client_form_is_in_steps(self):
         body = self.client.get(registry.get("clients").create_url()).content.decode()
         self.assertIn("data-cns-steps", body)
-        self.assertIn("Step 1 of 8", body)
+        # Nine since the signed form was given a step of its own.
+        self.assertIn("Step 1 of 9", body)
         self.assertIn('data-cns-step="Where they live"', body)
+        self.assertIn('data-cns-step="Signed form"', body)
         self.assertIn("data-cns-next", body)
 
     def test_a_region_is_one_screen(self):
@@ -1198,9 +1200,9 @@ class LegacyFormButtonTests(TestCase):
 
 class LegacyRecordBlockTests(TestCase):
     """
-    What the old system still holds for a record, shown on its own screen:
-    the signed form and the photographs, both still on that server because the
-    import links rather than copies.
+    What the old system still holds for a record, shown in the Photographs
+    step of its form -- where somebody looking for photographs will be, rather
+    than in a box of its own at the top.
     """
 
     def setUp(self):
@@ -1224,7 +1226,7 @@ class LegacyRecordBlockTests(TestCase):
             "https://ics.greensparksolutions.com/media/clients/2.jpg",
         ]
         body = self.screen(self.a_client(legacy_images=shots))
-        self.assertIn("From the old system", body)
+        self.assertIn("Already taken, on the old system", body)
         for shot in shots:
             with self.subTest(shot=shot):
                 self.assertIn(shot, body)
@@ -1236,7 +1238,7 @@ class LegacyRecordBlockTests(TestCase):
         self.assertIn("Signed form", body)
 
     def test_a_record_with_nothing_old_shows_no_block(self):
-        self.assertNotIn("From the old system", self.screen(self.a_client()))
+        self.assertNotIn("Already taken, on the old system", self.screen(self.a_client()))
 
     def test_the_console_allows_that_host_for_images_and_the_site_does_not(self):
         """
@@ -1247,3 +1249,46 @@ class LegacyRecordBlockTests(TestCase):
 
         self.assertIn("ics.greensparksolutions.com", settings.CONTENT_SECURITY_POLICY_CONSOLE)
         self.assertNotIn("ics.greensparksolutions.com", settings.CONTENT_SECURITY_POLICY)
+
+
+class SignedFormStepTests(TestCase):
+    """
+    The signed form has a step of its own. It was at the foot of "Who
+    registered them", which is not where anyone looks for it.
+    """
+
+    def setUp(self):
+        self.client.force_login(make_user("form-step", rank=roles.ADMINISTRATOR))
+
+    def screen(self, obj, slug="clients"):
+        from django.urls import reverse
+
+        return self.client.get(reverse("console:edit", args=[slug, obj.pk])).content.decode()
+
+    def test_clients_have_a_signed_form_step(self):
+        from apps.operations.models import Client
+
+        body = self.screen(Client.objects.create(name="Rabea Begum"))
+        self.assertIn('data-cns-step="Signed form"', body)
+
+    def test_surveys_have_one_too(self):
+        body = self.screen(Survey.objects.create(name="Rahima Begum"), "surveys")
+        self.assertIn('data-cns-step="Signed form"', body)
+
+    def test_a_form_already_on_file_is_offered_there(self):
+        from apps.operations.models import Client
+
+        obj = Client.objects.create(
+            name="Rabea Begum",
+            legacy_pdf="https://ics.greensparksolutions.com/media/f.pdf",
+        )
+        body = self.screen(obj)
+        step = body[body.index('data-cns-step="Signed form"'):]
+        self.assertIn("There is a signed form on this record", step[:1500])
+        self.assertIn("https://ics.greensparksolutions.com/media/f.pdf", step[:1500])
+
+    def test_nothing_is_offered_when_there_is_no_form(self):
+        from apps.operations.models import Client
+
+        body = self.screen(Client.objects.create(name="No form"))
+        self.assertNotIn("There is a signed form on this record", body)
