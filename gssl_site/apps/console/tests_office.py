@@ -1153,3 +1153,44 @@ class ExportFormulaTests(TestCase):
         self.assertEqual(ModuleExportView.value(Row(), "longitude"), "-1.5")
         self.assertEqual(ModuleExportView.value(Row(), "count"), "-3")
         self.assertEqual(ModuleExportView.value(Row(), "name"), "'-3 people")
+
+
+class LegacyFormButtonTests(TestCase):
+    """
+    A record imported from the old system keeps its signed form on that
+    server: the import links rather than copies. The button has to follow the
+    link, or every imported record shows "no form" while the form exists.
+    """
+
+    def setUp(self):
+        self.client.force_login(make_user("legacy-forms", rank=roles.ADMINISTRATOR))
+
+    def a_client(self, **kwargs):
+        from apps.operations.models import Client
+
+        return Client.objects.create(name="Rabea Begum", **kwargs)
+
+    def body(self):
+        return self.client.get(registry.get("clients").url()).content.decode()
+
+    def test_a_legacy_form_is_offered(self):
+        self.a_client(legacy_pdf="https://ics.greensparksolutions.com/media/forms/1.pdf")
+        body = self.body()
+        self.assertIn("https://ics.greensparksolutions.com/media/forms/1.pdf", body)
+        self.assertNotIn("none yet", body)
+
+    def test_a_record_with_no_form_at_all_is_still_greyed_out(self):
+        self.a_client()
+        self.assertIn("none yet", self.body())
+
+    def test_an_uploaded_form_wins_over_the_old_link(self):
+        """
+        Once a form is uploaded here it is served through the permission
+        check, not fetched from a server we no longer control.
+        """
+        obj = self.a_client(legacy_pdf="https://ics.greensparksolutions.com/media/old.pdf")
+        obj.pdf_file.name = "forms/signed.pdf"
+        obj.save(update_fields=["pdf_file"])
+        body = self.body()
+        self.assertIn(f"/{obj.pk}/", body)
+        self.assertNotIn("media/old.pdf", body)

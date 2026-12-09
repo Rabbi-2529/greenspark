@@ -1446,6 +1446,7 @@ registry.register(Module(
         "empty_hint": EMPTY_HINT,
         "file_fields": ("pdf_file",),
         "form_button": "pdf_file",
+        "form_button_legacy": "legacy_pdf",
         "map": {"lat": "home_location_latitude", "lng": "home_location_longitude",
                 "label": "Client map view"},
         "export_columns": [
@@ -1514,6 +1515,7 @@ registry.register(Module(
         "empty_hint": EMPTY_HINT,
         "file_fields": ("pdf_file",),
         "form_button": "pdf_file",
+        "form_button_legacy": "legacy_pdf",
         "map": {"lat": "latitude", "lng": "longitude", "label": "Survey map view"},
     },
     view_rank=roles.PUBLISHER,
