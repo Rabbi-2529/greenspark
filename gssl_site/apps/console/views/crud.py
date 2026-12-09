@@ -87,7 +87,27 @@ class ModuleMixin(ConsoleAccessMixin):
             may_publish=self.module.may_publish(user),
         )
         context.update(kwargs)
+        if "object" in kwargs and kwargs["object"] is not None:
+            context.setdefault("form_url", self.form_url(kwargs["object"]))
         return context
+
+    def form_url(self, obj) -> str:
+        """
+        Where the row's signed form opens, if this list has the button.
+
+        A form uploaded here is served through console:file, which checks who
+        is asking. A form still on the old server is a plain address: the
+        import links rather than copies, so for every record brought across
+        that is the only form there is, and a button that ignored it would be
+        greyed out on all two hundred of them while the forms sat there.
+        """
+        field = self.module.extra.get("form_button")
+        if not field:
+            return ""
+        if getattr(obj, field, None):
+            return reverse("console:file", args=[self.module.slug, obj.pk, field])
+        legacy = self.module.extra.get("form_button_legacy")
+        return getattr(obj, legacy, "") if legacy else ""
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -216,24 +236,6 @@ class ModuleListView(ModuleQueryMixin, ListView):
             "publish_label": module.publish_label(obj),
             "form_url": self.form_url(obj),
         }
-
-    def form_url(self, obj) -> str:
-        """
-        Where the row's signed form opens, if this list has the button.
-
-        A form uploaded here is served through console:file, which checks who
-        is asking. A form still on the old server is a plain address: the
-        import links rather than copies, so for every record brought across
-        that is the only form there is, and a button that ignored it would be
-        greyed out on all two hundred of them while the forms sat there.
-        """
-        field = self.module.extra.get("form_button")
-        if not field:
-            return ""
-        if getattr(obj, field, None):
-            return reverse("console:file", args=[self.module.slug, obj.pk, field])
-        legacy = self.module.extra.get("form_button_legacy")
-        return getattr(obj, legacy, "") if legacy else ""
 
     def filter_controls(self) -> list[dict]:
         controls = []

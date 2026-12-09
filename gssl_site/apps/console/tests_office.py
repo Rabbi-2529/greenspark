@@ -1194,3 +1194,56 @@ class LegacyFormButtonTests(TestCase):
         body = self.body()
         self.assertIn(f"/{obj.pk}/", body)
         self.assertNotIn("media/old.pdf", body)
+
+
+class LegacyRecordBlockTests(TestCase):
+    """
+    What the old system still holds for a record, shown on its own screen:
+    the signed form and the photographs, both still on that server because the
+    import links rather than copies.
+    """
+
+    def setUp(self):
+        self.client.force_login(make_user("legacy-block", rank=roles.ADMINISTRATOR))
+
+    def a_client(self, **kwargs):
+        from apps.operations.models import Client
+
+        return Client.objects.create(name="Rabea Begum", **kwargs)
+
+    def screen(self, obj):
+        from django.urls import reverse
+
+        return self.client.get(
+            reverse("console:edit", args=["clients", obj.pk])
+        ).content.decode()
+
+    def test_the_photographs_are_shown(self):
+        shots = [
+            "https://ics.greensparksolutions.com/media/clients/1.jpg",
+            "https://ics.greensparksolutions.com/media/clients/2.jpg",
+        ]
+        body = self.screen(self.a_client(legacy_images=shots))
+        self.assertIn("From the old system", body)
+        for shot in shots:
+            with self.subTest(shot=shot):
+                self.assertIn(shot, body)
+
+    def test_the_signed_form_is_offered(self):
+        obj = self.a_client(legacy_pdf="https://ics.greensparksolutions.com/media/f.pdf")
+        body = self.screen(obj)
+        self.assertIn("https://ics.greensparksolutions.com/media/f.pdf", body)
+        self.assertIn("Signed form", body)
+
+    def test_a_record_with_nothing_old_shows_no_block(self):
+        self.assertNotIn("From the old system", self.screen(self.a_client()))
+
+    def test_the_console_allows_that_host_for_images_and_the_site_does_not(self):
+        """
+        A photograph on another server needs its host in img-src, or the
+        browser refuses to paint it. Only the console's policy is widened.
+        """
+        from django.conf import settings
+
+        self.assertIn("ics.greensparksolutions.com", settings.CONTENT_SECURITY_POLICY_CONSOLE)
+        self.assertNotIn("ics.greensparksolutions.com", settings.CONTENT_SECURITY_POLICY)

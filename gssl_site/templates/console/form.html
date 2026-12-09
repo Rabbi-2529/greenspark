@@ -89,6 +89,40 @@
     {% endif %}
 
     {% comment %}
+      What the old system holds for this record. The import links rather
+      than copies, so the signed form and the photographs are still on that
+      server: shown here so they can be read without going back to it. The
+      console's policy allows images from that one host and nothing else.
+      When the files are copied across these fields empty and the block
+      disappears of its own accord.
+    {% endcomment %}
+    {% if not is_create and object and object.legacy_images or form_url %}
+      <section class="cns-legacy" aria-labelledby="cns-legacy-h">
+        <h2 class="cns-h2" id="cns-legacy-h">From the old system</h2>
+        {% if form_url %}
+          <p>
+            <a class="cns-btn cns-btn--sm cns-btn--form" href="{{ form_url }}"
+               target="_blank" rel="noopener" data-cns-form-link>
+              <svg class="cns-icon cns-icon--sm" aria-hidden="true"><use href="#cns-i-page"></use></svg>
+              Signed form<span class="cns-sr"> (opens in a new tab)</span>
+            </a>
+          </p>
+        {% endif %}
+        {% if object.legacy_images %}
+          <ul class="cns-legacy__shots">
+            {% for shot in object.legacy_images %}
+              <li>
+                <a href="{{ shot }}" target="_blank" rel="noopener">
+                  <img src="{{ shot }}" alt="Photograph {{ forloop.counter }} of {{ object }}, on the old system" loading="lazy" decoding="async">
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    {% comment %}
       A long form goes one section at a time (console.js): this says which
       step you are on and lets you open any of them. Hidden until the script
       takes over; without it every section is on the page at once.

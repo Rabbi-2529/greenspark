@@ -1959,3 +1959,23 @@ select.cns-select:not([multiple]) {
 .cns .flatpickr-time input:hover, .cns .flatpickr-time input:focus,
 .cns .flatpickr-time .flatpickr-am-pm:hover { background: var(--cns-hover-bg); }
 .cns .flatpickr-time .numInputWrapper span { border-color: var(--gs-color-border); }
+
+/* ---- What the old system still holds ------------------------------------ */
+
+.cns-legacy {
+  margin: var(--gs-space-5) 0;
+  padding: var(--gs-space-4);
+  border: 1px solid var(--gs-color-border);
+  border-radius: var(--gs-radius-lg);
+  background: var(--gs-color-surface);
+}
+.cns-legacy__shots {
+  display: flex; flex-wrap: wrap; gap: var(--gs-space-3);
+  list-style: none; margin: var(--gs-space-3) 0 0; padding: 0;
+}
+.cns-legacy__shots img {
+  width: 150px; height: 150px; object-fit: cover; display: block;
+  border-radius: var(--gs-radius-md);
+  border: 1px solid var(--gs-color-border);
+  background: var(--gs-linen-100);
+}

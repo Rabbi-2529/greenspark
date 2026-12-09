@@ -284,8 +284,16 @@ CONTENT_SECURITY_POLICY = "; ".join([
 # previewed before it is saved, and OpenStreetMap's tile server, for the maps
 # (the map script itself is a file here, static/console/vendor/leaflet-*). Tests enforce that no console template carries an inline
 # style attribute, an inline <script> or an on*= handler.
+# Where the old system still serves the photographs and signed forms the
+# import links to rather than copies. The console shows those pictures, so
+# the host has to be allowed -- narrowly, in the console's policy only, and
+# for images alone. It comes out again the day the files are copied across
+# with import_old_database --media and every record points here instead.
+OLD_MEDIA_HOST = env("DJANGO_OLD_MEDIA_HOST", "https://ics.greensparksolutions.com")
+
 CONTENT_SECURITY_POLICY_CONSOLE = CONTENT_SECURITY_POLICY.replace(
-    "img-src 'self' data:", "img-src 'self' data: blob: https://tile.openstreetmap.org"
+    "img-src 'self' data:",
+    f"img-src 'self' data: blob: https://tile.openstreetmap.org {OLD_MEDIA_HOST}",
 )
 CONTENT_SECURITY_POLICY_REPORT_ONLY = False
 
