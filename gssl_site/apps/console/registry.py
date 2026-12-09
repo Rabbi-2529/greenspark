@@ -175,6 +175,12 @@ class Module:
     filters: tuple[Filter, ...] = ()
     ordering: tuple[str, ...] = ("-pk",)
     select_related: tuple[str, ...] = ()
+    # For a column that reads rows hanging off each record -- a product's
+    # photographs, say. Without it the list asks once per row.
+    prefetch_related: tuple[str, ...] = ()
+    # Counts and sums the database can work out while it fetches the page,
+    # rather than the list asking again for every row it draws.
+    annotations: tuple[tuple[str, object], ...] = ()
 
     form_class: type | None = None
     create_form_class: type | None = None   # when creating needs a different form
@@ -385,6 +391,10 @@ class Module:
         qs = self.model._default_manager.all()
         if self.select_related:
             qs = qs.select_related(*self.select_related)
+        if self.prefetch_related:
+            qs = qs.prefetch_related(*self.prefetch_related)
+        if self.annotations:
+            qs = qs.annotate(**dict(self.annotations))
         return qs
 
     def sortable_names(self) -> set[str]:

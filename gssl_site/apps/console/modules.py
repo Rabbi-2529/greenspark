@@ -11,6 +11,7 @@ permissions all come from a single readable list.
 """
 
 from django.contrib.auth import get_user_model
+from django.db.models import Count
 
 from . import roles
 from .forms import (
@@ -1551,12 +1552,15 @@ registry.register(Module(
     ),
     fields=("title", "quantity", "description"),
     columns=(
+        Column("thumbnail", "Picture", kind="thumb", sortable=False),
         Column("title", "Product", link=True),
         Column("quantity", "In stock", kind="number", align="center"),
-        Column("sales", "Sales", kind="number", align="center", sortable=False),
+        Column("sales_count", "Sales", kind="number", align="center"),
         Column("description", "Description", kind="muted", truncate=50),
     ),
-    search_fields=("title", "description"),
+        prefetch_related=("images",),
+    annotations=(("sales_count", Count("sales", distinct=True)),),
+search_fields=("title", "description"),
     ordering=("title",),
     extra={"exportable": True, "empty_hint": EMPTY_HINT},
     view_rank=roles.EDITOR,

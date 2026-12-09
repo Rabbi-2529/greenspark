@@ -396,6 +396,17 @@ class Product(LegacyModel):
     legacy_images = models.JSONField(
         "photographs, on the old server", default=list, blank=True,
     )
+    @property
+    def thumbnail(self) -> str:
+        """
+        The picture the list shows. One uploaded here wins; failing that
+        the first one still on the old server, so a product that has not
+        had its files copied across is not a blank row.
+        """
+        photo = next(iter(self.images.all()), None)
+        if photo is not None and photo.image:
+            return photo.image.url
+        return next(iter(self.legacy_images or []), "")
     class Meta:
         ordering = ["title"]
 

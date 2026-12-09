@@ -1325,3 +1325,49 @@ class ProductPhotographTests(TestCase):
             reverse("console:edit", args=["products", product.pk])
         ).content.decode()
         self.assertNotIn("Already taken, on the old system", body)
+
+
+class ProductPictureColumnTests(TestCase):
+    """The products list shows the stove, the way the old panel did."""
+
+    def setUp(self):
+        self.client.force_login(make_user("product-col", rank=roles.ADMINISTRATOR))
+
+    def list_body(self):
+        from django.urls import reverse
+
+        return self.client.get(reverse("console:list", args=["products"])).content.decode()
+
+    def test_a_product_on_the_old_server_still_shows_its_picture(self):
+        from apps.operations.models import Product
+
+        shot = "https://ics.greensparksolutions.com/media/products/single.jpg"
+        Product.objects.create(title="Single Burner Stove", legacy_images=[shot])
+        self.assertIn(shot, self.list_body())
+
+    def test_a_product_with_no_picture_is_not_a_broken_image(self):
+        from apps.operations.models import Product
+
+        Product.objects.create(title="Double Burner Stove")
+        body = self.list_body()
+        self.assertIn("Double Burner Stove", body)
+        self.assertNotIn('<img class="cns-thumb" src=""', body)
+
+    def test_the_list_asks_for_the_photographs_once(self):
+        """
+        The column reads rows hanging off each product. Without the prefetch
+        that is a query per row, which is how a list gets slow quietly.
+        """
+        from apps.operations.models import Product
+
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        Product.objects.bulk_create([Product(title=f"A{n}") for n in range(3)])
+        self.list_body()  # the first render warms the session and permissions
+        with CaptureQueriesContext(connection) as few:
+            self.list_body()
+        Product.objects.bulk_create([Product(title=f"B{n}") for n in range(6)])
+        with CaptureQueriesContext(connection) as many:
+            self.list_body()
+        self.assertEqual(len(few.captured_queries), len(many.captured_queries))

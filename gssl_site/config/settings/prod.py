@@ -98,3 +98,7 @@ DATABASES["default"]["NAME"].parent.mkdir(parents=True, exist_ok=True)  # noqa: 
 # And the upload directory, before anyone saves a photo into it. nginx serves
 # this path directly; see deploy/nginx.conf.
 MEDIA_ROOT.mkdir(parents=True, exist_ok=True)  # noqa: F405
+# And the private one, which nginx does not serve and nothing else makes:
+# a client's photograph or a signed form is the first thing written there,
+# and without this the first upload on a new server fails, not the setup.
+PRIVATE_ROOT.mkdir(parents=True, exist_ok=True)  # noqa: F405
