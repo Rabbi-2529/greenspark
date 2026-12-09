@@ -20,7 +20,7 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from .management.commands import import_old_database as command
 from .models import (
@@ -427,3 +427,48 @@ class ImportOldFilesTests(TestCase):
             call_command(
                 "import_old_database", str(self.path), "--media", str(empty), stdout=StringIO(),
             )
+
+
+class UploadDirectoryCheckTests(SimpleTestCase):
+    """
+    A read-only upload directory used to show up as a 500 on somebody's
+    first photograph. It shows up as a failed deploy now.
+    """
+
+    def run_check(self):
+        from apps.operations.checks import uploads_are_writable
+
+        return uploads_are_writable(None)
+
+    def test_a_writable_pair_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path(tmp)
+            with override_settings(
+                MEDIA_ROOT=here / "public", PRIVATE_ROOT=here / "private"
+            ):
+                self.assertEqual(self.run_check(), [])
+
+    def test_it_leaves_nothing_behind(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path(tmp)
+            with override_settings(
+                MEDIA_ROOT=here / "public", PRIVATE_ROOT=here / "private"
+            ):
+                self.run_check()
+            self.assertEqual(list((here / "public").iterdir()), [])
+
+    def test_an_unwritable_directory_is_reported_with_the_reason(self):
+        import errno
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            here = Path(tmp)
+            with override_settings(
+                MEDIA_ROOT=here / "public", PRIVATE_ROOT=here / "private"
+            ):
+                blow_up = OSError(errno.EROFS, "Read-only file system")
+                with mock.patch.object(Path, "write_bytes", side_effect=blow_up):
+                    found = self.run_check()
+        self.assertTrue(found)
+        self.assertIn("read-only", found[0].msg)
+        self.assertEqual(found[0].id, "gssl.E001")

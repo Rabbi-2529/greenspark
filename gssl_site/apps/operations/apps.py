@@ -9,3 +9,5 @@ class OperationsConfig(AppConfig):
     def ready(self):
         # A sale moves its product's stock: see stock.py.
         from . import stock  # noqa: F401
+        # And a deploy says so when uploads have nowhere to land.
+        from . import checks  # noqa: F401
