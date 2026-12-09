@@ -1292,3 +1292,36 @@ class SignedFormStepTests(TestCase):
 
         body = self.screen(Client.objects.create(name="No form"))
         self.assertNotIn("There is a signed form on this record", body)
+
+
+class ProductPhotographTests(TestCase):
+    """
+    A product's pictures are rows of their own on the old system. Until the
+    files are copied across the product keeps their addresses, so the panel
+    has something to show rather than an empty Photographs step.
+    """
+
+    def setUp(self):
+        self.client.force_login(make_user("product-shots", rank=roles.ADMINISTRATOR))
+
+    def test_the_old_pictures_are_shown_on_the_product(self):
+        from django.urls import reverse
+        from apps.operations.models import Product
+
+        shot = "https://ics.greensparksolutions.com/media/products/stove.jpg"
+        product = Product.objects.create(title="Green ICS", legacy_images=[shot])
+        body = self.client.get(
+            reverse("console:edit", args=["products", product.pk])
+        ).content.decode()
+        self.assertIn("Already taken, on the old system", body)
+        self.assertIn(shot, body)
+
+    def test_a_product_with_none_shows_nothing(self):
+        from django.urls import reverse
+        from apps.operations.models import Product
+
+        product = Product.objects.create(title="Green ICS")
+        body = self.client.get(
+            reverse("console:edit", args=["products", product.pk])
+        ).content.decode()
+        self.assertNotIn("Already taken, on the old system", body)

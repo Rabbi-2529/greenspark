@@ -391,6 +391,11 @@ class Product(LegacyModel):
     )
     description = models.TextField(blank=True)
 
+    # The pictures are on the old server until somebody copies them across:
+    # the import links rather than copies, the same as it does for a client.
+    legacy_images = models.JSONField(
+        "photographs, on the old server", default=list, blank=True,
+    )
     class Meta:
         ordering = ["title"]
 

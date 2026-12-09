@@ -379,6 +379,20 @@ class Command(BaseCommand):
             if kind:
                 self.product_of[kind] = product
 
+        # A product's pictures are rows of their own on the old system. Without
+        # --media the files stay there, so the product keeps the addresses and
+        # the panel shows them from that server; the copy below clears them.
+        pictures: dict[int, list[str]] = {}
+        for row in self.rows("api_productimage"):
+            where = self.address(self.text(row.get("image")))
+            if where:
+                pictures.setdefault(row["product_id"], []).append(where)
+        for legacy_id, shots in pictures.items():
+            product = product_by_id.get(legacy_id)
+            if product is not None and not product.images.exists():
+                product.legacy_images = shots
+                product.save(update_fields=["legacy_images"])
+
         material: dict[str, RawMaterial] = {}
         counts = Counter()
         for order, (code, name, kinds) in enumerate(PARTS, start=1):
@@ -697,6 +711,9 @@ class Command(BaseCommand):
             photo = ProductImage(product=product, alt=product.title, sort_order=row["id"])
             photo.image.save(Path(picture).name, ContentFile(data), save=False)
             photo.save()
+            if product.legacy_images:
+                product.legacy_images = []
+                product.save(update_fields=["legacy_images"])
         self.files_report(counts, missing, dry_run)
 
     def files_report(self, counts: Counter, missing: list[str], dry_run: bool) -> None:
